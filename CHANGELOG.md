@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.45
+version: 0.8.46
 updated: 2026-11-28
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.46 - 2026-11-28
+
+- **Docs (#385)**: bench report #7 — 256k context era baseline (v0.8.45): 18/20 standard (0.90, new record), cap knife-edge analysis, invalidated-run lessons, DRA on. Report initially shipped without required frontmatter, failing the `validate` check; frontmatter added to land it.
 
 ## 0.8.45 - 2026-11-28
 
