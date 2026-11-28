@@ -10,7 +10,7 @@
     },
     "protocol": {
         "isolation": "fresh temp git repo per task per harness",
-        "timeoutSeconds": 600,
+        "timeoutSeconds": 900,
         "prompt": "single-turn user prompt from task.prompt; no extra hints",
         "metrics": [
             "resolved (0/1)",

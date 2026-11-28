@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
 	extractCandidatePathsFromCommand,
 	isSensitiveFilePath,
+	isSymlinkBypassingSensitiveGate,
 } from "../utils/sensitiveFiles.js";
 
 describe("isSensitiveFilePath", () => {
@@ -156,5 +157,23 @@ describe("extractCandidatePathsFromCommand", () => {
 	it("returns empty for non-sensitive commands", () => {
 		const cands = extractCandidatePathsFromCommand("echo hello world");
 		expect(cands).toEqual([]);
+	});
+});
+
+describe("isSymlinkBypassingSensitiveGate", () => {
+	it("returns false for strings exceeding the filesystem path limit", async () => {
+		// Bench T07 (2026-11-28): the P0-2 deep-scan feeds entire Write
+		// contents (containing "/") into this gate; lstat throws
+		// ENAMETOOLONG and the old fail-closed fallback denied every large
+		// Write — LRU-cache code was rejected as "sensitive path pattern"
+		// and the agent burned its budget bisecting the false positive.
+		// A string that cannot name a real file cannot be a symlink.
+		const writeBody =
+			'class _Node:\n    __slots__ = ("key", "value")\n' + "x".repeat(2000);
+		expect(await isSymlinkBypassingSensitiveGate(writeBody)).toBe(false);
+	});
+
+	it("returns false for a short nonexistent path", async () => {
+		expect(await isSymlinkBypassingSensitiveGate("/tmp/definitely-missing-file-xyz")).toBe(false);
 	});
 });
