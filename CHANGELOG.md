@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.46
+version: 0.8.47
 updated: 2026-11-28
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.47 - 2026-11-28
+
+- **Fix (#387)**: sensitive-file symlink gate denied every large Write — the P0-2 deep-scan feeds entire Write contents into the gate; content strings over the filesystem path limit made `lstat` throw ENAMETOOLONG and the fail-closed fallback rejected them all (bench T07 burned its budget bisecting the false positive). A string that cannot name a real file cannot be a symlink — ENAMETOOLONG now returns false; ELOOP/EINVAL/ENOTDIR stay fail-closed. 2 regression tests. Bench suite cap raised 600s → 900s (256k era; T05 resolved at 759.6s on resume@900) with a guard test.
 
 ## 0.8.46 - 2026-11-28
 
