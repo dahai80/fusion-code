@@ -1,6 +1,6 @@
 {
   "name": "@fusion-mlx/fusion-code",
-  "version": "0.8.51",
+  "version": "0.8.52",
   "private": true,
   "description": "Fusion-Code - AI coding assistant in the terminal.",
   "type": "module",
