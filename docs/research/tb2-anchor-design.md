@@ -64,8 +64,14 @@ container:
 
 - Path: `FUSION_MLX_BASE_URL=http://host.docker.internal:11434` (Docker
   Desktop provides `host.docker.internal` natively).
-- The MLX server currently binds loopback only. Options, in order of
-  preference:
+- **Verified 2026-11-29 (spike S1 preflight):** vpnkit DOES reach
+  host-loopback services — no socat proxy needed for reachability. But the
+  engine auth middleware rejects vpnkit-forwarded traffic with 401 even
+  with a valid key (host curl 200 / container 401, header verified intact
+  via echo server, source arrives as 127.0.0.1). Filed upstream as
+  fusion-mlx#1783 (`auth_precheck` ENG-08 fires without a reason code).
+  This is the current S1 blocker; workaround candidates: upstream fix, or
+  a container-side forwarder holding the key.
   1. **Reverse proxy** — a tiny localhost forwarder (socat) exposing a
      Docker-bridge-reachable port with the auth key enforced
      (`~/.fusion-mlx/settings.json auth.api_key`). Engine code untouched.

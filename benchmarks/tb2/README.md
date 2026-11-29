@@ -14,11 +14,13 @@ dependency.
 
 ## Spike S1 checklist (before any scored run)
 
-1. Host side: engine reachable from Docker with auth enforced. Start a
-   loopback proxy (socat) mapping a Docker-bridge port to
-   `127.0.0.1:11434`; verify `curl` from inside a throwaway container
-   against `http://host.docker.internal:<port>` returns 401 without the
-   key and 200 with it.
+1. Host side: engine reachable from Docker with auth enforced.
+   **Preflight result 2026-11-29:** `host.docker.internal` reaches
+   host-loopback directly (no socat needed) — `/health` 200 from a
+   container — but auth returns 401 for valid-key vpnkit traffic
+   (fusion-mlx#1783). Blocked pending upstream fix or a container-side
+   key-holding forwarder; re-probe `/v1/models` with the key after the
+   fix lands (expect 200 in-container, 401 without key).
 2. Binary serving: host a static server with the built `fusion-code`
    binary; set `FUSION_CODE_TB2_BINARY_URL`.
 3. Engine env: set `FUSION_CODE_TB2_ENGINE_URL` / `FUSION_CODE_TB2_ENGINE_KEY`
