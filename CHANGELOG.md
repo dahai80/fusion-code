@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.48
+version: 0.8.49
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.49 - 2026-11-29
+
+- **Docs (#394)**: Terminal-Bench 2.0 external anchor design doc (#390) — TB2/Harbor survey, `BaseInstalledAgent` adapter design, engine-routing analysis, A20 subset plan
+- **Feature (#395)**: TB2 spike S1 adapter skeleton (#390) — Harbor `BaseInstalledAgent` subclass (`benchmarks/tb2/`), bench-env dependency only; spike checklist in README
 
 ## 0.8.48 - 2026-11-29
 
