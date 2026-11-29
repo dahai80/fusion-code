@@ -9,7 +9,7 @@ audience: maintainer
 status: draft
 version: 1
 updated: 2026-11-29
-owner: dahai80
+owner: "@dahai"
 source_of_truth:
     - docs/research/tb2-anchor-design.md
 ---
