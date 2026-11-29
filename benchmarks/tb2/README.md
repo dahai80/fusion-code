@@ -12,6 +12,16 @@ dependency.
   options/model-connection plumbing is minimal and must be finished before
   any baseline run.
 
+## Spike task choice (frozen 2026-11-30)
+
+S1 task = **`fix-git`** (recover lost Git commits from a detached HEAD):
+small, fully local, no VLM/images, no external downloads, deterministic
+tests. Runner: `spike-s1.sh` (builds the binary, serves it on a host
+static port, runs harbor with `--n-concurrent 1`). Dataset inspected
+shallow-clone: 85 task dirs, every task pins its own docker image
+(`task.toml docker_image` field) — image pulls will dominate first-run
+wall, record pull time separately from agent time.
+
 ## Spike S1 checklist (before any scored run)
 
 1. Host side: engine reachable from Docker with auth enforced.
