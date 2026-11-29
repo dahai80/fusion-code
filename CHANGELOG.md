@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.51
+version: 0.8.52
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.52 - 2026-11-29
+
+- **Docs (#401)**: TB2 spike S1 unblocked (#390) — earlier vpnkit auth 401 alarm was a probe bug (empty Bearer token from host-shell interpolation); `/v1/models` from container: 200 with key, 401 without; no proxy needed; fusion-mlx#1783 closed as false report
 
 ## 0.8.51 - 2026-11-29
 
