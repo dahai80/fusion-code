@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.47
-updated: 2026-11-28
+version: 0.8.48
+updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.48 - 2026-11-29
+
+- **Fix (#391)**: header-phase timeout on first `mlxFetchWithRetry` attempt — request now aborts after warmup timeout when engine never returns response headers (wedged scheduler slot), instead of hanging forever; retry path unchanged, regression test added
+- **Docs (#392)**: bench r7 addendum — T05 root cause and v0.8.47 validation
 
 ## 0.8.47 - 2026-11-28
 
