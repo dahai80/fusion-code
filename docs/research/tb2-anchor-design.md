@@ -4,6 +4,14 @@ product: fusion-code
 class: app
 doc_type: guide
 title: { zh: "Terminal-Bench 2.0 外部锚定设计", en: "Terminal-Bench 2.0 external anchor design" }
+entry: guided-ui
+audience: maintainer
+status: draft
+version: 1
+updated: 2026-11-29
+owner: dahai80
+source_of_truth:
+    - docs/research/tb2-anchor-design.md
 ---
 
 # Terminal-Bench 2.0 external anchor design
