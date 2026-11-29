@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.50
+version: 0.8.51
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.51 - 2026-11-29
+
+- **Docs (#399)**: TB2 spike S1 preflight result (#390) — `host.docker.internal` reaches host loopback without socat; blocker: engine auth 401 on valid-key vpnkit traffic (upstream fusion-mlx#1783); re-probe criterion recorded
 
 ## 0.8.50 - 2026-11-29
 
