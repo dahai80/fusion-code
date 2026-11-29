@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.49
+version: 0.8.50
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.50 - 2026-11-29
+
+- **Feature (#397)**: ADAPT round-0 trajectory exporter (#389) — `benchmarks/adapt/exportTrajectories.ts` converts harness-gain run dir to fusion-eval schema v1 for `fusion-trainer ft datasets from-eval`; resolved-only by default, dropped-block counts recorded in manifest
 
 ## 0.8.49 - 2026-11-29
 
