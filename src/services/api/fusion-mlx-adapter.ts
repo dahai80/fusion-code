@@ -580,7 +580,33 @@ async function mlxFetchWithRetryInner(
 				`mlx fetch: origFetch===globalThis.fetch? ${getOriginalFetch() === globalThis.fetch}`,
 			);
 		}
-		const response = await getOriginalFetch()(url, init);
+		// Header-phase timeout on the FIRST attempt. The retry path below arms
+		// AbortSignal.timeout(warmupTimeout), but the primary fetch ran with no
+		// time bound at all: when the engine accepts the connection and never
+		// returns response headers (wedged scheduler slot), the request hangs
+		// forever — bench T05 2026-11-29 sat silent for ~14min after a tool
+		// result because the follow-up request never produced headers (and the
+		// 90s stream idle timeout only guards after headers arrive). A dedicated
+		// controller (not AbortSignal.timeout) is required: AbortSignal.timeout
+		// keeps firing and would abort mid-stream on long generations; here the
+		// timer is cleared as soon as headers arrive, leaving the body free.
+		const headerController = new AbortController();
+		const headerTimer = setTimeout(() => {
+			logForDebugging(
+				`[Fusion-MLX] no response headers after ${warmupTimeout}ms, aborting first attempt (will retry)`,
+				{ level: "warn" },
+			);
+			headerController.abort();
+		}, warmupTimeout);
+		const firstInit: RequestInit = {
+			...init,
+			signal: init.signal
+				? AbortSignal.any([init.signal, headerController.signal])
+				: headerController.signal,
+		};
+		const response = await getOriginalFetch()(url, firstInit).finally(() => {
+			clearTimeout(headerTimer);
+		});
 		if (isEnvTruthy(process.env.FUSION_CODE_DEBUG_MLX_FETCH)) {
 			logForDebugging(`mlx fetch: ok=${response.ok} status=${response.status}`);
 		}
