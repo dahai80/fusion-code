@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.60
-updated: 2026-11-30
+version: 0.8.61
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.61 - 2026-12-01
+
+- **Feature (#420)**: de-brand layer 1+2 (#419) — `anthropic-protocol.ts` renamed to `messages-protocol.ts`; semantic model-family detection in capability provider; hosted Anthropic endpoints removed/env-configurable; no default LLM provider (direct connect now requires `FUSION_BASE_URL`)
+- **Feature (#422)**: in-run foreign-traffic watcher armed in A20 runner (#390) — aborts run if any non-allowlisted model endpoint receives traffic
 
 ## 0.8.60 - 2026-11-30
 
