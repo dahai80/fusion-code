@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.52
+version: 0.8.53
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.53 - 2026-11-30
+
+- **Feature (#403)**: TB2 spike S1 runner script (#390) — `benchmarks/tb2/spike-s1.sh` one-command runner (build → static serve → container sanity probe → `harbor run` single task `fix-git`, concurrency 1); spike task frozen + dataset census (85 tasks, per-task docker images)
 
 ## 0.8.52 - 2026-11-29
 
