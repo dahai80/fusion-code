@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.56
+version: 0.8.57
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.57 - 2026-11-30
+
+- **Feature (#411)**: TB2 A20 runner network-policy staging (#390) — `NETWORK_POLICY=offline` stages `network_mode = "no-network"` into staged task copies (opt-in, egress sidecar unvalidated on OrbStack); default stays public for official-TB2 parity; dry-run findings documented (bare Dockerfiles → empty initial workdir is correct)
 
 ## 0.8.56 - 2026-11-30
 
