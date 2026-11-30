@@ -77,6 +77,22 @@ wall, record pull time separately from agent time.
    A20 subset is frozen from the fully-local 27 so agent-phase runs can
    use an egress-controlled network policy.
 
+## A20 runner (run-a20.sh) notes
+
+- Sequential over the frozen list, single 27B engine, concurrency 1.
+- Image + initial-workdir detection per task from `task.toml` and the
+  Dockerfile `WORKDIR`. Image-pull wall time is recorded separately from
+  agent wall time.
+- Unlike fix-git (repo baked into the image), most A20 tasks ship bare
+  Dockerfiles — the container workdir starts empty and the agent creates
+  the work products. The host mirror therefore starts empty too; that is
+  the correct initial state, and harbor only uploads logs/skills into the
+  container (never task files), so the mount never conflicts.
+- Network policy: task-level `allow_internet=true` maps to harbor PUBLIC.
+  Default stays PUBLIC for official-TB2 parity; `NETWORK_POLICY=offline`
+  stages `network_mode = "no-network"` (egress-control sidecar — validate
+  on OrbStack before trusting a scored run to it).
+
 ## Subset A20 (frozen 2026-11-30)
 
 20 fully-local tasks, stratified 14 medium / 6 hard across 10 categories.
