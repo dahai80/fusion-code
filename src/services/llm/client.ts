@@ -18,7 +18,7 @@
 // Anthropic-compatible endpoint.
 
 import { getSessionId } from "../../bootstrap/state.js";
-import type { SdkFetch } from "../../types/anthropic-protocol.js";
+import type { SdkFetch } from "../../types/messages-protocol.js";
 import { getAnthropicApiKey } from "../../utils/auth.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { getUserAgent } from "../../utils/http.js";

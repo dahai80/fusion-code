@@ -2,7 +2,7 @@ import type {
 	ImageBlockParam,
 	TextBlockParam,
 	ToolResultBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { BASH_TOOL_NAME } from "../tools/BashTool/toolName.js";
 import { formatOutput } from "../tools/BashTool/utils.js";
 import type {

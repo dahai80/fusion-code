@@ -1,5 +1,5 @@
 /**
- * Preconnect to the Anthropic API to overlap TCP+TLS handshake with startup.
+ * Preconnect to the configured API endpoint to overlap TCP+TLS handshake with startup.
  *
  * The TCP+TLS handshake is ~100-200ms that normally blocks inside the first
  * API call. Kicking a fire-and-forget fetch during init lets the handshake
@@ -23,13 +23,12 @@
  * - Bedrock/Vertex/Foundry (different endpoints, different auth)
  */
 
-import { getOauthConfig } from "../constants/oauth.js";
 import { isEnvTruthy } from "./envUtils.js";
 import { isFusionMlxProvider } from "./model/providers.js";
 
 let fired = false;
 
-export function preconnectAnthropicApi(): void {
+export function preconnectApi(): void {
 	if (fired) return;
 	fired = true;
 
@@ -53,10 +52,10 @@ export function preconnectAnthropicApi(): void {
 		return;
 	}
 
-	// Use configured base URL (staging, local, or custom gateway). Covers
-	// FUSION_BASE_URL env + USE_STAGING_OAUTH + USE_LOCAL_OAUTH in one lookup.
-	// NODE_EXTRA_CA_CERTS no longer a skip — init.ts applied it before this fires.
-	const baseUrl = process.env.FUSION_BASE_URL || getOauthConfig().BASE_API_URL;
+	// Use configured base URL. No default provider: without FUSION_BASE_URL
+	// there is nothing to preconnect.
+	const baseUrl = process.env.FUSION_BASE_URL;
+	if (!baseUrl) return;
 
 	// Fire and forget. HEAD means no response body — the connection is eligible
 	// for keep-alive pool reuse immediately after headers arrive. 10s timeout

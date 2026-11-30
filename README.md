@@ -122,11 +122,12 @@ fusion-mlx pull qwen2.5-coder-7b-instruct
 ./fusion-code
 ```
 
-#### Option B: Anthropic Cloud (direct API)
+#### Option B: Cloud API (direct connect)
 
 ```bash
-# Set your API key (persist in ~/.zshrc or ~/.bashrc)
-export FUSION_CLIENT_KEY="sk-ant-..."
+# Point at any Anthropic-protocol-compatible endpoint (no default provider)
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 
 # Optional: pin a specific model
 export FUSION_MODEL="claude-sonnet-5"
@@ -134,9 +135,9 @@ export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
 ```
 
-#### Option C: Anthropic via Proxy / LiteLLM
+#### Option C: Via Proxy / LiteLLM
 
-For regions where `api.anthropic.com` is unreachable, or to share a key through a gateway:
+To share a key through a gateway or route via a regional proxy:
 
 ```bash
 # Point to your proxy (include the path, e.g. /v1 for OpenAI-compatible proxies)
@@ -169,7 +170,7 @@ bun run build
 
 fusion-code supports multiple API backends. The provider is selected automatically by this priority order:
 
-1. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set (or `ANTHROPIC_API_KEY` is a valid API key) → any Anthropic-compatible endpoint at `FUSION_BASE_URL` (default `api.anthropic.com`). **Highest priority — a key selects credentials, not topology.**
+1. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set (or `ANTHROPIC_API_KEY` is a valid API key) → any Anthropic-protocol-compatible endpoint at `FUSION_BASE_URL` (no default — the endpoint must be set). **Highest priority — a key selects credentials, not topology.**
 2. **fusionMlx (local)** — if `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL`/`FUSION_GATEWAY_URL` is set → local MLX at `127.0.0.1:11432`. Explicit local opt-in only — never auto-detected.
 3. Otherwise **firstParty** with a clear auth error if no key is configured.
 
@@ -191,7 +192,7 @@ fusion-code supports multiple API backends. The provider is selected automatical
 |---|---|---|---|
 | **fusionMlx (local)** | none (auto on port 11432) | local | Apple Silicon only; use `FUSION_MLX_MODEL` to pin a model |
 | **fusionMlx (remote)** | `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | local or `FUSION_CLIENT_KEY` | Run MLX on another Mac, connect over network |
-| **Direct connect** | `FUSION_CLIENT_KEY` | API key / auth token | Any Anthropic-compatible endpoint; set `FUSION_MODEL` to pin a model |
+| **Direct connect** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key / auth token | Any Anthropic-protocol-compatible endpoint; set `FUSION_MODEL` to pin a model |
 | **Via proxy** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key or `FUSION_AUTH_TOKEN` | LiteLLM, OpenRouter, internal gateway |
 | **Local MLX** | `FUSION_MLX_ENABLED=1` (or `FUSION_GATEWAY_URL`) | none / `FUSION_CLIENT_KEY` | `FUSION_MLX_MODEL` to pin a model |
 
@@ -828,7 +829,7 @@ Verified: 297 pass, 0 fail across all 16 test files.
    - `getMemoryFilesPortable(cwd)` — walk directory hierarchy for instruction files
    - `getProjectContextPortable(cwd)` — combined content + file list
 
-3. **CLAUDE.md Parser Module** (`src/lib/claudemd-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/claudemd-parser`. Exports:
+3. **CLAUDE.md Parser Module** (`src/lib/project-md-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/project-md-parser`. Exports:
    - `parseFrontmatter`, `FrontmatterData`, `ParsedMarkdown` — from `frontmatterParser.ts`
    - `MEMORY_TYPES`, `parseMemoryType`, `MemoryType` — from `memoryTypes.ts`
    - `scanMemoryFiles`, `formatMemoryManifest`, `MemoryHeader` — from `memoryScan.ts`
@@ -843,10 +844,10 @@ Verified: 297 pass, 0 fail across all 16 test files.
 | `src/server/server.ts` | MODIFIED — stub → real `startServer()` delegating to projectApiServer |
 | `src/entrypoints/cli.tsx` | MODIFIED — added `--serve`/`--api` fast-path dispatch |
 | `src/utils/claudemdPortable.ts` | NEW — portable CLAUDE.md parsing (no CLI deps) |
-| `src/lib/claudemd-parser/index.ts` | NEW — re-export barrel for external consumers |
-| `package.json` | MODIFIED — added `exports["./claudemd-parser"]`, version → 0.4.0 |
+| `src/lib/project-md-parser/index.ts` | NEW — re-export barrel for external consumers |
+| `package.json` | MODIFIED — added `exports["./project-md-parser"]`, version → 0.4.0 |
 | `tests/server/projectApiServer.test.ts` | NEW — 15 endpoint tests (10 HTTP + 5 WebSocket) |
-| `tests/lib/claudemd-parser.test.ts` | NEW — 7 module re-export tests |
+| `tests/lib/project-md-parser.test.ts` | NEW — 7 module re-export tests |
 
 Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issue).
 

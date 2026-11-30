@@ -1,5 +1,5 @@
 import type { UUID } from "node:crypto";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { CanUseToolFn } from "../hooks/useCanUseTool.js";
 import type { CompactionResult } from "../services/compact/index.js";
 import type { ScopedMcpServerConfig } from "../services/mcp/index.js";
@@ -172,13 +172,13 @@ export type LocalJSXCommand = {
  * of the listed auth types. See meetsAvailabilityRequirement() in commands.ts.
  *
  * Example: `availability: ['claude-ai', 'console']` shows the command to
- * claude.ai subscribers and direct Console API key users (api.anthropic.com),
- * but hides it from Bedrock/Vertex/Foundry users and custom base URL users.
+ * OAuth-token (subscriber) users and direct API-key users, but hides it from
+ * Bedrock/Vertex/Foundry users and custom base URL users.
  */
 export type CommandAvailability =
-	// claude.ai OAuth subscriber (Pro/Max/Team/Enterprise via claude.ai)
+	// OAuth-token subscriber (legacy stored tokens; login flows removed)
 	| "claude-ai"
-	// Console API key user (direct api.anthropic.com, not via claude.ai OAuth)
+	// Direct API-key user
 	| "console";
 
 export type CommandBase = {

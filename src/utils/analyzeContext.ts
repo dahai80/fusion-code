@@ -4,7 +4,7 @@ import {
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
 } from "src/constants/prompts.js";
 import { microcompactMessages } from "src/services/compact/index.js";
-import type { Anthropic } from "src/types/anthropic-protocol.js";
+import type { Anthropic } from "src/types/messages-protocol.js";
 import { getSdkBetas } from "../bootstrap/state.js";
 import { getCommandName } from "../commands.js";
 import { getSystemContext } from "../context.js";

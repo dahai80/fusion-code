@@ -3,7 +3,6 @@
  */
 
 import axios from "axios";
-import { OAUTH_BETA_HEADER } from "../constants/oauth.js";
 import {
 	getAnthropicApiKey,
 	getClaudeAIOAuthTokens,
@@ -76,7 +75,6 @@ export function getAuthHeaders(): AuthHeaders {
 		return {
 			headers: {
 				Authorization: `Bearer ${oauthTokens.accessToken}`,
-				"anthropic-beta": OAUTH_BETA_HEADER,
 			},
 		};
 	}

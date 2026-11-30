@@ -471,7 +471,7 @@ export function MCPListPanel(t0) {
 		t23 = claudeAiServers.length > 0 && (
 			<Box flexDirection="column" marginBottom={1}>
 				<Box paddingLeft={2}>
-					<Text bold={true}>claude.ai</Text>
+					<Text bold={true}>Hosted</Text>
 				</Box>
 				{claudeAiServers.map((server_5) => renderServerItem(server_5))}
 			</Box>

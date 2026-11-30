@@ -2,7 +2,7 @@ import { getUserContext } from "src/context.js";
 import { queryModelWithoutStreaming } from "src/services/api/index.js";
 import { getEmptyToolPermissionContext } from "src/Tool.js";
 import { AGENT_TOOL_NAME } from "src/tools/AgentTool/constants.js";
-import type { ContentBlock } from "src/types/anthropic-protocol.js";
+import type { ContentBlock } from "src/types/messages-protocol.js";
 import { prependUserContext } from "src/utils/api.js";
 import {
 	createUserMessage,

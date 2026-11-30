@@ -20,7 +20,6 @@ import {
 	TOOL_SEARCH_BETA_HEADER_1P,
 	WEB_SEARCH_BETA_HEADER,
 } from "../constants/betas.js";
-import { OAUTH_BETA_HEADER } from "../constants/oauth.js";
 import type { Ctx } from "../services/llm/index.js";
 import { isClaudeAISubscriber } from "./auth.js";
 import { has1mContext } from "./context.js";
@@ -258,9 +257,6 @@ export const getAllModelBetas = memoize((model: string): string[] => {
 				betaHeaders.push(CLI_INTERNAL_BETA_HEADER);
 			}
 		}
-	}
-	if (isClaudeAISubscriber()) {
-		betaHeaders.push(OAUTH_BETA_HEADER);
 	}
 	if (has1mContext(model)) {
 		betaHeaders.push(CONTEXT_1M_BETA_HEADER);

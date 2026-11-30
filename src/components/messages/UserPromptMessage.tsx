@@ -1,7 +1,7 @@
 import { feature } from "bun:bundle";
 import type React from "react";
 import { useContext, useMemo } from "react";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { getKairosActive, getUserMsgOptIn } from "../../bootstrap/state.js";
 import { Box } from "../../ink.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/index.js";

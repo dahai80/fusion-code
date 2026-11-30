@@ -6,7 +6,7 @@ import type {
 	Base64ImageSource,
 	ContentBlockParam,
 	ImageBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getContentText } from "src/utils/messages.js";
 import { getSessionId } from "../../bootstrap/state.js";
 import {

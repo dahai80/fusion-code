@@ -4,7 +4,7 @@ import { logForDebugging } from "../../utils/debug.js";
 import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
 import { registerBuiltinPlugin } from "../builtinPlugins.js";
 
-// Builtin plugin: ecc (Every Claude Code)
+// Builtin plugin: ecc
 // Importers: src/plugins/bundled/index.ts → registerEccPlugin()
 // API: registerBuiltinPlugin(BuiltinPluginDefinition) — name, description, isAvailable, defaultEnabled
 // ECC is 78MB marketplace with 278 skills — too large to embed in binary.

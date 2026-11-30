@@ -1,7 +1,7 @@
 import type {
 	BetaToolUseBlock,
 	ToolResultBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { Tools } from "../Tool.js";
 import type {
 	GroupedToolUseMessage,

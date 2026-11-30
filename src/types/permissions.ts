@@ -6,7 +6,7 @@
  * to avoid circular dependencies.
  */
 
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 
 // ============================================================================
 // Permission Modes

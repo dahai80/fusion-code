@@ -19,7 +19,7 @@ import type {
 	BetaMessageParam as MessageParam,
 	Stream,
 	TextBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import {
 	getAPIProvider,
 	isFirstPartyAnthropicBaseUrl,
@@ -135,7 +135,7 @@ import type { QuerySource } from "src/constants/querySource.js";
 import type { Notification } from "src/context/notifications.js";
 import { addToTotalSessionCost } from "src/cost-tracker.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
-import type { ClientOptions } from "src/types/anthropic-protocol.js";
+import type { ClientOptions } from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
 import {
 	ADVISOR_TOOL_INSTRUCTIONS,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setPromptId } from "src/bootstrap/state.js";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type {
 	AttachmentMessage,
 	SystemMessage,

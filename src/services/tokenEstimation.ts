@@ -1,7 +1,7 @@
 import type {
 	Anthropic,
 	BetaMessageParam as MessageParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getAPIProvider } from "src/utils/model/providers.js";
 import { VERTEX_COUNT_TOKENS_ALLOWED_BETAS } from "../constants/betas.js";
 import type { Attachment } from "../utils/attachments.js";

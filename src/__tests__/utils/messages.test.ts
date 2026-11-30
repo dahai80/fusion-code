@@ -5,7 +5,7 @@
  * shouldRenderStatically (Messages.tsx:1125) assistant 分支:
  *   server_tool_use → lookups.resolvedToolUseIDs.has (先, line 1135)
  *   plain tool_use  → streamingToolUseIDs.has short-circuit (line 1142, lookups 前)
- * synthetic contentBlock.type 硬编码 "tool_use" (anthropic-protocol.ts:493) →
+ * synthetic contentBlock.type 硬编码 "tool_use" (messages-protocol.ts:493) →
  * 永远 plain tool_use → 走 short-circuit 返 false (动态) 不查 lookups。
  *
  * shouldRenderStatically 本身不可单测 (Messages.tsx 顶层 feature() 是 bun:bundle
@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from "bun:test";
 import type { UUID } from "node:crypto";
-import type { BetaToolUseBlock } from "../../types/anthropic-protocol.js";
+import type { BetaToolUseBlock } from "../../types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	Message,

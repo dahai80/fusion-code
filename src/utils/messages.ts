@@ -19,7 +19,7 @@ import type {
 	ToolUseBlock,
 	ToolUseBlockParam,
 	BetaUsage as Usage,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
 import { companionIntroText } from "../buddy/prompt.js";
 import { NO_CONTENT_MESSAGE } from "../constants/messages.js";
@@ -117,7 +117,7 @@ import type {
 	BetaRedactedThinkingBlock,
 	BetaThinkingBlock,
 	BetaToolUseBlock,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { DeepImmutable } from "src/types/utils.js";
 import { getStrictToolResultPairing } from "../bootstrap/state.js";
 import type { SpinnerMode } from "../components/Spinner.js";

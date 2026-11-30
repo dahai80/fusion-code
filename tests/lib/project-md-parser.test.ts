@@ -1,5 +1,5 @@
 /**
- * Tests for claudemd-parser module re-exports.
+ * Tests for project-md-parser module re-exports.
  */
 
 import { describe, expect, it } from "bun:test";
@@ -13,11 +13,11 @@ import {
 	type MemoryHeader,
 	parseFrontmatter,
 	parseMemoryType,
-} from "../../src/lib/claudemd-parser/index.js";
+} from "../../src/lib/project-md-parser/index.js";
 
-const TEST_DIR = `/tmp/claudemd-parser-test-${Date.now()}`;
+const TEST_DIR = `/tmp/project-md-parser-test-${Date.now()}`;
 
-describe("claudemd-parser module", () => {
+describe("project-md-parser module", () => {
 	it("parseFrontmatter extracts frontmatter and content", () => {
 		const md = "---\ndescription: Test file\ntype: project\n---\n\nHello world";
 		const result = parseFrontmatter(md);

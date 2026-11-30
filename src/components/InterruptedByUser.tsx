@@ -12,7 +12,7 @@ export function InterruptedByUser() {
 						· [ANT-ONLY] /issue to report a model issue
 					</Text>
 				) : (
-					<Text dimColor={true}>· What should Claude do instead?</Text>
+					<Text dimColor={true}>· What should the agent do instead?</Text>
 				)}
 			</>
 		);

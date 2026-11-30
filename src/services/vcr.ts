@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import isPlainObject from "lodash-es/isPlainObject.js";
 import mapValues from "lodash-es/mapValues.js";
 import { addToTotalSessionCost } from "src/cost-tracker.js";
-import type { BetaContentBlock } from "src/types/anthropic-protocol.js";
+import type { BetaContentBlock } from "src/types/messages-protocol.js";
 import { calculateUSDCost } from "src/utils/modelCost.js";
 import type {
 	AssistantMessage,

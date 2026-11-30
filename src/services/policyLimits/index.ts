@@ -19,7 +19,6 @@ import { join } from "node:path";
 import axios from "axios";
 import {
 	CLAUDE_AI_INFERENCE_SCOPE,
-	getOauthConfig,
 	OAUTH_BETA_HEADER,
 } from "../../constants/oauth.js";
 import {
@@ -120,10 +119,13 @@ function getCachePath(): string {
 }
 
 /**
- * Get the policy limits API endpoint
+ * Get the policy limits API endpoint. Hosted-service call: there is no default
+ * provider. Set FUSION_POLICY_LIMITS_URL (e.g. to an Anthropic-protocol-
+ * compatible proxy endpoint) to enable policy limits; without it the service
+ * fails open (no restrictions applied).
  */
-function getPolicyLimitsEndpoint(): string {
-	return `${getOauthConfig().BASE_API_URL}/api/claude_code/policy_limits`;
+function getPolicyLimitsEndpoint(): string | undefined {
+	return process.env.FUSION_POLICY_LIMITS_URL;
 }
 
 /**
@@ -313,6 +315,13 @@ async function fetchPolicyLimits(
 		}
 
 		const endpoint = getPolicyLimitsEndpoint();
+		if (!endpoint) {
+			return {
+				success: false,
+				error: "No policy limits endpoint configured",
+				skipRetry: true,
+			};
+		}
 		const headers: Record<string, string> = {
 			...authHeaders.headers,
 			"User-Agent": getFusionCodeUserAgent(),

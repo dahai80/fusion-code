@@ -2,7 +2,7 @@ import type {
 	ContentBlockParam,
 	ImageBlockParam,
 	TextBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/index.js";
 import {
 	countMessagesTokensWithAPI,

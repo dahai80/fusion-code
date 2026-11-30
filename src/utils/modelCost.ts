@@ -1,6 +1,6 @@
 import type { AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from "src/services/analytics/index.js";
 import { logEvent } from "src/services/analytics/index.js";
-import type { BetaUsage as Usage } from "src/types/anthropic-protocol.js";
+import type { BetaUsage as Usage } from "src/types/messages-protocol.js";
 import { setHasUnknownModelCost } from "../bootstrap/state.js";
 import { isFastModeEnabled } from "./fastMode.js";
 import {

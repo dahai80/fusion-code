@@ -1,6 +1,6 @@
 import { c as _c } from "react/compiler-runtime";
 import { stripUnderlineAnsi } from "src/components/shell/OutputLine.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { extractTag } from "src/utils/messages.js";
 import { removeSandboxViolationTags } from "src/utils/sandbox/sandbox-ui-utils.js";
 import { Box, Text } from "../ink.js";

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { gracefulShutdownSync } from "../utils/gracefulShutdown.js";
 
-// Set the Fusion-Code config dir to ~/.fusion-code to avoid clashing with Claude Code
+// Set the Fusion-Code config dir to ~/.fusion-code to avoid clashing with other agent CLIs
 // P3-16: only assign the default when unset — an unconditional top-level assignment would
 // overwrite env preset by users/tests, and turning an import into global state without
 // restore breaks test isolation. Downstream readers all fall back via `?? join(homedir(),...)`,

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type {
 	AnthropicDefault as Anthropic,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
 	getCachedClaudeMdContent,

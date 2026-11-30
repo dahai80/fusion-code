@@ -7,7 +7,7 @@ import type {
 	ThinkingBlockParam,
 	ToolResultBlockParam,
 	ToolUseBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { Command } from "../commands.js";
 import { useTerminalSize } from "../hooks/useTerminalSize.js";
 import { Box } from "../ink.js";

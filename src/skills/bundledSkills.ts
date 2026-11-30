@@ -7,7 +7,7 @@ import {
 	normalize,
 	sep as pathSep,
 } from "node:path";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { ToolUseContext } from "../Tool.js";
 import type { Command } from "../types/command.js";
 import { logForDebugging } from "../utils/debug.js";

@@ -1,9 +1,16 @@
 import axios from "axios";
-import { getOauthConfig, OAUTH_BETA_HEADER } from "src/constants/oauth.js";
+import { OAUTH_BETA_HEADER } from "src/constants/oauth.js";
 import type { OAuthProfileResponse } from "src/services/oauth/types.js";
 import { getAnthropicApiKey } from "src/utils/auth.js";
 import { getGlobalConfig } from "src/utils/config.js";
 import { logError } from "src/utils/log.js";
+
+// Profile endpoints are hosted-service calls. There is no default provider:
+// set FUSION_PROFILE_API_URL (an Anthropic-protocol-compatible profile
+// endpoint) to enable profile reads. Without it, profile lookups are skipped.
+function getProfileApiBaseUrl(): string | undefined {
+	return process.env.FUSION_PROFILE_API_URL;
+}
 
 /**
  * Gets OAuth profile information using an API key for authentication.
@@ -17,11 +24,12 @@ export async function getOauthProfileFromApiKey(): Promise<
 	const accountUuid = config.oauthAccount?.accountUuid;
 	const apiKey = getAnthropicApiKey();
 
-	// Need both account UUID and API key to check
-	if (!accountUuid || !apiKey) {
+	// Need account UUID, API key, and a configured profile endpoint to check
+	const baseUrl = getProfileApiBaseUrl();
+	if (!accountUuid || !apiKey || !baseUrl) {
 		return;
 	}
-	const endpoint = `${getOauthConfig().BASE_API_URL}/api/claude_cli_profile`;
+	const endpoint = `${baseUrl}/api/claude_cli_profile`;
 	try {
 		const response = await axios.get<OAuthProfileResponse>(endpoint, {
 			headers: {
@@ -47,7 +55,11 @@ export async function getOauthProfileFromApiKey(): Promise<
 export async function getOauthProfileFromOauthToken(
 	accessToken: string,
 ): Promise<OAuthProfileResponse | undefined> {
-	const endpoint = `${getOauthConfig().BASE_API_URL}/api/oauth/profile`;
+	const baseUrl = getProfileApiBaseUrl();
+	if (!baseUrl) {
+		return;
+	}
+	const endpoint = `${baseUrl}/api/oauth/profile`;
 	try {
 		const response = await axios.get<OAuthProfileResponse>(endpoint, {
 			headers: {

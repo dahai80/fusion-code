@@ -4,7 +4,7 @@ import {
 	logEvent,
 	sanitizeToolNameForAnalytics,
 } from "src/services/analytics/index.js";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { ToolUseConfirm } from "../../components/permissions/PermissionRequest.js";
 import type {
 	ToolPermissionContext,
