@@ -7,10 +7,35 @@ dependency.
 
 ## Files
 
+- `fusion_code_agent_external.py` — `BaseAgent` subclass
+  (`fusion-code-external`), **the working mode**. The agent loop runs on
+  the host (darwin-arm64); every shell command is proxied into the task
+  container through the `FUSION_CODE_SHELL_PREFIX` hook
+  (`src/utils/bash/shellPrefix.ts`) wrapping `docker exec -i <cid> bash -c`.
+  The task repo is mirrored to the host (`docker cp` out of the image) and
+  bind-mounted back at both the host path and the container repo path, so
+  file tools (host fs) and shell commands (container fs) operate on the
+  same live files. Why external: TB2 images are linux/amd64 and the
+  Bun-compiled binary crashes under Docker Desktop qemu emulation (bun
+  JIT); the host loop needs no emulation. Auth env var is
+  `FUSION_AUTH_TOKEN` (what fusion-mlx-adapter.ts reads), and the harbor
+  compose project for container discovery is `<trial>__env`.
 - `fusion_code_agent.py` — `BaseInstalledAgent` subclass (`fusion-code`),
-  mirroring harbor's built-in `claude_code.py` shape. SPIKE QUALITY:
-  options/model-connection plumbing is minimal and must be finished before
-  any baseline run.
+  in-container mode. Kept for environments with native-amd64 agent
+  binaries (e.g. Rosetta-enabled or x86 hosts). SPIKE QUALITY: options
+  plumbing is minimal and must be finished before any baseline run.
+
+## S1 result (2026-11-30)
+
+**PASSED**: task `fix-git`, reward 1.0, verifier 2/2 tests PASSED
+(job `2026-11-30__14-31-00`, external mode, Qwen3.8-27B-4bit-mtp over
+localhost:11434). The agent recovered the orphaned commit via reflog,
+merged it, and resolved the `_includes/about.md` conflict — 32 turns,
+all shell commands proxied into the task container. Non-interactive runs
+need `--dangerously-skip-permissions` (throwaway container, no network
+egress; same rationale as harness-gain run.ts). Known spike gaps: agent
+hit the 900s cap after finishing (≈28s/turn on the shared engine); the
+adapter does not yet enforce its own timeout or parse token usage.
 
 ## Spike task choice (frozen 2026-11-30)
 

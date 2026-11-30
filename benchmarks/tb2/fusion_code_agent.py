@@ -28,6 +28,9 @@ class FusionCode(BaseInstalledAgent):
         return os.environ.get("FUSION_CODE_TB2_VERSION", "spike")
 
     async def install(self, environment: BaseEnvironment) -> None:
+        # Task images are minimal; fix-git lacks curl. Same pattern as the
+        # built-in claude_code agent.
+        await self.ensure_system_dependencies(environment, ("curl", "bash"))
         # The fusion binary is not on a public URL. For the spike it is served
         # by a host-side static server co-located with the engine proxy
         # (FUSION_CODE_TB2_BINARY_URL). Swap to a pinned release artifact
@@ -39,8 +42,9 @@ class FusionCode(BaseInstalledAgent):
                 "set -euo pipefail; "
                 f"curl -fsSL {shlex.quote(binary_url)} -o /tmp/fusion-code && "
                 "chmod +x /tmp/fusion-code && "
+                "mkdir -p $HOME/.local/bin && "
                 "mv /tmp/fusion-code $HOME/.local/bin/fusion-code && "
-                "fusion-code --version"
+                "$HOME/.local/bin/fusion-code --version"
             ),
         )
         logger.info("fusion-code binary installed from %s", binary_url)
@@ -50,7 +54,7 @@ class FusionCode(BaseInstalledAgent):
             "FUSION_MLX_BASE_URL": os.environ[
                 "FUSION_CODE_TB2_ENGINE_URL"
             ],  # e.g. http://host.docker.internal:11434
-            "FUSION_MLX_AUTH_TOKEN": os.environ["FUSION_CODE_TB2_ENGINE_KEY"],
+            "FUSION_AUTH_TOKEN": os.environ["FUSION_CODE_TB2_ENGINE_KEY"],
             "FUSION_MODEL": os.environ.get(
                 "FUSION_CODE_TB2_MODEL", "Qwen3.8-27B-4bit-mtp"
             ),
