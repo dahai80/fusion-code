@@ -1,0 +1,189 @@
+import asyncio
+import json
+import logging
+import os
+import shlex
+from pathlib import Path
+
+from harbor.agents.base import BaseAgent
+from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
+
+logger = logging.getLogger(__name__)
+
+# TB2 spike S1 external-mode adapter (fusion-code#390). TB2 task images are
+# linux/amd64; the Bun-compiled fusion binary crashes under Docker Desktop
+# qemu emulation (bun JIT). So the agent loop runs on the HOST (arm64 native)
+# and every shell command is proxied into the task container through
+# FUSION_CODE_SHELL_PREFIX (src/utils/bash/shellPrefix.ts) wrapping
+# `docker exec -i <cid> bash -c`. File tools operate on a host mirror of the
+# container repo dir; the mirror is bind-mounted into the container at both
+# its host path and the container repo path (see spike-s1.sh), so shell and
+# file operations stay consistent.
+
+
+class FusionCodeExternal(BaseAgent):
+    @staticmethod
+    def name() -> str:
+        return "fusion-code-external"
+
+    def version(self) -> str | None:
+        return os.environ.get("FUSION_CODE_TB2_VERSION", "spike-external")
+
+    async def setup(self, environment: BaseEnvironment) -> None:
+        # Host-mode agent: nothing to install inside the container. The task
+        # image already carries git and the repo (baked at build time).
+        logger.info("external agent: no in-container setup needed")
+
+    async def _resolve_container(self, environment: BaseEnvironment) -> str:
+        # The docker env runs compose with project name = sanitized session_id
+        # (harbor/environments/docker/docker.py). Resolve the main service
+        # container id the same way.
+        from harbor.environments.docker.docker import (
+            _sanitize_docker_compose_project_name,
+        )
+
+        # The agent session_id ends in "__agent"; the docker env registers its
+        # compose project under the env session "<trial>__env" (verified live:
+        # container fix-git__<id>__env-main-1, project fix-git__<id>__env).
+        base = self.session_id
+        if base.endswith("__agent"):
+            base = base[: -len("__agent")]
+        project = _sanitize_docker_compose_project_name(f"{base}__env")
+        proc = await asyncio.create_subprocess_exec(
+            "docker",
+            "ps",
+            "-q",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--filter",
+            "label=com.docker.compose.service=main",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await proc.communicate()
+        cid = stdout.decode().strip().splitlines()[0].strip() if stdout.strip() else ""
+        if not cid:
+            raise RuntimeError(
+                f"cannot resolve main container for compose project {project!r}: "
+                f"{stderr.decode().strip()}"
+            )
+        logger.info("resolved task container %s (project %s)", cid, project)
+        return cid
+
+    def _write_exec_wrapper(self, cid: str, shell_dir: Path) -> Path:
+        # formatShellPrefixCommand splits the prefix at the last " -" and
+        # single-quotes the executable part, so a multi-word command like
+        # "docker exec -i <cid> bash" would collapse into one broken word.
+        # A single-file wrapper keeps the prefix a single word.
+        wrapper = shell_dir / "fc-exec"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            "exec docker exec -i "
+            f"{shlex.quote(cid)} bash \"$@\"\n"
+        )
+        wrapper.chmod(0o755)
+        logger.info("exec wrapper written: %s", wrapper)
+        return wrapper
+
+    def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
+        # The fusion-code process runs on the HOST, so it reaches the engine
+        # over plain localhost:11434 (no vpnkit/host.docker.internal hop).
+        return {
+            "FUSION_MLX_BASE_URL": os.environ.get(
+                "FUSION_CODE_TB2_ENGINE_URL", "http://localhost:11434"
+            ),
+            "FUSION_AUTH_TOKEN": os.environ["FUSION_CODE_TB2_ENGINE_KEY"],
+            "FUSION_MODEL": os.environ.get(
+                "FUSION_CODE_TB2_MODEL", "Qwen3.8-27B-4bit-mtp"
+            ),
+            "FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
+            "TMPDIR": str(shell_dir),
+        }
+
+    def _mirror_dir(self) -> Path:
+        return Path(os.environ["FUSION_CODE_TB2_MIRROR_DIR"]).resolve()
+
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        cid = await self._resolve_container(environment)
+        shell_dir = Path(
+            os.environ.get("FUSION_CODE_TB2_SHELL_DIR", "/tmp/tb2-shell")
+        )
+        shell_dir.mkdir(parents=True, exist_ok=True)
+        wrapper = self._write_exec_wrapper(cid, shell_dir)
+        mirror = self._mirror_dir()
+        if not mirror.is_dir():
+            raise RuntimeError(f"mirror dir missing: {mirror} (see spike-s1.sh)")
+        repo_path = os.environ.get("FUSION_CODE_TB2_REPO_PATH", "/app/personal-site")
+
+        binary = os.environ.get(
+            "FUSION_CODE_TB2_HOST_BINARY", str(Path.home() / ".local/bin/fusion-code")
+        )
+        env = self._engine_env(wrapper, shell_dir)
+        # The model sees host paths; tell it where the container repo lives so
+        # it does not cd into a path that only exists inside the container.
+        preamble = (
+            "You are running as an external agent: your file tools operate on "
+            f"the host workspace {mirror}, which is mirrored live into the task "
+            f"container at {repo_path}. Every shell command you run executes "
+            "inside the task container, where the same workspace is mounted at "
+            f"both {mirror} and {repo_path}. Use {mirror} as your working "
+            "directory.\n\n"
+        )
+        log_path = self.logs_dir / "fusion-code-stream.jsonl"
+        logger.info(
+            "launching host fusion-code: binary=%s cwd=%s log=%s",
+            binary,
+            mirror,
+            log_path,
+        )
+        with open(log_path, "w") as log_file:
+            proc = await asyncio.create_subprocess_exec(
+                binary,
+                "--verbose",
+                "--output-format=stream-json",
+                # TB2 tasks are throwaway containers with no network egress
+                # from the agent; same rationale as harness-gain run.ts:451.
+                "--dangerously-skip-permissions",
+                "-p",
+                cwd=str(mirror),
+                env=env,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=log_file,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            await proc.communicate(
+                preamble.encode() + instruction.encode()
+            )
+        if proc.returncode != 0:
+            logger.error(
+                "fusion-code exited with code %s; see %s", proc.returncode, log_path
+            )
+        self._populate_usage(context, log_path)
+
+    def _populate_usage(self, context: AgentContext, log_path: Path) -> None:
+        # Best-effort: the last stream-json event carries result usage. Never
+        # fail the trial over metrics parsing.
+        try:
+            lines = log_path.read_text(errors="replace").strip().splitlines()
+            for line in reversed(lines):
+                event = json.loads(line)
+                usage = event.get("usage") or {}
+                if usage:
+                    context.n_input_tokens = usage.get("input_tokens") or usage.get(
+                        "prompt_tokens"
+                    )
+                    context.n_output_tokens = usage.get("output_tokens") or usage.get(
+                        "completion_tokens"
+                    )
+                    break
+        except Exception as error:
+            logger.warning("usage parsing skipped: %s", error)
+
+    def populate_context_post_run(self, context: AgentContext) -> None:
+        logger.info(
+            "fusion-code external trial done: session_id=%s", self.session_id
+        )
