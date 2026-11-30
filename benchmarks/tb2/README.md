@@ -69,9 +69,31 @@ wall, record pull time separately from agent time.
 5. Run: `harbor run --dataset terminal-bench@2.0 --agent fusion-code
    --n-concurrent 1 --task <task-id>` (single 27B engine — never raise
    concurrency).
-6. Network-restriction census: count TB2 tasks whose environment blocks
-   outbound traffic from the container; list them in this README before
-   freezing subset A20.
+6. Network-restriction census (DONE 2026-11-30): every TB2 task sets
+   `allow_internet = true` at the task level (89 tasks — the dataset grew
+   from 85), so restriction must come from the runner's network policy.
+   Setup-time downloads split the dataset: 62 tasks download during
+   image build (apt/pip/curl/wget/git-clone), 27 are fully local. The
+   A20 subset is frozen from the fully-local 27 so agent-phase runs can
+   use an egress-controlled network policy.
+
+## Subset A20 (frozen 2026-11-30)
+
+20 fully-local tasks, stratified 14 medium / 6 hard across 10 categories.
+Excluded from the 27 candidates: sparql-university (800m estimate),
+schemelike-metacircular-eval (300m), adaptive-rejection-sampler (180m),
+polyglot-rust-c (180m), extract-moves-from-video (heavy media deps),
+compile-compcert (niche toolchain), log-summary-date-ranges (overlaps
+regex-log).
+
+Medium: code-from-image, count-dataset-tokens, dna-insert,
+financial-document-processor, gcode-to-text, kv-store-grpc,
+merge-diff-arc-agi-task, polyglot-c-py, pytorch-model-cli, raman-fitting,
+regex-log, reshard-c4-data, sqlite-db-truncate, sqlite-with-gcov
+
+Hard: cancel-async-tasks, dna-assembly,
+llm-inference-batching-scheduler, protein-assembly,
+torch-pipeline-parallelism, torch-tensor-parallelism
 
 ## Non-goals for the spike
 
