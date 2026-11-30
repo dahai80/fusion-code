@@ -62,6 +62,17 @@ PY
     fi
     rm -rf "$MIRROR_ROOT/$TASK" && mkdir -p "$MIRROR_ROOT/$TASK/mirror" "$TASKDIR"
     cp -r "/tmp/tb2-inspect/$TASK/." "$TASKDIR/"
+    # Census finding: every TB2 task sets allow_internet=true (task level);
+    # the frozen A20 tasks are fully local, so the agent never needs
+    # egress. Default stays PUBLIC for official-TB2 parity; set
+    # NETWORK_POLICY=offline to stage no-network (harbor egress-control
+    # sidecar, untested on OrbStack — validate before trusting).
+    if [ "${NETWORK_POLICY:-public}" = "offline" ]; then
+        sed -i '' 's/^allow_internet = true$/network_mode = "no-network"/' "$TASKDIR/task.toml"
+        grep -q 'network_mode = "no-network"' "$TASKDIR/task.toml" || {
+            echo "[a20] $TASK: failed to stage no-network policy, skipping"; FAIL=$((FAIL+1)); continue
+        }
+    fi
     CID=$(docker create "$IMAGE")
     docker cp "$CID:$REPO_PATH/." "$MIRROR_ROOT/$TASK/mirror/" || {
         echo "[a20] $TASK: docker cp of $REPO_PATH failed (repo path guess wrong?), skipping"
