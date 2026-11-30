@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.53
+version: 0.8.54
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.54 - 2026-11-30
+
+- **Feature (#405)**: TB2 external-mode agent adapter (#390) — S1 spike PASSED (fix-git reward 1.0, verifier 2/2): host-side agent loop, shell commands proxied into task container via `FUSION_CODE_SHELL_PREFIX` + `docker exec`, host mirror of container repo; in-container adapter fixes (`FUSION_AUTH_TOKEN` env var, `ensure_system_dependencies`, binary path)
 
 ## 0.8.53 - 2026-11-30
 
