@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.58
-updated: 2026-11-29
+version: 0.8.59
+updated: 2026-11-30
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.59 - 2026-11-30
+
+- **Feature (#415)**: TB2 adapter per-trial turn-rate telemetry (#390) — `num_turns` / `duration_s` / `seconds_per_turn` recorded into `AgentContext.metadata` from the stream-json result event; no-network egress sidecar validated on OrbStack
 
 ## 0.8.58 - 2026-11-30
 
