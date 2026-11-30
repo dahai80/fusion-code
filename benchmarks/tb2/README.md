@@ -24,6 +24,12 @@ dependency.
   in-container mode. Kept for environments with native-amd64 agent
   binaries (e.g. Rosetta-enabled or x86 hosts). SPIKE QUALITY: options
   plumbing is minimal and must be finished before any baseline run.
+- `collect_results.py` — read-only collector: parses harbor job dirs
+  (`jobs/<job>/<trial>/result.json`) into a per-trial table (task,
+  reward, turns, s/turn, tokens) plus a summary block (resolve rate,
+  token totals, cap-timeout count). `python3 collect_results.py
+  [jobs_dir ...]`; defaults to `jobs/`. Handles old trials that predate
+  usage parsing (columns show `-`).
 
 ## S1 result (2026-11-30)
 
