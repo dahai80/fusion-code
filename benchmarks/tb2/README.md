@@ -90,8 +90,10 @@ wall, record pull time separately from agent time.
   container (never task files), so the mount never conflicts.
 - Network policy: task-level `allow_internet=true` maps to harbor PUBLIC.
   Default stays PUBLIC for official-TB2 parity; `NETWORK_POLICY=offline`
-  stages `network_mode = "no-network"` (egress-control sidecar — validate
-  on OrbStack before trusting a scored run to it).
+  stages `network_mode = "no-network"`. VALIDATED on OrbStack 2026-11-30:
+  harbor builds its egress-control sidecar image on demand and completed
+  a no-network trial with zero errors (nop agent, job
+  `2026-11-30__18-20-10`).
 
 ## Subset A20 (frozen 2026-11-30)
 
