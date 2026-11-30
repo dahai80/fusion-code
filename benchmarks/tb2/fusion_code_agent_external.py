@@ -155,22 +155,44 @@ class FusionCodeExternal(BaseAgent):
                 stdout=log_file,
                 stderr=asyncio.subprocess.STDOUT,
             )
-            await proc.communicate(
-                preamble.encode() + instruction.encode()
+            # Own timeout slightly below harbor's agent cap: kill the
+            # subprocess ourselves so run() returns, usage gets parsed, and
+            # the verifier still runs — instead of harbor cancelling run()
+            # with AgentTimeoutError and losing the metrics.
+            own_timeout = float(
+                os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "870")
             )
-        if proc.returncode != 0:
+            try:
+                await asyncio.wait_for(
+                    proc.communicate(preamble.encode() + instruction.encode()),
+                    timeout=own_timeout,
+                )
+            except asyncio.TimeoutError:
+                logger.error(
+                    "fusion-code exceeded own timeout of %ss; killing",
+                    own_timeout,
+                )
+                proc.kill()
+                try:
+                    await asyncio.wait_for(proc.communicate(), timeout=10)
+                except Exception:
+                    pass
+        if proc.returncode not in (0, None):
             logger.error(
                 "fusion-code exited with code %s; see %s", proc.returncode, log_path
             )
         self._populate_usage(context, log_path)
 
     def _populate_usage(self, context: AgentContext, log_path: Path) -> None:
-        # Best-effort: the last stream-json event carries result usage. Never
-        # fail the trial over metrics parsing.
+        # Best-effort: the stream-json result event carries usage
+        # (input_tokens includes cache reads per fusion-code's schema) plus
+        # per-model usage under modelUsage. Never fail the trial over this.
         try:
             lines = log_path.read_text(errors="replace").strip().splitlines()
             for line in reversed(lines):
                 event = json.loads(line)
+                if event.get("type") != "result":
+                    continue
                 usage = event.get("usage") or {}
                 if usage:
                     context.n_input_tokens = usage.get("input_tokens") or usage.get(
@@ -179,7 +201,24 @@ class FusionCodeExternal(BaseAgent):
                     context.n_output_tokens = usage.get("output_tokens") or usage.get(
                         "completion_tokens"
                     )
-                    break
+                    context.n_cache_tokens = (
+                        usage.get("cache_read_input_tokens") or 0
+                    ) + (usage.get("cache_creation_input_tokens") or 0)
+                model_usage = event.get("modelUsage") or {}
+                if model_usage:
+                    from harbor.models.agent.context import ModelUsage
+
+                    context.model_usage = {
+                        name: ModelUsage(
+                            n_input_tokens=m.get("inputTokens") or 0,
+                            n_output_tokens=m.get("outputTokens") or 0,
+                            n_cache_tokens=(m.get("cacheReadInputTokens") or 0)
+                            + (m.get("cacheCreationInputTokens") or 0),
+                            cost_usd=m.get("costUSD") or 0.0,
+                        )
+                        for name, m in model_usage.items()
+                    }
+                break
         except Exception as error:
             logger.warning("usage parsing skipped: %s", error)
 
