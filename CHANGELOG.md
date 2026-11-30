@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.55
+version: 0.8.56
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.56 - 2026-11-30
+
+- **Feature (#409)**: TB2 external adapter own-timeout + usage parsing, A20 baseline runner (#390) — subprocess killed at 870s (`FUSION_CODE_TB2_AGENT_TIMEOUT_S`) so `run()` returns and verifier metrics survive harbor's 900s cap; stream-json `result` usage parsed into `AgentContext` (incl. cache tokens + per-model `modelUsage`); `run-a20.sh` sequential runner over frozen A20 with per-task image/repo detection and pull-time recorded separately
 
 ## 0.8.55 - 2026-11-30
 
