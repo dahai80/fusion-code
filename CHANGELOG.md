@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.54
+version: 0.8.55
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.55 - 2026-11-30
+
+- **Feature (#407)**: TB2 network census + subset A20 frozen (#390) — all 89 tasks allow internet at task level; 62 download during image build, 27 fully local; A20 = 14 medium / 6 hard from the local set, exclusions documented, census data committed (`census-2026-11-30.json`)
 
 ## 0.8.54 - 2026-11-30
 
