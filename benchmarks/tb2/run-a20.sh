@@ -9,6 +9,39 @@
 # engine window — foreign-model traffic starves the 27B, see T05/S1 r6).
 set -euo pipefail
 
+# Engine-window watcher: abort the whole run if any foreign model receives
+# a request while the baseline is in flight (A20 attempt-1 was voided by
+# overnight churn — other sessions' compaction jobs hit Qwen3-32B and the
+# pool swapped models, starving the 27B). Bench-internal traffic = the
+# 27B target + its Qwen3.5-4B spec-decode suffix only.
+LOGFILE=${FUSION_MLX_LOG:-$HOME/.fusion-mlx/logs/server.log}
+WATCH_START=$(date '+%Y-%m-%dT%H:%M')
+WATCH_FLAG=/tmp/a20-watcher-flag.$$
+WATCH_PID=""
+# The watcher writes any foreign-model request line into the flag file; the
+# main loop checks the file between tasks (a pipeline subshell cannot kill
+# the parent, so detection must be file-based, not exit-code-based).
+start_watcher() {
+    rm -f "$WATCH_FLAG"
+    (
+        tail -n 0 -F "$LOGFILE" 2>/dev/null \
+            | grep --line-buffered -E "OpenAI /chat: model=" \
+            | grep --line-buffered -vE "model=(Qwen3.8-27B-4bit-mtp|mlx-community--Qwen3.5-4B-MLX-4bit|Qwen3.5-4B)" \
+            | while read -r line; do
+                printf '%s\n' "$line" >> "$WATCH_FLAG"
+            done
+    ) &
+    WATCH_PID=$!
+}
+stop_watcher() {
+    [ -n "$WATCH_PID" ] && kill "$WATCH_PID" 2>/dev/null || true
+    WATCH_PID=""
+}
+trap stop_watcher EXIT INT TERM
+watcher_hit() {
+    [ -s "$WATCH_FLAG" ]
+}
+
 REPO=${REPO:-/Users/dahai/fusion/.worktrees/fc-textrec}
 KEY=$(python3 -c "import json;print(json.load(open('$HOME/.fusion-mlx/settings.json'))['auth']['api_key'])")
 MODEL=${MODEL:-Qwen3.8-27B-4bit-mtp}
@@ -29,6 +62,8 @@ if [ ! -d /tmp/tb2-inspect/fix-git ]; then
 fi
 
 echo "[a20] task list: $TASKS" | tr ',' '\n' | sed 's/^/  /'
+start_watcher
+echo "[a20] foreign-traffic watcher armed (baseline=$WATCH_START)"
 FAIL=0
 IFS=',' read -ra LIST <<< "$TASKS"
 for TASK in "${LIST[@]}"; do
@@ -106,6 +141,12 @@ print(json.dumps([
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
         echo "[a20] $TASK: harbor run FAILED"; FAIL=$((FAIL+1))
+    fi
+    if watcher_hit; then
+        echo "[a20][WATCHER] FOREIGN ENGINE REQUEST DETECTED — baseline contaminated, aborting:"
+        head -c 300 "$WATCH_FLAG"; echo
+        echo "[a20] results of this run are VOID (attempt-1 pattern: foreign churn starves the 27B)"
+        exit 9
     fi
 done
 
