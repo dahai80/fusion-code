@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.57
+version: 0.8.58
 updated: 2026-11-29
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.58 - 2026-11-30
+
+- **Docs (#413)**: bench report #8 — TB2 external anchor line opened (#390): S1 pass + 13-run debugging chain, external-mode architecture, census + A20 freeze, ADAPT round-0 dry-validation; A20 baseline section PENDING until engine window
 
 ## 0.8.57 - 2026-11-30
 
