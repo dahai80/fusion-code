@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { BundledSkillDefinition } from "../../skills/bundledSkills.js";
 import type { ToolUseContext } from "../../Tool.js";
 import { logForDebugging } from "../../utils/debug.js";

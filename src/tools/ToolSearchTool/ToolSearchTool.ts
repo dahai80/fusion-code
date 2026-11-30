@@ -1,5 +1,5 @@
 import memoize from "lodash-es/memoize.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,

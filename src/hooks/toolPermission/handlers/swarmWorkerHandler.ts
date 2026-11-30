@@ -1,5 +1,5 @@
 import { feature } from "bun:bundle";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { PendingClassifierCheck } from "../../../types/permissions.js";
 import { isAgentSwarmsEnabled } from "../../../utils/agentSwarmsEnabled.js";
 import { toError } from "../../../utils/errors.js";

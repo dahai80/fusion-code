@@ -1,5 +1,5 @@
 import { c as _c } from "react/compiler-runtime";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { Tools } from "../../../Tool.js";
 import type {
 	NormalizedUserMessage,

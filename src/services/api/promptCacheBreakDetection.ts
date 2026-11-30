@@ -4,7 +4,7 @@ import { createPatch } from "diff";
 import type {
 	BetaToolUnion,
 	TextBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
 import type { Message } from "src/types/message.js";
 import { logForDebugging } from "src/utils/debug.js";

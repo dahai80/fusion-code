@@ -1,6 +1,6 @@
 import { feature } from "bun:bundle";
 import type { QuerySource } from "src/constants/querySource.js";
-import type { APIError } from "src/types/anthropic-protocol.js";
+import type { APIError } from "src/types/messages-protocol.js";
 import type { SystemAPIErrorMessage } from "src/types/message.js";
 import { logForDebugging } from "src/utils/debug.js";
 import { logError } from "src/utils/log.js";

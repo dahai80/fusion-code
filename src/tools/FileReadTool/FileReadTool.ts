@@ -1,7 +1,7 @@
 import { readdir, readFile as readFileAsync } from "node:fs/promises";
 import * as path from "node:path";
 import { posix, win32 } from "node:path";
-import type { Base64ImageSource } from "src/types/anthropic-protocol.js";
+import type { Base64ImageSource } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
 	PDF_AT_MENTION_INLINE_THRESHOLD,

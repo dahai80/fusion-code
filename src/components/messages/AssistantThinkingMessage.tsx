@@ -2,7 +2,7 @@ import { c as _c } from "react/compiler-runtime";
 import type {
 	ThinkingBlock,
 	ThinkingBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { Box, Text } from "../../ink.js";
 import { CtrlOToExpand } from "../CtrlOToExpand.js";
 import { Markdown } from "../Markdown.js";

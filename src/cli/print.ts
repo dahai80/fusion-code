@@ -279,7 +279,7 @@ import {
 import { runWithWorkload, WORKLOAD_CRON } from "src/utils/workloadContext.js";
 import type { UUID } from "node:crypto";
 import { randomUUID } from "node:crypto";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { AppState } from "src/state/AppStateStore.js";
 import {
 	fileHistoryRewind,

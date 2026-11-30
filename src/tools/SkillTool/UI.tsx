@@ -2,7 +2,7 @@ import type * as React from "react";
 import { SubAgentProvider } from "src/components/CtrlOToExpand.js";
 import { FallbackToolUseErrorMessage } from "src/components/FallbackToolUseErrorMessage.js";
 import { FallbackToolUseRejectedMessage } from "src/components/FallbackToolUseRejectedMessage.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import type { Command } from "../../commands.js";
 import { Byline } from "../../components/design-system/Byline.js";

@@ -1,4 +1,4 @@
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { Command } from "../commands.js";
 import { AGENT_TOOL_NAME } from "../tools/AgentTool/constants.js";
 

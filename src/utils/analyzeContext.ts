@@ -4,7 +4,7 @@ import {
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
 } from "src/constants/prompts.js";
 import { microcompactMessages } from "src/services/compact/index.js";
-import type { Anthropic } from "src/types/anthropic-protocol.js";
+import type { Messages } from "src/types/messages-protocol.js";
 import { getSdkBetas } from "../bootstrap/state.js";
 import { getCommandName } from "../commands.js";
 import { getSystemContext } from "../context.js";
@@ -75,8 +75,8 @@ const MANUAL_COMPACT_BUFFER_NAME = "Compact buffer";
 export const TOOL_TOKEN_COUNT_OVERHEAD = 500;
 
 async function countTokensWithFallback(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
-	tools: Anthropic.Beta.Messages.BetaToolUnion[],
+	messages: Messages.Beta.BetaMessageParam[],
+	tools: Messages.Beta.BetaToolUnion[],
 ): Promise<number | null> {
 	try {
 		const result = await countMessagesTokensWithAPI(messages, tools);

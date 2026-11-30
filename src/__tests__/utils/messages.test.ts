@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from "bun:test";
 import type { UUID } from "node:crypto";
-import type { BetaToolUseBlock } from "../../types/anthropic-protocol.js";
+import type { BetaToolUseBlock } from "../../types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	Message,

@@ -10,7 +10,7 @@
 //   src/utils/cch.ts       computeCch/replaceCchPlaceholder/hasCchPlaceholder
 
 import { randomUUID } from "node:crypto";
-import type { SdkFetch } from "../../types/anthropic-protocol.js";
+import type { SdkFetch } from "../../types/messages-protocol.js";
 import { getAnthropicApiKey } from "../../utils/auth.js";
 import {
 	computeCch,

@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { c as _c } from "react/compiler-runtime";
 import { ERROR_MESSAGE_USER_ABORT } from "src/services/compact/index.js";
 import { isRateLimitErrorMessage } from "src/services/rateLimitMessages.js";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { BLACK_CIRCLE } from "../../constants/figures.js";
 import { Box, NoSelect, Text } from "../../ink.js";
 import {

@@ -18,12 +18,12 @@ import {
 } from "src/tools/FileEditTool/utils.js";
 import { FileWriteTool } from "src/tools/FileWriteTool/FileWriteTool.js";
 import { getTools } from "src/tools.js";
+import type { AgentId } from "src/types/ids.js";
 import type {
-	AnthropicDefault as Anthropic,
 	BetaTool,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
-import type { AgentId } from "src/types/ids.js";
+	MessagesDefault as Messages,
+} from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import { CLI_SYSPROMPT_PREFIXES } from "../constants/system.js";
 import { roughTokenCountEstimation } from "../services/tokenEstimation.js";
@@ -89,8 +89,8 @@ const SWARM_FIELDS_BY_TOOL: Record<string, string[]> = {
  */
 function filterSwarmFieldsFromSchema(
 	toolName: string,
-	schema: Anthropic.Tool.InputSchema,
-): Anthropic.Tool.InputSchema {
+	schema: Messages.Tool.InputSchema,
+): Messages.Tool.InputSchema {
 	const fieldsToRemove = SWARM_FIELDS_BY_TOOL[toolName];
 	if (!fieldsToRemove || fieldsToRemove.length === 0) {
 		return schema;
@@ -152,7 +152,7 @@ export async function toolToAPISchema(
 			"inputJSONSchema" in tool && tool.inputJSONSchema
 				? tool.inputJSONSchema
 				: zodToJsonSchema(tool.inputSchema)
-		) as Anthropic.Tool.InputSchema;
+		) as Messages.Tool.InputSchema;
 
 		// Filter out swarm-related fields when swarms are not enabled
 		// This ensures external non-EAP users don't see swarm features in the schema

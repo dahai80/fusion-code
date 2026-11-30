@@ -17,7 +17,7 @@ import type { SetToolJSXFn, ToolUseContext } from "src/Tool.js";
 import type {
 	ContentBlockParam,
 	TextBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	AttachmentMessage,

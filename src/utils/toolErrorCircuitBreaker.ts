@@ -1,4 +1,4 @@
-import type { ToolResultBlockParam } from "../types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "../types/messages-protocol.js";
 import { logForDebugging } from "./debug.js";
 
 // #227: one-shot agent tasks (typically small local models) can enter an

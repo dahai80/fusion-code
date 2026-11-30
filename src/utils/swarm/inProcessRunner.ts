@@ -10,7 +10,7 @@
  */
 
 import { feature } from "bun:bundle";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import { getSystemPrompt } from "../../constants/prompts.js";
 import { TEAMMATE_MESSAGE_TAG } from "../../constants/xml.js";
 import type { CanUseToolFn } from "../../hooks/useCanUseTool.js";

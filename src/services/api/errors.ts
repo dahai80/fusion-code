@@ -8,7 +8,7 @@ import type {
 	APIError,
 	BetaMessage,
 	BetaStopReason,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	Message,

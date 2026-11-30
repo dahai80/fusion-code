@@ -1,4 +1,4 @@
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import { logForDebugging } from "../utils/debug.js";
 
 // Resolve file_uuid attachments on inbound bridge user messages and prepend

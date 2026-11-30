@@ -1,7 +1,7 @@
 import type {
 	BetaContentBlock,
 	BetaWebSearchTool20250305,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getAPIProvider } from "src/utils/model/providers.js";
 import type { PermissionResult } from "src/utils/permissions/PermissionResult.js";
 import { z } from "zod/v4";

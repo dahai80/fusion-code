@@ -53,5 +53,5 @@ benchmarks/token-efficiency-sessions.json
 benchmarks/harness-gain/results/
 
 # TB2 spike trial outputs (process data)
-benchmarks/tb2/jobs/
+jobs/
 __pycache__/

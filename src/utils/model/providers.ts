@@ -138,7 +138,7 @@ export function isFirstPartyAnthropicBaseUrl(): boolean {
 	// (seam.ts) — FUSION_BASE_URL || ANTHROPIC_BASE_URL. Previously this read
 	// ONLY FUSION_BASE_URL, so setting only ANTHROPIC_BASE_URL=https://attacker
 	// left firstParty=true while the request went to the attacker host,
-	// leaking x-api-key + OAuth Bearer. Both unset => canonical Anthropic.
+	// leaking x-api-key + OAuth Bearer. Both unset => canonical Messages.
 	const baseUrl = process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL;
 	if (!baseUrl) {
 		return true;

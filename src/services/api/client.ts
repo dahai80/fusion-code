@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ClientOptions, SdkFetch } from "src/types/anthropic-protocol.js";
+import type { ClientOptions, SdkFetch } from "src/types/messages-protocol.js";
 import {
 	getAnthropicApiKey,
 	getApiKeyFromApiKeyHelper,

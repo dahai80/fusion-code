@@ -8,7 +8,7 @@ import type { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
 import sumBy from "lodash-es/sumBy.js";
 import type { HookEvent, ModelUsage } from "src/entrypoints/sdk/types.js";
 import type { AgentColorName } from "src/tools/AgentTool/agentColorManager.js";
-import type { BetaMessageStreamParams } from "src/types/anthropic-protocol.js";
+import type { BetaMessageStreamParams } from "src/types/messages-protocol.js";
 import type { HookCallbackMatcher } from "src/types/hooks.js";
 // Indirection for browser-sdk build (package.json "browser" field swaps
 // crypto.ts for crypto.browser.ts). Pure leaf re-export of node:crypto —

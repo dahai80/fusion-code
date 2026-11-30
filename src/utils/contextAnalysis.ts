@@ -2,7 +2,7 @@ import type {
 	BetaContentBlock,
 	ContentBlock,
 	ContentBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { roughTokenCountEstimation as countTokens } from "../services/tokenEstimation.js";
 import type {
 	AssistantMessage,

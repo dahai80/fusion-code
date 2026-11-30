@@ -40,7 +40,7 @@ import type {
 	Base64ImageSource,
 	ContentBlockParam,
 	MessageParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getOriginalCwd } from "../../bootstrap/state.js";
 import type { Command } from "../../commands.js";
 import { PRODUCT_URL } from "../../constants/product.js";

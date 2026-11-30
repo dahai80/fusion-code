@@ -67,7 +67,7 @@ import type {
 	ContentBlockParam,
 	ImageBlockParam,
 	Base64ImageSource,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { maybeResizeAndDownsampleImageBlock } from "./imageResizer.js";
 import type { PastedContent } from "./config.js";
 import type { ReadResourceResult } from "@modelcontextprotocol/sdk/types.js";

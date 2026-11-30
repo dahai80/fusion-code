@@ -9,7 +9,7 @@
 // seam is the only LLM path.
 
 import { getSessionId } from "../../bootstrap/state.js";
-import type { SdkFetch } from "../../types/anthropic-protocol.js";
+import type { SdkFetch } from "../../types/messages-protocol.js";
 import { getAnthropicApiKey } from "../../utils/auth.js";
 import {
 	getAPIProvider,

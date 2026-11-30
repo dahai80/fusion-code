@@ -1,6 +1,6 @@
 import { feature } from "bun:bundle";
 import { randomUUID } from "node:crypto";
-import type { BetaToolUseBlock } from "src/types/anthropic-protocol.js";
+import type { BetaToolUseBlock } from "src/types/messages-protocol.js";
 import { getIsNonInteractiveSession } from "../../bootstrap/state.js";
 import {
 	FORK_BOILERPLATE_TAG,
