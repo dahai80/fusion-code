@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.59
+version: 0.8.60
 updated: 2026-11-30
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.60 - 2026-11-30
+
+- **Feature (#417)**: read-only TB2 results collector (#390) — `benchmarks/tb2/collect_results.py` scans Harbor trial dirs, content-based trial detection (`"task_name"` key in parsed JSON), emits per-trial reward/verifier/usage summary
 
 ## 0.8.59 - 2026-11-30
 
