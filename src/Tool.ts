@@ -6,7 +6,7 @@ import type {
 import type {
 	ToolResultBlockParam,
 	ToolUseBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import type { Command } from "./commands.js";
 import type { CanUseToolFn } from "./hooks/useCanUseTool.js";

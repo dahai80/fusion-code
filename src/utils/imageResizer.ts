@@ -1,7 +1,7 @@
 import type {
 	Base64ImageSource,
 	ImageBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import {
 	API_IMAGE_MAX_BASE64_SIZE,
 	IMAGE_MAX_HEIGHT,

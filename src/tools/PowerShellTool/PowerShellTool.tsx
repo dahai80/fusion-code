@@ -7,7 +7,7 @@ import {
 } from "node:fs/promises";
 import type { CanUseToolFn } from "src/hooks/useCanUseTool.js";
 import type { AppState } from "src/state/AppState.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import { getKairosActive } from "../../bootstrap/state.js";
 import { TOOL_SUMMARY_MAX_LENGTH } from "../../constants/toolLimits.js";

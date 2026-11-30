@@ -109,7 +109,7 @@ const autoModeStateModule =
 import type {
 	Base64ImageSource,
 	ImageBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 import type { PastedContent } from "../../../utils/config.js";
 import type { ImageDimensions } from "../../../utils/imageResizer.js";

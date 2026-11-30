@@ -13,7 +13,6 @@ import {
 	isBinaryContentType,
 	persistBinaryContent,
 } from "../../utils/mcpOutputStorage.js";
-import { getInitialSettings } from "../../utils/settings/settings.js";
 import { asSystemPrompt } from "../../utils/systemPromptType.js";
 import { isPreapprovedHost } from "./preapproved.js";
 import { makeSecondaryModelPrompt } from "./prompt.js";
@@ -70,18 +69,9 @@ const URL_CACHE = new LRUCache<string, CacheEntry>({
 	ttl: CACHE_TTL_MS,
 });
 
-// Separate cache for preflight domain checks. URL_CACHE is URL-keyed, so
-// fetching two paths on the same domain triggers two identical preflight
-// HTTP round-trips to api.anthropic.com. This hostname-keyed cache avoids
-// that. Only 'allowed' is cached — blocked/failed re-check on next attempt.
-const DOMAIN_CHECK_CACHE = new LRUCache<string, true>({
-	max: 128,
-	ttl: 5 * 60 * 1000, // 5 minutes — shorter than URL_CACHE TTL
-});
 
 export function clearWebFetchCache(): void {
 	URL_CACHE.clear();
-	DOMAIN_CHECK_CACHE.clear();
 }
 
 // Lazy singleton — defers the turndown → @mixmark-io/domino import (~1.4MB
@@ -215,39 +205,6 @@ export function validateURL(url: string): boolean {
 	return true;
 }
 
-type DomainCheckResult =
-	| { status: "allowed" }
-	| { status: "blocked" }
-	| { status: "check_failed"; error: Error };
-
-export async function checkDomainBlocklist(
-	domain: string,
-): Promise<DomainCheckResult> {
-	if (DOMAIN_CHECK_CACHE.has(domain)) {
-		return { status: "allowed" };
-	}
-	try {
-		const response = await axios.get(
-			`https://api.anthropic.com/api/web/domain_info?domain=${encodeURIComponent(domain)}`,
-			{ timeout: DOMAIN_CHECK_TIMEOUT_MS },
-		);
-		if (response.status === 200) {
-			if (response.data.can_fetch === true) {
-				DOMAIN_CHECK_CACHE.set(domain, true);
-				return { status: "allowed" };
-			}
-			return { status: "blocked" };
-		}
-		// Non-200 status but didn't throw
-		return {
-			status: "check_failed",
-			error: new Error(`Domain check returned status ${response.status}`),
-		};
-	} catch (e) {
-		logError(e);
-		return { status: "check_failed", error: e as Error };
-	}
-}
 
 /**
  * Check if a redirect is safe to follow
@@ -439,24 +396,11 @@ export async function getURLMarkdownContent(
 			);
 		}
 
-		// Check if the user has opted to skip the blocklist check
-		// This is for enterprise customers with restrictive security policies
-		// that prevent outbound connections to claude.ai
-		// Note: skipWebFetchPreflight only skips the external domain blocklist,
-		// NOT the local SSRF IP checks above.
-		const settings = getInitialSettings();
-		if (!settings.skipWebFetchPreflight) {
-			const checkResult = await checkDomainBlocklist(hostname);
-			switch (checkResult.status) {
-				case "allowed":
-					// Continue with the fetch
-					break;
-				case "blocked":
-					throw new DomainBlockedError(hostname);
-				case "check_failed":
-					throw new DomainCheckFailedError(hostname);
-			}
-		}
+		// Hosted domain-info preflight removed (de-branding #419): the external
+		// blocklist check is no longer performed. The local SSRF IP checks
+		// above still run, and the tool-level permission flow still gates the
+		// fetch itself. skipWebFetchPreflight remains a no-op for settings
+		// compatibility.
 
 		if (process.env.USER_TYPE === "ant") {
 			logEvent("fusion_web_fetch_host", {

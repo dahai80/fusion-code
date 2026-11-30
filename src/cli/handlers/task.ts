@@ -317,7 +317,7 @@ function createTaskPullRequest(
 		`- cost: ${result.costUsd ?? "n/a"}`,
 		`- files: ${result.files.length}`,
 		"",
-		"🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+		"🤖 Generated with [Fusion Code](https://github.com/dahai80/fusion-code)",
 	].join("\n");
 	const commit = git(wt, ["commit", "-m", title]);
 	if (!commit.ok) {

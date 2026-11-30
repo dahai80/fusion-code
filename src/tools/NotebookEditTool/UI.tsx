@@ -1,5 +1,5 @@
 import type * as React from "react";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { Message, ProgressMessage } from "src/types/message.js";
 import { extractTag } from "src/utils/messages.js";
 import type { ThemeName } from "src/utils/theme.js";

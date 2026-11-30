@@ -34,7 +34,7 @@ export type APIProvider =
 
 | Provider | 类型 | 说明 |
 |----------|------|------|
-| `firstParty` | 云端 | **默认 provider**。直连 `FUSION_BASE_URL`（Anthropic 兼容 endpoint，默认 `api.anthropic.com`），`FUSION_CLIENT_KEY` / `ANTHROPIC_API_KEY` 鉴权 |
+| `firstParty` | 云端 | **默认 provider**。直连 `FUSION_BASE_URL`（Anthropic 协议兼容 endpoint，无默认值——必须显式设置），`FUSION_CLIENT_KEY` / `ANTHROPIC_API_KEY` 鉴权 |
 | `fusionMlx` | 本地 | MLX 推理，127.0.0.1:11432，**显式 opt-in**（`FUSION_MLX_ENABLED=1` 或 `FUSION_GATEWAY_ENABLED=1`，或模型名为 `mlx-*`） |
 | `openai` | 云端 | OpenAI（`FUSION_CODE_USE_OPENAI=1`，直连已移除 → 抛错引导） |
 | `foundry` | 云端 | Azure Foundry（`FUSION_CODE_USE_FOUNDRY=1`，直连已移除 → 抛错引导） |
@@ -132,7 +132,7 @@ export type APIProvider =
 | `hasVoiceAuth()` | `src/voice/voiceModeEnabled.ts:39-41` | 需 Anthropic OAuth (MLX 无 OAuth) |
 | `isVoiceStreamAvailable()` | `src/services/voiceStreamSTT.ts:98-107` | 返 false |
 
-STT 通道硬编码 Anthropic WebSocket (`voiceStreamSTT.ts:36`, base URL `api.anthropic.com` `:132-136`), MLX 本地无对应端点。`isVoiceModeEnabled()` (`:55-57`) 汇聚三门禁, 任一 false 即禁用。**有意禁用, 非 bug** — MLX voice 适配器属未来工作 (deferred)。MLX provider 用户需 voice 时切 `firstParty` (配 `ANTHROPIC_API_KEY` + OAuth)。
+STT 通道为托管服务 WebSocket（`voiceStreamSTT.ts`，需 `VOICE_STREAM_BASE_URL` 显式配置，无默认 provider）， MLX 本地无对应端点。`isVoiceModeEnabled()` (`:55-57`) 汇聚三门禁, 任一 false 即禁用。**有意禁用, 非 bug** — MLX voice 适配器属未来工作 (deferred)。MLX provider 用户需 voice 时切 `firstParty` (配 `ANTHROPIC_API_KEY` + OAuth)。
 
 
 ## 模型解析优先级

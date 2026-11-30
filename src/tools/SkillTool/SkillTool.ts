@@ -16,7 +16,7 @@ import type {
 	ValidationResult,
 } from "src/Tool.js";
 import { buildTool, type ToolDef } from "src/Tool.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { Command } from "src/types/command.js";
 import type {
 	AssistantMessage,

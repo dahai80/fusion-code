@@ -12,7 +12,7 @@ import type { QueryChainTracking } from "src/Tool.js";
 import type {
 	BetaStopReason,
 	BetaUsage as Usage,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { isConnectorTextBlock } from "src/types/connectorText.js";
 import type { AssistantMessage } from "src/types/message.js";
 import { logForDebugging } from "src/utils/debug.js";

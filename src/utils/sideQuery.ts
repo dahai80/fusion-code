@@ -1,7 +1,7 @@
 import type {
 	AnthropicDefault as Anthropic,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import {
 	getLastApiCompletionTimestamp,
 	getSessionId,

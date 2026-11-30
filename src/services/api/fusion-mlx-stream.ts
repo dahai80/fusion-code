@@ -582,7 +582,7 @@ function isSilentStreamContentEvent(event: AnthropicStreamEvent): boolean {
 // Buffer leading non-content events (message_start, thinking deltas) so the
 // consumer sees nothing until real content arrives; if the stream ends
 // silently, discard the buffer and re-issue the request once. Mirrors the
-// silent-reply retry Claude Code added in v2.1.331; adapted for the local
+// silent-reply retry added upstream in v2.1.331; adapted for the local
 // engine where no non-streaming fallback endpoint exists.
 export async function* withSilentStreamRetry(
 	makeAttempt: () => AsyncGenerator<AnthropicStreamEvent>,

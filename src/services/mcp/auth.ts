@@ -31,7 +31,6 @@ import {
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import axios from "axios";
 import xss from "xss";
-import { MCP_CLIENT_METADATA_URL } from "../../constants/oauth.js";
 import { openBrowser } from "../../utils/browser.js";
 import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
 import { errorMessage, getErrnoCode } from "../../utils/errors.js";
@@ -1467,12 +1466,15 @@ export class ClaudeAuthProvider implements OAuthClientProvider {
 	 * Override via MCP_OAUTH_CLIENT_METADATA_URL env var (e.g. for testing, FedStart).
 	 */
 	get clientMetadataUrl(): string | undefined {
+		// No hosted default: CIMD requires an operator-hosted client metadata
+		// document. Without MCP_OAUTH_CLIENT_METADATA_URL the SDK falls back
+		// to Dynamic Client Registration.
 		const override = process.env.MCP_OAUTH_CLIENT_METADATA_URL;
 		if (override) {
 			logMCPDebug(this.serverName, `Using CIMD URL from env: ${override}`);
 			return override;
 		}
-		return MCP_CLIENT_METADATA_URL;
+		return undefined;
 	}
 
 	setMetadata(

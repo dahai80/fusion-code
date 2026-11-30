@@ -1,11 +1,11 @@
 /**
- * @fusion-code/claudemd-parser — standalone CLAUDE.md parsing library.
+ * @fusion-code/project-md-parser — standalone project context (CLAUDE.md/AGENTS.md) parsing library.
  *
  * Re-exports portable parsing functions for external consumers
  * (e.g., Fusion Studio) without pulling in CLI dependencies.
  *
  * Usage:
- *   import { parseFrontmatter, getProjectContextPortable, scanMemoryFiles } from '@fusion-code/claudemd-parser'
+ *   import { parseFrontmatter, getProjectContextPortable, scanMemoryFiles } from '@fusion-code/project-md-parser'
  */
 
 // Memory scanning

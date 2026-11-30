@@ -24,7 +24,7 @@ import {
 	getActiveGoal as getActiveGoalFromState,
 	updateBudgetUsed,
 } from "src/services/goal/index.js";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import stripAnsi from "strip-ansi";
 import type { Command } from "./commands.js";
 import { getSlashCommandToolSkills } from "./commands.js";

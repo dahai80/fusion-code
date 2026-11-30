@@ -1,6 +1,6 @@
 import figures from "figures";
 import { c as _c } from "react/compiler-runtime";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { COMMAND_MESSAGE_TAG } from "../../constants/xml.js";
 import { Box, Text } from "../../ink.js";
 import { extractTag } from "../../utils/messages.js";

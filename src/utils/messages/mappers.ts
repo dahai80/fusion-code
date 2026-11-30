@@ -12,7 +12,7 @@ import type {
 } from "src/entrypoints/sdk/types.js";
 import type { ClaudeAILimits } from "src/services/claudeAiLimits.js";
 import { EXIT_PLAN_MODE_V2_TOOL_NAME } from "src/tools/ExitPlanModeTool/constants.js";
-import type { BetaContentBlock } from "src/types/anthropic-protocol.js";
+import type { BetaContentBlock } from "src/types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	CompactMetadata,

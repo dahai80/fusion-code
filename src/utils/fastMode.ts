@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getOauthConfig, OAUTH_BETA_HEADER } from "src/constants/oauth.js";
+import { OAUTH_BETA_HEADER } from "src/constants/oauth.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
 import {
 	getIsNonInteractiveSession,
@@ -368,7 +368,14 @@ type FastModeResponse = {
 async function fetchFastModeStatus(
 	auth: { accessToken: string } | { apiKey: string },
 ): Promise<FastModeResponse> {
-	const endpoint = `${getOauthConfig().BASE_API_URL}/api/claude_code_penguin_mode`;
+	// Hosted-service call: no default provider. Set FUSION_FAST_MODE_STATUS_URL
+	// (e.g. an Anthropic-protocol-compatible proxy) to enable the org-level
+	// status check; without it fast mode stays on local preference only.
+	const baseUrl = process.env.FUSION_FAST_MODE_STATUS_URL;
+	if (!baseUrl) {
+		throw new Error("No fast mode status endpoint configured");
+	}
+	const endpoint = `${baseUrl}/api/claude_code_penguin_mode`;
 	const headers: Record<string, string> =
 		"accessToken" in auth
 			? {

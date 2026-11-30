@@ -22,7 +22,7 @@ import type {
 	AnthropicDefault as Anthropic,
 	BetaTool,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
 import type { z } from "zod/v4";
 import { CLI_SYSPROMPT_PREFIXES } from "../constants/system.js";

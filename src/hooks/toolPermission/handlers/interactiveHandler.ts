@@ -1,6 +1,6 @@
 import { feature } from "bun:bundle";
 import { randomUUID } from "node:crypto";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import { logForDebugging } from "src/utils/debug.js";
 import { getAllowedChannels } from "../../../bootstrap/state.js";
 import type { BridgePermissionCallbacks } from "../../../bridge/bridgePermissionCallbacks.js";

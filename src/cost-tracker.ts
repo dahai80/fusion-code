@@ -1,5 +1,5 @@
 import chalk from "chalk";
-import type { BetaUsage as Usage } from "src/types/anthropic-protocol.js";
+import type { BetaUsage as Usage } from "src/types/messages-protocol.js";
 import {
 	addToTotalCostState,
 	addToTotalLinesChanged,

@@ -2,7 +2,7 @@
 import type {
 	ToolResultBlockParam,
 	ToolUseBlock,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { SDKAssistantMessageError } from "./entrypoints/agentSdkTypes.js";
 import type { CanUseToolFn } from "./hooks/useCanUseTool.js";
 import { FallbackTriggeredError } from "./services/api/index.js";

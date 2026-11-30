@@ -3,7 +3,7 @@ import { c as _c } from "react/compiler-runtime";
 import type {
 	Base64ImageSource,
 	ImageBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { useSettings } from "../../../hooks/useSettings.js";
 import { useTerminalSize } from "../../../hooks/useTerminalSize.js";
 import { stringWidth } from "../../../ink/stringWidth.js";

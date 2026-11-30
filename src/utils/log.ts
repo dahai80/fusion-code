@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import memoize from "lodash-es/memoize.js";
 import type { QuerySource } from "src/constants/querySource.js";
-import type { BetaMessageStreamParams } from "src/types/anthropic-protocol.js";
+import type { BetaMessageStreamParams } from "src/types/messages-protocol.js";
 import {
 	setLastAPIRequest,
 	setLastAPIRequestMessages,

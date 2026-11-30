@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ClientOptions, SdkFetch } from "src/types/anthropic-protocol.js";
+import type { ClientOptions, SdkFetch } from "src/types/messages-protocol.js";
 import {
 	getAnthropicApiKey,
 	getApiKeyFromApiKeyHelper,
@@ -23,7 +23,6 @@ import {
 	getIsNonInteractiveSession,
 	getSessionId,
 } from "../../bootstrap/state.js";
-import { getOauthConfig } from "../../constants/oauth.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { createSeamClient, type LlmClient } from "../llm/client.js";
@@ -212,10 +211,12 @@ export async function getAnthropicClient({
 	// staging OAuth baseURL pass-through: the seam reads FUSION_BASE_URL/ANTHROPIC_BASE_URL via resolveSeamEndpoint.
 	if (
 		process.env.USER_TYPE === "ant" &&
-		isEnvTruthy(process.env.USE_STAGING_OAUTH)
+		isEnvTruthy(process.env.USE_STAGING_OAUTH) &&
+		!process.env.FUSION_BASE_URL
 	) {
-		process.env.FUSION_BASE_URL =
-			process.env.FUSION_BASE_URL || getOauthConfig().BASE_API_URL;
+		logForDebugging(
+			"[API:firstParty] USE_STAGING_OAUTH set but no FUSION_BASE_URL; no default provider configured",
+		);
 	}
 
 	const resolvedFetch = buildFetch(fetchOverride, source);

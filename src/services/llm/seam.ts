@@ -9,7 +9,7 @@
 // seam is the only LLM path.
 
 import { getSessionId } from "../../bootstrap/state.js";
-import type { SdkFetch } from "../../types/anthropic-protocol.js";
+import type { SdkFetch } from "../../types/messages-protocol.js";
 import { getAnthropicApiKey } from "../../utils/auth.js";
 import {
 	getAPIProvider,
@@ -35,11 +35,16 @@ import type { StreamChunk } from "./types.js";
 const MLX_PLACEHOLDER_BASE = "http://fusion-mlx.local";
 
 function resolveFirstPartyBaseUrl(): string {
-	return (
-		process.env.FUSION_BASE_URL ||
-		process.env.ANTHROPIC_BASE_URL ||
-		"https://api.anthropic.com"
-	);
+	// No default provider: FUSION_BASE_URL (or ANTHROPIC_BASE_URL compat alias)
+	// must point at an Anthropic-protocol-compatible endpoint.
+	const baseUrl =
+		process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL;
+	if (!baseUrl) {
+		throw new Error(
+			"No LLM endpoint configured. Set FUSION_BASE_URL to an Anthropic-protocol-compatible endpoint and FUSION_CLIENT_KEY for auth.",
+		);
+	}
+	return baseUrl;
 }
 
 // Resolve the seam endpoint (baseUrl/apiKey/firstParty/fetchFn), shared by
