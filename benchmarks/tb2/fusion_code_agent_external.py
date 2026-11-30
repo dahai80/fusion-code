@@ -218,6 +218,19 @@ class FusionCodeExternal(BaseAgent):
                         )
                         for name, m in model_usage.items()
                     }
+                # Turn-rate telemetry: S1 showed ~28s/turn on the shared
+                # engine, which is what turns a 20-task run into hours. Keep
+                # it visible per trial.
+                num_turns = event.get("num_turns")
+                duration_ms = event.get("duration_ms")
+                if num_turns and duration_ms:
+                    context.metadata = {
+                        "num_turns": num_turns,
+                        "duration_s": round(duration_ms / 1000, 1),
+                        "seconds_per_turn": round(
+                            duration_ms / 1000 / num_turns, 1
+                        ),
+                    }
                 break
         except Exception as error:
             logger.warning("usage parsing skipped: %s", error)
