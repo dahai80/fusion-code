@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+} from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,5 +115,31 @@ describe("REPLTool POC", () => {
 		expect(out.result).toBe(
 			"(undefined — return a small value on the last line)",
 		);
+	});
+});
+
+describe("REPL mode env gating", () => {
+	const keys = ["FUSION_CODE_REPL", "FUSION_REPL_MODE", "USER_TYPE"];
+	afterEach(() => {
+		for (const k of keys) delete process.env[k];
+	});
+
+	it("FUSION_CODE_REPL=1 forces on for any build", async () => {
+		const { isReplModeEnabled } = await import(
+			"../../tools/REPLTool/constants.js"
+		);
+		process.env.FUSION_CODE_REPL = "1";
+		process.env.USER_TYPE = "external";
+		delete process.env.FUSION_REPL_MODE;
+		expect(isReplModeEnabled()).toBe(true);
+	});
+
+	it("FUSION_CODE_REPL=0 still wins over FUSION_REPL_MODE=1", async () => {
+		const { isReplModeEnabled } = await import(
+			"../../tools/REPLTool/constants.js"
+		);
+		process.env.FUSION_CODE_REPL = "0";
+		process.env.FUSION_REPL_MODE = "1";
+		expect(isReplModeEnabled()).toBe(false);
 	});
 });
