@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.68
+version: 0.8.69
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.69 - 2026-12-01
+
+- **Bench (#440)**: A20 watcher two modes — `pinned` (default; foreign traffic counted + reported per task, never aborts; valid under the fusion-mlx#1802 generic pin) vs `A20_STRICT=1` (pre-pin abort-at-task-boundary, exit 9)
 
 ## 0.8.68 - 2026-12-01
 
