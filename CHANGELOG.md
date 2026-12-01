@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.62
+version: 0.8.63
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.63 - 2026-12-01
+
+- **Refactor (#426)**: de-brand layer 2 completion (#419) — `ANTHROPIC_*` env compat removed (`FUSION_CLIENT_KEY`/`FUSION_BASE_URL`/`FUSION_MODEL` are the only credentials); `services/api/claude.ts` renamed to `messages.ts`; vendor wire names dropped (billing header → `x-fusion-billing-header`, `fusion_beta`/`fusion_internal` markers); upstream fusion-mlx strip-pattern issue tracked at fusion-mlx#1796
 
 ## 0.8.62 - 2026-12-01
 
