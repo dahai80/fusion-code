@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.65
+version: 0.8.66
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.66 - 2026-12-01
+
+- **Feature (#434)**: outcome capture (#431) — accept/reject/revert/edit-after-accept signals for applied AI edits; consent-gated `FUSION_CODE_OUTCOME_CAPTURE=1` (default OFF = no-op), JSONL store `~/.fusion-code/outcomes/`, gateway correlation-id capture (`x-fusion-correlation-id`), export hook `fusion-code outcome export`, docs `docs/outcome-capture.md`
 
 ## 0.8.65 - 2026-12-01
 
