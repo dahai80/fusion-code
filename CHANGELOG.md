@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.64
+version: 0.8.65
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.65 - 2026-12-01
+
+- **Docs (#430)**: bench report #9 (2026-12-01) — Code Mode competitor analysis, A20 attempts 1+2 VOID (foreign traffic), DRA-lite closed
 
 ## 0.8.64 - 2026-12-01
 
