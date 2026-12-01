@@ -18,6 +18,11 @@ import {
 	getSessionId,
 } from "src/bootstrap/state.js";
 import { logEvent } from "src/services/analytics/index.js";
+import {
+	detectEditAfterAccept,
+	recordRewind,
+	settleAcceptedEdits,
+} from "src/services/outcome/outcomeCapture.js";
 import { notifyVscodeFileUpdated } from "src/services/mcp/index.js";
 import type { LogOption } from "src/types/logs.js";
 import { getGlobalConfig } from "./config.js";
@@ -95,6 +100,10 @@ export async function fileHistoryTrackEdit(
 	}
 
 	const trackingPath = maybeShortenFilePath(filePath);
+
+	// Outcome capture (#431): before a new tracked edit, check whether the
+	// file was modified after an accepted edit landed (edited-after-accept).
+	await detectEditAfterAccept(filePath);
 
 	// Phase 1: check if backup is needed. Speculative writes would overwrite
 	// the deterministic {hash}@v1 backup on every repeat call — a second
@@ -216,6 +225,14 @@ export async function fileHistoryMakeSnapshot(
 		return state;
 	});
 	if (!captured) return; // updateFileHistoryState was a no-op stub (e.g. mcp.ts)
+
+	// Outcome capture (#431): settle post-accept content hashes at turn end so
+	// a later divergence detects edit-after-accept.
+	await settleAcceptedEdits(
+		Array.from(captured.trackedFiles, (trackingPath) =>
+			maybeExpandFilePath(trackingPath),
+		),
+	);
 
 	// Phase 2: do all IO async, outside the updater.
 	const trackedFileBackups: Record<string, FileHistoryBackup> = {};
@@ -377,11 +394,12 @@ export async function fileHistoryRewind(
 		throw new Error("The selected snapshot was not found");
 	}
 
+	let filesChanged: string[] = [];
 	try {
 		logForDebugging(
 			`FileHistory: [Rewind] Rewinding to snapshot for ${messageId}`,
 		);
-		const filesChanged = await applySnapshot(captured, targetSnapshot);
+		filesChanged = await applySnapshot(captured, targetSnapshot);
 
 		logForDebugging(`FileHistory: [Rewind] Finished rewinding to ${messageId}`);
 		logEvent("fusion_file_history_rewind_success", {
@@ -396,6 +414,9 @@ export async function fileHistoryRewind(
 		});
 		throw error;
 	}
+
+	// Outcome capture (#431): emit reverted signals for the restored files.
+	await recordRewind(messageId, filesChanged);
 }
 
 export function fileHistoryCanRestore(

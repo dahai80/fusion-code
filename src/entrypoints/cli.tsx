@@ -255,6 +255,17 @@ async function main(): Promise<void> {
 		return;
 	}
 
+	// Fast-path for `fusion-code outcome ...`: issue #431 — outcome capture
+	// export hook for the fusion-bench mining consumer.
+	if (args[0] === "outcome") {
+		profileCheckpoint("cli_outcome_path");
+		const { outcomeMain } = await import("../cli/handlers/outcome.js");
+		await outcomeMain(args.slice(1));
+		gracefulShutdownSync(0);
+		// See trajectory fast-path: return so the commander parser never runs.
+		return;
+	}
+
 	// Fast-path for `fusion-code team ...`: issue #268 (T4a) — manifest-based
 	// team registration over agent-studio teams.* RPC. Pure RPC consumer;
 	// stateless CLI handler, no in-process REPL agent.
