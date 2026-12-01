@@ -2,8 +2,8 @@ import { feature } from "bun:bundle";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
-	AnthropicDefault as Anthropic,
 	BetaToolUnion,
+	MessagesDefault as Messages,
 } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
@@ -463,7 +463,7 @@ export function buildTranscriptForClassifier(
  * getUserContext), the classifier proceeds without CLAUDE.md — same as
  * pre-PR behavior.
  */
-function buildClaudeMdMessage(): Anthropic.MessageParam | null {
+function buildClaudeMdMessage(): Messages.MessageParam | null {
 	const claudeMd = getCachedClaudeMdContent();
 	if (claudeMd === null) return null;
 	return {
@@ -610,9 +610,7 @@ function parseXmlThinking(text: string): string | null {
 /**
  * Extract usage stats from an API response.
  */
-function extractUsage(
-	result: Anthropic.Beta.Messages.BetaMessage,
-): ClassifierUsage {
+function extractUsage(result: Messages.Beta.BetaMessage): ClassifierUsage {
 	return {
 		inputTokens: result.usage.input_tokens,
 		outputTokens: result.usage.output_tokens,
@@ -626,7 +624,7 @@ function extractUsage(
  * non-enumerable `_request_id` property on response objects.
  */
 function extractRequestId(
-	result: Anthropic.Beta.Messages.BetaMessage,
+	result: Messages.Beta.BetaMessage,
 ): string | undefined {
 	return (result as { _request_id?: string | null })._request_id ?? undefined;
 }
@@ -713,12 +711,10 @@ function getClassifierThinkingConfig(
  * prompt caching (1h TTL) across calls.
  */
 async function classifyYoloActionXml(
-	prefixMessages: Anthropic.MessageParam[],
+	prefixMessages: Messages.MessageParam[],
 	systemPrompt: string,
 	userPrompt: string,
-	userContentBlocks: Array<
-		Anthropic.TextBlockParam | Anthropic.ImageBlockParam
-	>,
+	userContentBlocks: Array<Messages.TextBlockParam | Messages.ImageBlockParam>,
 	model: string,
 	promptLengths: {
 		systemPrompt: number;
@@ -743,7 +739,7 @@ async function classifyYoloActionXml(
 				? "xml_fast"
 				: "xml_thinking";
 	const xmlSystemPrompt = replaceOutputFormatWithXml(systemPrompt);
-	const systemBlocks: Anthropic.TextBlockParam[] = [
+	const systemBlocks: Messages.TextBlockParam[] = [
 		{
 			type: "text" as const,
 			text: xmlSystemPrompt,
@@ -762,7 +758,7 @@ async function classifyYoloActionXml(
 	// Wrap all content (transcript + action) in <transcript> tags.
 	// The action is the final tool_use block in the transcript.
 	const wrappedContent: Array<
-		Anthropic.TextBlockParam | Anthropic.ImageBlockParam
+		Messages.TextBlockParam | Messages.ImageBlockParam
 	> = [
 		{ type: "text" as const, text: "<transcript>\n" },
 		...userContentBlocks,
@@ -1035,13 +1031,13 @@ export async function classifyYoloAction(
 	const systemPrompt = await buildYoloSystemPrompt(context);
 	const transcriptEntries = buildTranscriptEntries(messages);
 	const claudeMdMessage = buildClaudeMdMessage();
-	const prefixMessages: Anthropic.MessageParam[] = claudeMdMessage
+	const prefixMessages: Messages.MessageParam[] = claudeMdMessage
 		? [claudeMdMessage]
 		: [];
 
 	let toolCallsLength = actionCompact.length;
 	let userPromptsLength = 0;
-	const userContentBlocks: Anthropic.TextBlockParam[] = [];
+	const userContentBlocks: Messages.TextBlockParam[] = [];
 	for (const entry of transcriptEntries) {
 		for (const block of entry.content) {
 			const serialized = toCompactBlock(block, entry.role, lookup);
