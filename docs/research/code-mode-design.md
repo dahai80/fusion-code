@@ -1,3 +1,19 @@
+---
+doc_id: fusion-code/code-mode-design
+product: fusion-code
+class: app
+doc_type: guide
+title: { zh: "Code Mode 设计说明：REPL 编排工具调用", en: "Code Mode design: REPL-orchestrated tool calls" }
+entry: guided-ui
+audience: maintainer
+status: draft
+version: 1
+updated: 2026-12-01
+owner: "@dahai"
+source_of_truth:
+    - docs/research/code-mode-design.md
+---
+
 # Code Mode design notes for fusion-code — 2026-12-01
 
 Status: DESIGN (no implementation). Feeds the bench-gated spike described
