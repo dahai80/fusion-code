@@ -9,6 +9,7 @@ job dirs.
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 DEFAULT_JOBS = Path(__file__).resolve().parent / "jobs"
@@ -40,7 +41,15 @@ def collect_trial(trial_dir: Path) -> dict | None:
     agent_result = data.get("agent_result") or {}
     exception = data.get("exception_info") or {}
     exception_type = exception.get("exception_type") or ""
+    wall_s = None
+    try:
+        t0 = datetime.fromisoformat(str(data.get("started_at")))
+        t1 = datetime.fromisoformat(str(data.get("finished_at")))
+        wall_s = max(0, round((t1 - t0).total_seconds()))
+    except ValueError:
+        pass
     return {
+        "wall_s": wall_s,
         "trial": data.get("trial_name", trial_dir.name),
         "task": task,
         "reward": (data.get("verifier_result") or {}).get("rewards", {}).get("reward"),
@@ -67,8 +76,9 @@ def fmt_row(r: dict) -> str:
     spt = meta.get("seconds_per_turn", "-")
     tin = r["tokens_in"] if r["tokens_in"] is not None else "-"
     tout = r["tokens_out"] if r["tokens_out"] is not None else "-"
+    wall = r["wall_s"] if r["wall_s"] is not None else "-"
     return (
-        f"{r['task'][:34]:34s} reward={reward:4s} turns={str(turns):>4s} "
+        f"{r['task'][:34]:34s} reward={reward:4s} wall={str(wall):>5s}s turns={str(turns):>4s} "
         f"s/turn={str(spt):>5s} tok_in={str(tin):>8s} tok_out={str(tout):>7s} "
         f"{' '.join(flags)}"
     )
@@ -91,7 +101,7 @@ def main() -> None:
     if not rows:
         print("no trial results found")
         return
-    print(f"{'task':34s} {'reward':>6s} {'turns':>5s} {'s/turn':>6s} {'tok_in':>9s} {'tok_out':>8s}")
+    print(f"{'task':34s} {'reward':>6s} {'wall':>6s} {'turns':>5s} {'s/turn':>6s} {'tok_in':>9s} {'tok_out':>8s}")
     for r in rows:
         print(fmt_row(r))
     scored = [r for r in rows if r["reward"] is not None]
@@ -114,6 +124,12 @@ def main() -> None:
         capped = sum(1 for r in rows if r["exception"] == "AgentTimeoutError")
         if capped:
             print(f"agent-cap timeouts: {capped} (work may still have resolved)")
+        walls = [r["wall_s"] for r in scored if r["wall_s"] is not None]
+        if walls:
+            print(f"wall/scored: mean={sum(walls) // len(walls)}s "
+                  f"min={min(walls)}s max={max(walls)}s")
+            if resolved:
+                print(f"cost per resolved: {(total_in + total_out) // resolved:,} tokens")
 
 
 if __name__ == "__main__":
