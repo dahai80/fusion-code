@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.61
+version: 0.8.62
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.62 - 2026-12-01
+
+- **Refactor (#424)**: finish de-brand layer 1 (#419) — protocol namespace `Anthropic` renamed to `Messages` with flattened `Beta` nesting; orphaned `src/claude-api/` doc deleted; cost-cap dialog title + retry/compact comments neutralized
 
 ## 0.8.61 - 2026-12-01
 
