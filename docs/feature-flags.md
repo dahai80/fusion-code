@@ -7,8 +7,8 @@ doc_type: guide
 title: { zh: "Feature Flags 审计", en: "Feature flags audit" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - docs/feature-flags.md
@@ -139,7 +139,7 @@ WORKFLOW_SCRIPTS
 
 ## runtime env-gate: 88 Flags
 
-`isEnvTruthy(process.env.FUSION_CODE_*)` 读取的运行时 flag, 进程启动决定, 不需重编译。默认 unset = off, 路径 byte-identical 与关时一致。命名空间统一 `FUSION_CODE_` 前缀 (审计 3.2.4 指出 env 曾混用 `FUSION_CODE_*`/`FUSION_*`/`CLAUDE_CODE_*` 三前缀; 1104 清理已移除 `CLAUDE_CODE_*` 遗留, 见 `src/entrypoints/cli.tsx` 映射表 — `FUSION_*` 映射到 `ANTHROPIC_*` 供 SDK 兼容)。
+`isEnvTruthy(process.env.FUSION_CODE_*)` 读取的运行时 flag, 进程启动决定, 不需重编译。默认 unset = off, 路径 byte-identical 与关时一致。命名空间统一 `FUSION_CODE_` 前缀 (审计 3.2.4 指出 env 曾混用 `FUSION_CODE_*`/`FUSION_*`/`CLAUDE_CODE_*` 三前缀; 1104 清理已移除 `CLAUDE_CODE_*` 遗留, v0.8.63 de-brand 又移除了 `FUSION_*`→`ANTHROPIC_*` SDK 兼容映射)。
 
 ```
 FUSION_CODE_ACTION
@@ -237,13 +237,13 @@ FUSION_CODE_VERIFY_PLAN
 "bundle cleanly" 不等于 "runtime-safe"。部分 flag 运行时依赖:
 
 - 可选原生模块 (`image-processor-napi` / `audio-capture-napi` 等)
-- claude.ai OAuth
+- 托管服务凭证 (`FUSION_CLIENT_KEY` / `FUSION_AUTH_TOKEN`)
 - GrowthBook gate
 - 外部化的 `@ant/*` 包
 
 典型:
 
-- `VOICE_MODE`: 需 claude.ai OAuth + 录音后端 (原生模块或 SoX fallback)。**MLX provider 下不可用** — voice 显式三重门禁: `isVoiceGrowthBookEnabled()` MLX 返 false + `hasVoiceAuth()` 需 Anthropic OAuth + `isVoiceStreamAvailable()` MLX 返 false; STT 硬编码 Anthropic WebSocket (`voiceStreamSTT.ts`), 非 bug 而是有意禁用 (P2-3/R19)。详见 `docs/model-providers.md` MLX 能力表。
+- `VOICE_MODE`: 需 `VOICE_STREAM_BASE_URL`（托管 STT WebSocket）+ 录音后端 (原生模块或 SoX fallback)。**MLX provider 下不可用** — voice 显式三重门禁: `isVoiceGrowthBookEnabled()` MLX 返 false + `hasVoiceAuth()` 无托管凭证即 false + `isVoiceStreamAvailable()` 需 `VOICE_STREAM_BASE_URL`; 本地无对应 STT endpoint, 非 bug 而是有意禁用 (P2-3/R19)。详见 `docs/model-providers.md` MLX 能力表。
 - `NATIVE_CLIPBOARD_IMAGE`: 需 `image-processor-napi` 才加速
 - `CCR_*`: 运行时受 OAuth + GrowthBook 控制 (`BRIDGE_MODE` 已随 P0-5 移除, 见 build.ts 注释)
 - `CHICAGO_MCP`: 编译通过但运行时 reaches `@ant/computer-use-*`

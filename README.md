@@ -7,8 +7,8 @@ doc_type: readme
 title: { zh: "fusion-code 终端 AI 编码代理", en: "fusion-code terminal AI coding agent" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - README.md
@@ -118,8 +118,8 @@ fusion-mlx start
 export HF_ENDPOINT=https://hf-mirror.com
 fusion-mlx pull qwen2.5-coder-7b-instruct
 
-# 3. Launch fusion-code — auto-detects MLX on port 11432
-./fusion-code
+# 3. Launch fusion-code with local MLX enabled
+FUSION_MLX_ENABLED=1 ./fusion-code
 ```
 
 #### Option B: Cloud API (direct connect)
@@ -170,18 +170,19 @@ bun run build
 
 fusion-code supports multiple API backends. The provider is selected automatically by this priority order:
 
-1. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set (or `ANTHROPIC_API_KEY` is a valid API key) → any Anthropic-protocol-compatible endpoint at `FUSION_BASE_URL` (no default — the endpoint must be set). **Highest priority — a key selects credentials, not topology.**
-2. **fusionMlx (local)** — if `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL`/`FUSION_GATEWAY_URL` is set → local MLX at `127.0.0.1:11432`. Explicit local opt-in only — never auto-detected.
-3. Otherwise **firstParty** with a clear auth error if no key is configured.
+1. **Cloud provider flags** — `FUSION_CODE_USE_OPENAI` / `FUSION_CODE_USE_FOUNDRY` / `FUSION_CODE_USE_BEDROCK` / `FUSION_CODE_USE_VERTEX` throw with guidance to direct-connect — OpenAI/Codex OAuth and the cloud SDK providers are removed.
+2. **fusionMlx (local)** — if `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL`/`FUSION_GATEWAY_URL` is set → local MLX at `127.0.0.1:11432`. Explicit local opt-in only — never auto-detected, and ranks **before** the key check (a key selects credentials, not topology).
+3. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set → any Anthropic-protocol-compatible endpoint at `FUSION_BASE_URL` (no default — the endpoint must be set).
+4. Otherwise **firstParty** with a clear auth error if no key or endpoint is configured.
 
-> The first matching provider wins. `FUSION_CODE_USE_OPENAI` / `FUSION_CODE_USE_FOUNDRY` / `FUSION_CODE_USE_BEDROCK` / `FUSION_CODE_USE_VERTEX` throw with guidance to direct-connect — OpenAI/Codex OAuth and the cloud SDK providers are removed.
+> The first matching provider wins.
 
 ### Credentials (one canonical key)
 
 **`FUSION_CLIENT_KEY` is THE key for the whole fusion stack** — cloud endpoints, gateway, and engine alike. `FUSION_AUTH_TOKEN` is an equivalent alias (bearer-token form).
 
 - Legacy gateway names (`FUSION_GATEWAY_API_KEY`, `GATEWAY_API_KEY`) still work but are **deprecated** — a warning naming the alias fires once per session. Migrate to `FUSION_CLIENT_KEY`. The former engine-local names (`FUSION_MLX_API_KEY`, `MLX_API_KEY`) were removed in v0.5.6 (#226); the engine-side fallback is `~/.fusion-mlx/settings.json` `auth.api_key`.
-- `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` are cloud-proxy credentials. In local MLX mode they are **ignored** — a leftover cloud token in your shell can no longer 401 against the local gateway (#221). Set `FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL=1` to deliberately reuse a cloud token locally.
+- `ANTHROPIC_*` compatibility variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL`, `ANTHROPIC_BETAS`) are **no longer read** as of v0.8.63 — migrate any leftover shell exports to the `FUSION_*` names.
 - A startup debug line logs the active provider, base URL, and which credential **name** (never the value) was used.
 
 **Fallback model**: When the primary model is overloaded (529) or rate-limited (429), fusion-code automatically falls back to a smaller model. The default chain is opus→sonnet→haiku. Override with `FUSION_FALLBACK_MODEL` or the `/config fallbackModel` setting.
@@ -190,11 +191,10 @@ fusion-code supports multiple API backends. The provider is selected automatical
 
 | Provider | Required Env | Auth Method | Notes |
 |---|---|---|---|
-| **fusionMlx (local)** | none (auto on port 11432) | local | Apple Silicon only; use `FUSION_MLX_MODEL` to pin a model |
+| **fusionMlx (local)** | `FUSION_MLX_ENABLED=1` | local / `FUSION_CLIENT_KEY` | Apple Silicon only; `FUSION_MLX_MODEL` to pin a model |
 | **fusionMlx (remote)** | `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | local or `FUSION_CLIENT_KEY` | Run MLX on another Mac, connect over network |
 | **Direct connect** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key / auth token | Any Anthropic-protocol-compatible endpoint; set `FUSION_MODEL` to pin a model |
 | **Via proxy** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key or `FUSION_AUTH_TOKEN` | LiteLLM, OpenRouter, internal gateway |
-| **Local MLX** | `FUSION_MLX_ENABLED=1` (or `FUSION_GATEWAY_URL`) | none / `FUSION_CLIENT_KEY` | `FUSION_MLX_MODEL` to pin a model |
 
 ### Model Selection Priority
 
@@ -202,22 +202,22 @@ Session override (`/model`) > `--model` CLI flag > `FUSION_MODEL` / `FUSION_MLX_
 
 ### FUSION_* Environment Variables
 
-`FUSION_*` vars are mapped to `ANTHROPIC_*` at startup for SDK compatibility:
+`FUSION_*` variables are the single environment surface — no vendor-prefixed aliases are read:
 
-| Fusion Variable | Anthropic Equivalent | Example |
+| Variable | Purpose | Example |
 |---|---|---|
-| `FUSION_CLIENT_KEY` | `ANTHROPIC_API_KEY` | `sk-ant-api03-...` |
-| `FUSION_BASE_URL` | `ANTHROPIC_BASE_URL` | `http://proxy:4000/v1` |
-| `FUSION_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN` | `sk-...` (bearer token) |
-| `FUSION_MODEL` | `ANTHROPIC_MODEL` | `claude-sonnet-5` |
-| `FUSION_MLX_MODEL` | — | `qwen2.5-coder-7b-instruct` |
-| `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | — | `http://192.168.1.10:11432` |
-| `FUSION_CUSTOM_HEADERS` | — | `{"X-Key":"val"}` |
-| `FUSION_BETAS` | `ANTHROPIC_BETAS` | `max-tokens-3-5-sonnet-2024-07-15` |
-| `FUSION_FALLBACK_MODEL` | — | `claude-sonnet-5` (auto-derived if unset) |
-| `FUSION_CREDENTIAL_SANDBOX` | — | `1` to redact secrets from tool output |
-| `FUSION_SAFE_MODE` | — | `1` for read-only + no shell + no network |
-| `FUSION_CODE_FOCUS_VIEW` | — | `1` to hide verbose tool output (focus mode) |
+| `FUSION_BASE_URL` | LLM endpoint (Anthropic-protocol-compatible; required for direct connect) | `http://proxy:4000/v1` |
+| `FUSION_CLIENT_KEY` | API key / auth token | `sk-...` |
+| `FUSION_AUTH_TOKEN` | Bearer-token form of the credential | `sk-...` |
+| `FUSION_MODEL` | Pin the primary model | `claude-sonnet-5` |
+| `FUSION_MLX_MODEL` | Pin the local MLX model | `qwen2.5-coder-7b-instruct` |
+| `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | Local-inference endpoint | `http://192.168.1.10:11432` |
+| `FUSION_CUSTOM_HEADERS` | Extra headers for gateway routing | `{"X-Key":"val"}` |
+| `FUSION_BETAS` | Extra beta headers | `context-1m` |
+| `FUSION_FALLBACK_MODEL` | Override the auto fallback model | `claude-sonnet-5` (auto-derived if unset) |
+| `FUSION_CREDENTIAL_SANDBOX` | `1` to redact secrets from tool output | |
+| `FUSION_SAFE_MODE` | `1` for read-only + no shell + no network | |
+| `FUSION_CODE_FOCUS_VIEW` | `1` to hide verbose tool output (focus mode) | |
 
 ### Tuning Environment Variables
 
@@ -239,10 +239,11 @@ Session override (`/model`) > `--model` CLI flag > `FUSION_MODEL` / `FUSION_MLX_
 
 ### Cloud Configuration Details
 
-#### Anthropic Direct
+#### Direct Connect
 
 ```bash
-export FUSION_CLIENT_KEY="sk-ant-..."
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 # Optional: choose a specific model
 export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
@@ -250,12 +251,12 @@ export FUSION_MODEL="claude-sonnet-5"
 
 OAuth browser login has been removed — API-key/token auth via `FUSION_CLIENT_KEY` / `FUSION_AUTH_TOKEN` is the only credential path.
 
-#### Anthropic via Proxy / LiteLLM
+#### Via Proxy / LiteLLM
 
 Route API calls through a gateway. Useful when:
-- `api.anthropic.com` is blocked in your region
 - You share a key through a corporate proxy
 - You run LiteLLM to unify multiple providers
+- A regional proxy is closer to your network
 
 ```bash
 export FUSION_BASE_URL="http://your-proxy:4000/v1"
@@ -338,7 +339,7 @@ export FUSION_MLX_MODEL="qwen2.5-coder-14b-instruct"
 | `qwen2.5-coder-14b-instruct` | 14B | 16 GB | Stronger reasoning, balanced |
 | `qwen2.5-coder-32b-instruct` | 32B | 32 GB+ | Best quality, complex tasks |
 
-> Port 11432 is Ollama-compatible. If you already run Ollama with a code model, fusion-code can use it directly.
+> The MLX engine listens on `127.0.0.1:11432`. fusion-code never auto-detects it — enable explicitly with `FUSION_MLX_ENABLED=1` (or point `FUSION_GATEWAY_URL` at any compatible endpoint).
 
 ### MLX Prompt Tier System
 
@@ -363,16 +364,16 @@ AutoCompact triggers at 60% of the effective context window. On 32K windows, har
 
 ### MLX User Experience
 
-When using fusion-mlx as the provider, claude.ai-dependent features are automatically hidden or adapted:
+When using fusion-mlx as the provider, hosted-service-dependent features are automatically hidden or adapted:
 
-- **`/login` and `/logout`** — hidden (MLX doesn't require claude.ai authentication)
-- **Voice mode** — hidden (requires claude.ai audio streaming)
-- **Channels** — hidden (requires claude.ai infrastructure)
-- **Teleport / remote-env** — hidden (requires claude.ai sessions)
-- **Remote agent scheduling** — hidden (requires claude.ai infrastructure)
+- **`/login` and `/logout`** — hidden (MLX doesn't require hosted authentication)
+- **Voice mode** — hidden (requires `VOICE_STREAM_BASE_URL`, unset for local runs)
+- **Channels** — hidden (requires hosted infrastructure)
+- **Teleport / remote-env** — hidden (requires hosted sessions)
+- **Remote agent scheduling** — hidden (requires hosted infrastructure)
 - **Auth error messages** — show "fusion-mlx not available · Run `fusion service start mlx` or set FUSION_CLIENT_KEY" instead of "Not logged in · Run /login"
 
-This ensures MLX users never encounter confusing claude.ai login prompts.
+This ensures MLX users never encounter confusing hosted-login prompts.
 
 ### Local Model Behavioral Prompt
 
