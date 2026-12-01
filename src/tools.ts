@@ -226,7 +226,25 @@ export function getAllBaseTools(): Tools {
 		ListMcpResourcesTool,
 		ReadMcpResourceTool,
 		...(isToolSearchEnabledOptimistic() ? [ToolSearchTool] : []),
+		// REPL mode POC: code-orchestrated tool calls (bench report #9 §5,
+		// docs/research/code-mode-design.md). On when REPL mode is enabled
+		// (ant default) or BENCH_CODE_MODE=1 for the bench spike. Injected
+		// here AND post-MLX-tier-filter in getTools (the tier spec table is
+		// frozen, so REPL bypasses tiering instead of joining it).
+		...(isReplPocEnabled() ? [getReplTool()] : []),
 	];
+}
+
+function isReplPocEnabled(): boolean {
+	return isReplModeEnabled() || process.env.BENCH_CODE_MODE === "1";
+}
+
+// require() not import: the REPLTool→Tool.js→AgentTool chain has the same
+// TDZ loop primitiveTools.ts documents; a static import breaks
+// fusionGuideAgent's top-level const. Same precedent as the ant-only
+// require() blocks in this file.
+function getReplTool(): Tool {
+	return require("./tools/REPLTool/REPLTool.js").REPLTool as Tool;
 }
 
 /**
@@ -285,7 +303,13 @@ export const getTools = (permissionContext: ToolPermissionContext): Tools => {
 			(tool) => !specialTools.has(tool.name),
 		);
 		const filtered = baseTools.filter((tool) => mlxToolFilter.has(tool.name));
-		const denied = filterToolsByDenyRules(filtered, permissionContext);
+		// REPL bypasses the tier filter (tier spec table is frozen) — append
+		// after filtering when REPL mode / BENCH_CODE_MODE is on
+		const withRepl =
+			isReplPocEnabled() && !filtered.some((t) => t.name === REPL_TOOL_NAME)
+				? [...filtered, getReplTool()]
+				: filtered;
+		const denied = filterToolsByDenyRules(withRepl, permissionContext);
 		return filterToolsByProfile(denied, getSessionProfile());
 	}
 
