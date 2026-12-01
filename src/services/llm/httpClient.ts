@@ -21,6 +21,7 @@ import { logForDebugging } from "../../utils/debug.js";
 import { getUserAgent } from "../../utils/http.js";
 import { getProxyFetchOptions } from "../../utils/proxy.js";
 import { CLIENT_REQUEST_ID_HEADER } from "../api/client.js";
+import { setOutcomeCorrelationId } from "../outcome/outcomeCapture.js";
 import { classifyError, LlmRequestError } from "./errors.js";
 
 export interface PostMessagesOptions {
@@ -117,6 +118,15 @@ export async function postMessages(
 	}
 
 	const requestId = response.headers.get("request-id") ?? undefined;
+	// Outcome capture (#431): grab the gateway correlation id if present so
+	// subsequent outcome events can be joined with gateway metadata rows.
+	try {
+		setOutcomeCorrelationId(
+			response.headers.get("x-fusion-correlation-id") ?? undefined,
+		);
+	} catch {
+		// Fail-open: header capture never blocks the request.
+	}
 	return { response, requestId };
 }
 
