@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.69
+version: 0.8.70
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.70 - 2026-12-01
+
+- **Feature (#446)**: outcome-capture consent unified with gateway tenant opt-in (#442) — resolution order tenant policy (`<configDir>/tenant-policy.json`, gw#755 provisioned) > machine env > default OFF; fail-closed on malformed config; `fusion-code outcome status` diagnostics line
+- **Feature (#443)**: REPL tool per-inner-call debug logging — each inner call emits tool + truncated detail at call time; completion log carries per-tool counts (observability step, code-mode-design §2.4)
 
 ## 0.8.69 - 2026-12-01
 
