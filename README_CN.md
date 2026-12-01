@@ -7,8 +7,8 @@ doc_type: readme
 title: { zh: "fusion-code 终端 AI 编码代理（中文）", en: "fusion-code terminal AI coding agent (Chinese)" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - README_CN.md
@@ -35,7 +35,7 @@ source_of_truth:
 
 | | |
 |---|---|
-| 🖥️ **本地 MLX 推理** | 深度 [fusion-mlx](https://github.com/fusion-mlxs/fusion-mlx) 集成，端口 `127.0.0.1:11434`。自动检测本地模型，零云端依赖。 |
+| 🖥️ **本地 MLX 推理** | 深度 [fusion-mlx](https://github.com/fusion-mlxs/fusion-mlx) 集成，端口 `127.0.0.1:11432`。自动检测本地模型，零云端依赖。 |
 | ☁️ **云端 LLM 后端** | Anthropic（直连或代理/LiteLLM）、OpenAI Codex、Azure Foundry — 插入 API Key 即可。429/529 错误自动降级模型链。 |
 | 🔒 **零遥测** | 无出站分析、崩溃报告或使用追踪。一切数据留在你的机器上。 |
 | 🧩 **内置插件** | GitHub 集成、UI/UX Pro Max 设计助手、Chrome DevTools — 全部打包，用户可切换。 |
@@ -97,15 +97,16 @@ fusion-mlx start
 export HF_ENDPOINT=https://hf-mirror.com
 fusion-mlx pull qwen2.5-coder-7b-instruct
 
-# 3. 启动 fusion-code — 自动检测端口 11434 上的 MLX
-./fusion-code
+# 3. 启动 fusion-code（显式启用本地 MLX）
+FUSION_MLX_ENABLED=1 ./fusion-code
 ```
 
-#### 方案 B：Anthropic 云端（直连 API）
+#### 方案 B：云端 API（直连）
 
 ```bash
-# 设置 API Key（持久化到 ~/.zshrc 或 ~/.bashrc）
-export FUSION_CLIENT_KEY="sk-ant-..."
+# 指向任意 Anthropic 协议兼容 endpoint（无默认供应商）
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 
 # 可选：指定模型
 export FUSION_MODEL="claude-sonnet-5"
@@ -113,9 +114,9 @@ export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
 ```
 
-#### 方案 C：Anthropic 代理 / LiteLLM
+#### 方案 C：代理 / LiteLLM
 
-适用于无法访问 `api.anthropic.com` 的区域，或通过网关共享 Key：
+通过网关共享 Key 或走区域代理：
 
 ```bash
 # 指向代理（包含路径，如 OpenAI 兼容代理的 /v1）
@@ -148,12 +149,10 @@ bun run build
 
 fusion-code 支持多个 API 后端。供应商按以下优先级自动选择：
 
-1. **fusionMlx（本地）** — 若 `FUSION_MLX_ENABLED=1` 或无云端 Key → 本地 MLX `127.0.0.1:11434`
-2. **openai** — 若 `FUSION_CODE_USE_OPENAI=1` → OpenAI Codex（OAuth）
-3. **foundry** — 若 `FUSION_CODE_USE_FOUNDRY=1` → Azure AI Foundry
-4. **firstParty（Anthropic）** — 若 `FUSION_CLIENT_KEY` 已设置 → Anthropic API（直连或代理）
-
-> 第一个匹配的供应商优先。若均不匹配，自动检测端口 11434 上的本地 MLX。
+1. **云端 provider 标志** — `FUSION_CODE_USE_OPENAI` / `FUSION_CODE_USE_FOUNDRY` / `FUSION_CODE_USE_BEDROCK` / `FUSION_CODE_USE_VERTEX` 会抛错并引导直连（OpenAI/Codex OAuth 与云端 SDK provider 已移除）
+2. **fusionMlx（本地）** — 若设置 `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL` / `FUSION_GATEWAY_URL` → 本地 MLX `127.0.0.1:11432`。仅显式 opt-in，绝不自动检测，且优先于 key 检查（key 选择凭证，不改变拓扑）
+3. **firstParty（直连）** — 若 `FUSION_CLIENT_KEY` 已设置 → `FUSION_BASE_URL` 指向的任意 Anthropic 协议兼容 endpoint（无默认值——必须显式设置）
+4. 其他情况 → firstParty，未配置 key/endpoint 时给出明确鉴权错误
 
 **降级模型**：主模型过载（529）或限速（429）时，fusion-code 自动降级到更小的模型。默认链：opus→sonnet→haiku。可通过 `FUSION_FALLBACK_MODEL` 或 `/config fallbackModel` 覆盖。
 
@@ -161,12 +160,10 @@ fusion-code 支持多个 API 后端。供应商按以下优先级自动选择：
 
 | 供应商 | 必需环境变量 | 认证方式 | 备注 |
 |---|---|---|---|
-| **fusionMlx（本地）** | 无（端口 11434 自动） | 本地 | 仅 Apple Silicon；用 `FUSION_MLX_MODEL` 指定模型 |
-| **fusionMlx（远程）** | `FUSION_MLX_BASE_URL` | 本地或 `FUSION_CLIENT_KEY` | 在另一台 Mac 运行 MLX，通过网络连接 |
-| **Anthropic 直连** | `FUSION_CLIENT_KEY` | API Key / OAuth | 用 `FUSION_MODEL` 指定模型 |
-| **Anthropic 代理** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API Key 或 `FUSION_AUTH_TOKEN` | LiteLLM、OpenRouter、内部网关 |
-| **OpenAI Codex** | `FUSION_CODE_USE_OPENAI=1` | OAuth | 首次启动应用内登录 |
-| **Foundry** | `FUSION_CODE_USE_FOUNDRY=1` + `FUSION_FOUNDRY_RESOURCE` | API Key / Azure AD | `FUSION_FOUNDRY_API_KEY` 或 Azure DefaultAzureCredential |
+| **fusionMlx（本地）** | `FUSION_MLX_ENABLED=1`（或 `FUSION_GATEWAY_URL`） | 本地 / `FUSION_CLIENT_KEY` | 仅 Apple Silicon；用 `FUSION_MLX_MODEL` 指定模型 |
+| **fusionMlx（远程）** | `FUSION_GATEWAY_URL`（或 `FUSION_MLX_BASE_URL`） | 本地或 `FUSION_CLIENT_KEY` | 在另一台 Mac 运行 MLX，通过网络连接 |
+| **直连** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API Key / `FUSION_AUTH_TOKEN` | 任意 Anthropic 协议兼容 endpoint；用 `FUSION_MODEL` 指定模型 |
+| **代理** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API Key 或 `FUSION_AUTH_TOKEN` | LiteLLM、OpenRouter、内部网关 |
 
 ### 模型选择优先级
 
@@ -174,24 +171,22 @@ fusion-code 支持多个 API 后端。供应商按以下优先级自动选择：
 
 ### FUSION_* 环境变量
 
-`FUSION_*` 变量在启动时映射为 `ANTHROPIC_*` 以兼容 SDK：
+`FUSION_*` 变量是唯一环境变量面——不再读取任何厂商前缀别名：
 
-| Fusion 变量 | Anthropic 等价 | 示例 |
+| 变量 | 用途 | 示例 |
 |---|---|---|
-| `FUSION_CLIENT_KEY` | `ANTHROPIC_API_KEY` | `sk-ant-api03-...` |
-| `FUSION_BASE_URL` | `ANTHROPIC_BASE_URL` | `http://proxy:4000/v1` |
-| `FUSION_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN` | `sk-...`（Bearer Token） |
-| `FUSION_MODEL` | `ANTHROPIC_MODEL` | `claude-sonnet-5` |
-| `FUSION_MLX_MODEL` | — | `qwen2.5-coder-7b-instruct` |
-| `FUSION_MLX_BASE_URL` | — | `http://192.168.1.10:11434` |
-| `FUSION_CUSTOM_HEADERS` | — | `{"X-Key":"val"}` |
-| `FUSION_BETAS` | `ANTHROPIC_BETAS` | `max-tokens-3-5-sonnet-2024-07-15` |
-| `FUSION_FALLBACK_MODEL` | — | `claude-sonnet-5`（未设置时自动推导） |
-| `FUSION_CREDENTIAL_SANDBOX` | — | `1` 从工具输出中脱敏凭据 |
-| `FUSION_CODE_USE_BEDROCK` | — | `1` 使用 AWS Bedrock |
-| `FUSION_CODE_USE_VERTEX` | — | `1` 使用 Google Vertex AI |
-| `FUSION_SAFE_MODE` | — | `1` 只读 + 无 Shell + 无网络 |
-| `FUSION_CODE_FOCUS_VIEW` | — | `1` 隐藏冗长工具输出（聚焦模式） |
+| `FUSION_BASE_URL` | LLM endpoint（Anthropic 协议兼容；直连必填） | `http://proxy:4000/v1` |
+| `FUSION_CLIENT_KEY` | API Key / 凭证 | `sk-...` |
+| `FUSION_AUTH_TOKEN` | Bearer Token 形式凭证 | `sk-...` |
+| `FUSION_MODEL` | 指定主模型 | `claude-sonnet-5` |
+| `FUSION_MLX_MODEL` | 指定本地 MLX 模型 | `qwen2.5-coder-7b-instruct` |
+| `FUSION_GATEWAY_URL`（或 `FUSION_MLX_BASE_URL`） | 本地推理 endpoint | `http://192.168.1.10:11432` |
+| `FUSION_CUSTOM_HEADERS` | 网关路由额外 Header | `{"X-Key":"val"}` |
+| `FUSION_BETAS` | 额外 beta 头 | `context-1m` |
+| `FUSION_FALLBACK_MODEL` | 覆盖自动降级模型 | `claude-sonnet-5`（未设置时自动推导） |
+| `FUSION_CREDENTIAL_SANDBOX` | `1` 从工具输出中脱敏凭据 | |
+| `FUSION_SAFE_MODE` | `1` 只读 + 无 Shell + 无网络 | |
+| `FUSION_CODE_FOCUS_VIEW` | `1` 隐藏冗长工具输出（聚焦模式） | |
 
 ### 调优环境变量
 
@@ -213,23 +208,24 @@ fusion-code 支持多个 API 后端。供应商按以下优先级自动选择：
 
 ### 云端配置详情
 
-#### Anthropic 直连
+#### 直连
 
 ```bash
-export FUSION_CLIENT_KEY="sk-ant-..."
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 # 可选：选择特定模型
 export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
 ```
 
-OAuth 登录（无需 API Key）也可用 — 启动 `./fusion-code` 并按应用内浏览器登录提示操作。
+OAuth 浏览器登录已移除 — 通过 `FUSION_CLIENT_KEY` / `FUSION_AUTH_TOKEN` 做 API-Key/Token 认证是唯一凭证路径。
 
-#### Anthropic 代理 / LiteLLM
+#### 代理 / LiteLLM
 
 通过网关路由 API 调用。适用于：
-- 你所在区域 `api.anthropic.com` 被屏蔽
 - 你通过企业代理共享 Key
 - 你运行 LiteLLM 统一多个供应商
+- 区域代理网络更近
 
 ```bash
 export FUSION_BASE_URL="http://your-proxy:4000/v1"
@@ -237,48 +233,11 @@ export FUSION_CLIENT_KEY="sk-..."
 ./fusion-code
 ```
 
-> **URL 格式：** `FUSION_BASE_URL` 应指向基础端点。SDK 会自动追加 `/messages`。LiteLLM 使用 `http://host:4000`（无 `/v1` 后缀）。OpenAI 兼容代理需包含 `/v1`。
+> **URL 格式：** `FUSION_BASE_URL` 应指向基础端点。接缝层会自动追加 `/messages`。LiteLLM 使用 `http://host:4000`（无 `/v1` 后缀）。OpenAI 兼容代理需包含 `/v1`。
 
-#### OpenAI Codex
+#### 已移除的云端 Provider
 
-```bash
-export FUSION_CODE_USE_OPENAI=1
-./fusion-code   # OAuth 登录将自动启动
-```
-
-#### Azure AI Foundry
-
-```bash
-export FUSION_CODE_USE_FOUNDRY=1
-export FUSION_FOUNDRY_RESOURCE="my-foundry"   # 或 FUSION_FOUNDRY_BASE_URL
-export FUSION_FOUNDRY_API_KEY="..."
-./fusion-code
-```
-
-若未设置 Key，使用 Azure AD `DefaultAzureCredential`。设 `FUSION_CODE_SKIP_FOUNDRY_AUTH=1` 用于未认证测试端点。
-
-#### AWS Bedrock
-
-```bash
-export FUSION_CODE_USE_BEDROCK=1
-export AWS_REGION="us-east-1"
-# AWS 凭据通过环境变量、配置文件或 IAM 角色提供
-./fusion-code
-```
-
-需要 `@anthropic-ai/bedrock-sdk`（`bun add @anthropic-ai/bedrock-sdk`）。用 `AWS_PROFILE` 指定命名配置，`AWS_BEDROCK_MODEL` 指定模型 ID。
-
-#### Google Vertex AI
-
-```bash
-export FUSION_CODE_USE_VERTEX=1
-export GOOGLE_CLOUD_PROJECT="my-project"
-export CLOUD_ML_REGION="us-east5"
-# ADC 或服务账号凭据
-./fusion-code
-```
-
-需要 `@anthropic-ai/vertex-sdk`（`bun add @anthropic-ai/vertex-sdk`）。用 `VERTEX_MODEL` 指定模型 ID。
+OpenAI Codex（OAuth）、Azure AI Foundry、AWS Bedrock、Google Vertex AI provider 模式已移除。设置对应 `FUSION_CODE_USE_*` 标志会抛错并引导使用 `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` 指向 Anthropic 兼容 endpoint（如需云厂商签名，可由外部签名代理前置）。
 
 #### 安全模式
 
@@ -310,7 +269,7 @@ fusion-code mcp logout <server-name>  # 清除已存储的认证
 在另一台 Mac 上运行 fusion-mlx 并通过网络连接：
 
 ```bash
-export FUSION_MLX_BASE_URL="http://192.168.1.10:11434"
+export FUSION_MLX_BASE_URL="http://192.168.1.10:11432"
 # 可选：若远程需要认证
 export FUSION_CLIENT_KEY="..."
 ./fusion-code
@@ -323,7 +282,7 @@ export FUSION_CLIENT_KEY="..."
 ### 设置
 
 1. **安装 fusion-mlx**：`pip install fusion-mlx`（参见 [fusion-mlx 仓库](https://github.com/fusion-mlxs/fusion-mlx)）
-2. **启动服务器**：`fusion-mlx start` — 监听 `127.0.0.1:11434`
+2. **启动服务器**：`fusion-mlx start` — 监听 `127.0.0.1:11432`
 3. **下载模型**（中国使用 HuggingFace 镜像）：
 
 ```bash
@@ -349,7 +308,7 @@ export FUSION_MLX_MODEL="qwen2.5-coder-14b-instruct"
 | `qwen2.5-coder-14b-instruct` | 14B | 16 GB | 更强推理、均衡 |
 | `qwen2.5-coder-32b-instruct` | 32B | 32 GB+ | 最佳质量、复杂任务 |
 
-> 端口 11434 兼容 Ollama。如果你已运行带代码模型的 Ollama，fusion-code 可直接使用。
+> MLX 引擎监听 `127.0.0.1:11432`。fusion-code 绝不自动检测——用 `FUSION_MLX_ENABLED=1` 显式启用（或将 `FUSION_GATEWAY_URL` 指向任意兼容 endpoint）。
 
 ### MLX 提示词分级系统
 
@@ -374,16 +333,16 @@ AutoCompact 在有效上下文窗口的 60% 时触发。32K 窗口上，硬压�
 
 ### MLX 用户体验
 
-使用 fusion-mlx 作为供应商时，依赖 claude.ai 的功能会自动隐藏或适配：
+使用 fusion-mlx 作为供应商时，依赖托管服务的功能会自动隐藏或适配：
 
-- **`/login` 和 `/logout`** — 隐藏（MLX 不需要 claude.ai 认证）
-- **语音模式** — 隐藏（需要 claude.ai 音频流）
-- **频道** — 隐藏（需要 claude.ai 基础设施）
-- **传送 / 远程环境** — 隐藏（需要 claude.ai 会话）
-- **远程代理调度** — 隐藏（需要 claude.ai 基础设施）
+- **`/login` 和 `/logout`** — 隐藏（MLX 不需要托管服务认证）
+- **语音模式** — 隐藏（需要 `VOICE_STREAM_BASE_URL`，本地运行未配置）
+- **频道** — 隐藏（需要托管服务基础设施）
+- **传送 / 远程环境** — 隐藏（需要托管服务会话）
+- **远程代理调度** — 隐藏（需要托管服务基础设施）
 - **认证错误消息** — 显示 "fusion-mlx 不可用 · 运行 `fusion service start mlx` 或设置 FUSION_CLIENT_KEY" 而非 "未登录 · 运行 /login"
 
-确保 MLX 用户不会遇到令人困惑的 claude.ai 登录提示。
+确保 MLX 用户不会遇到令人困惑的托管服务登录提示。
 
 ### 本地模型行为提示词
 

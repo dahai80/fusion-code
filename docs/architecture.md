@@ -7,8 +7,8 @@ doc_type: architecture
 title: { zh: "fusion-code 架构", en: "fusion-code architecture" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - docs/architecture.md
@@ -25,7 +25,6 @@ fusion-code 是基于 Anthropic Claude Code 的 fork（`@fusion-mlx/fusion-code`
 ```
 src/entrypoints/cli.tsx
   ├─ 设置 FUSION_CODE_CONFIG_DIR=~/.fusion-code
-  ├─ FUSION_* -> ANTHROPIC_* env 映射（SDK 兼容）
   ├─ fast-path 分发
   │    ├─ --version / -v          零依赖输出
   │    ├─ --dump-system-prompt     渲染 system prompt 后退出
@@ -34,7 +33,7 @@ src/entrypoints/cli.tsx
   └─ 兜底 -> src/main.js -> cliMain() -> src/screens/REPL.tsx
 ```
 
-`cli.tsx` 在文件顶部即完成 env 映射，规则为：仅当 `ANTHROPIC_*` 未设置时，用 `FUSION_*` 回填。映射项见 `FUSION_* env 映射表`（development.md）。
+`cli.tsx` 直接消费 `FUSION_*` 环境变量——无厂商前缀别名映射（`ANTHROPIC_*` 兼容已移除，v0.8.63）。变量表见 `FUSION_* env 变量表`（development.md）。
 
 fast-path 的意义是避免加载完整 REPL 依赖树，`--version` 可做到零 import。
 
@@ -143,8 +142,8 @@ Anthropic 与 OpenAI 的 OAuth 流程。
 
 | Provider | 说明 |
 |----------|------|
-| `fusionMlx` | 本地 MLX 推理（127.0.0.1:11432），默认 |
-| `firstParty` | Anthropic API（`FUSION_CLIENT_KEY` / `ANTHROPIC_API_KEY`） |
+| `fusionMlx` | 本地 MLX 推理（127.0.0.1:11432），显式 opt-in |
+| `firstParty` | 直连任意 Anthropic 协议兼容 endpoint（`FUSION_BASE_URL` + `FUSION_CLIENT_KEY`） |
 | `openai` | OpenAI（`FUSION_CODE_USE_OPENAI=1`） |
 | `foundry` | Azure Foundry（`FUSION_CODE_USE_FOUNDRY=1`） |
 | `bedrock` | AWS Bedrock（`FUSION_CODE_USE_BEDROCK=1`） |
@@ -205,7 +204,7 @@ session override (/model)
 
 ## 调试日志
 
-- 启动加 `FUSION_LOG=debug` 可开启 SDK 级日志（映射到 `ANTHROPIC_LOG`）
+- 启动加 `FUSION_LOG=debug` 可开启 SDK 级日志
 - MLX 适配器日志在 `fusion-mlx-adapter.ts` / `fusion-mlx-stream.ts`，默认带 console 输出
 - 压缩日志在 `services/compact/*.ts`，关键路径均有日志
 - 查看构建详情：`bun run ./scripts/build.ts --dev --feature=XXX` 观察模块数与退出码

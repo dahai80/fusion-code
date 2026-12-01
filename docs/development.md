@@ -7,8 +7,8 @@ doc_type: guide
 title: { zh: "fusion-code 开发流程", en: "fusion-code development workflow" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - docs/development.md
@@ -65,7 +65,7 @@ bun run ./scripts/build.ts --compile
 ./fusion-code-dev    # dev 构建
 ```
 
-云端 provider 需设置 `FUSION_CLIENT_KEY` 或 `ANTHROPIC_API_KEY`；本地 MLX 通过 `fusion service start mlx` 启动（端口 11432 自动检测）。
+云端直连需设置 `FUSION_BASE_URL` + `FUSION_CLIENT_KEY`；本地 MLX 通过 `FUSION_MLX_ENABLED=1` 显式启用（监听 `127.0.0.1:11432`，不自动检测）。
 
 仓库未配置 test framework 或 linter。
 
@@ -82,18 +82,18 @@ bun run ./scripts/build.ts --compile
 
 默认启用：`VOICE_MODE`（在 `defaultFeatures` 中）。
 
-## FUSION_* env 映射表
+## FUSION_* env 变量表
 
-`src/entrypoints/cli.tsx` 启动时执行映射，规则为仅当 `ANTHROPIC_*` 未设置时用 `FUSION_*` 回填：
+`FUSION_*` 是唯一环境变量面——无厂商前缀别名（`ANTHROPIC_*` 兼容映射已随 v0.8.63 de-brand 移除，不再被读取）：
 
-| Fusion env | Anthropic equivalent | 用途 |
-|---|---|---|
-| `FUSION_CLIENT_KEY` | `ANTHROPIC_API_KEY` | 云端 API key |
-| `FUSION_BASE_URL` | `ANTHROPIC_BASE_URL` | API base URL |
-| `FUSION_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN` | auth token |
-| `FUSION_MODEL` | `ANTHROPIC_MODEL` | 默认模型 |
-| `FUSION_BETAS` | `ANTHROPIC_BETAS` | beta header |
-| `FUSION_LOG` | `ANTHROPIC_LOG` | SDK 日志级别 |
+| Env | 用途 |
+|---|---|
+| `FUSION_BASE_URL` | LLM endpoint（Anthropic 协议兼容；直连必填） |
+| `FUSION_CLIENT_KEY` | API key / 凭证 |
+| `FUSION_AUTH_TOKEN` | Bearer-token 形式凭证 |
+| `FUSION_MODEL` | 默认模型 |
+| `FUSION_BETAS` | 额外 beta header |
+| `FUSION_LOG` | 日志级别 |
 
 另外 `FUSION_CODE_CONFIG_DIR` 固定为 `~/.fusion-code`。
 
