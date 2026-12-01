@@ -43,10 +43,7 @@ export function CostThresholdDialog(t0) {
 	let t4;
 	if ($[4] !== onDone || $[5] !== t3) {
 		t4 = (
-			<Dialog
-				title="You've spent $5 on the Anthropic API this session."
-				onCancel={onDone}
-			>
+			<Dialog title="Cost cap reached" onCancel={onDone}>
 				{t1}
 				{t3}
 			</Dialog>

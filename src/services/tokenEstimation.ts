@@ -1,6 +1,6 @@
 import type {
-	Anthropic,
 	BetaMessageParam as MessageParam,
+	Messages,
 } from "src/types/messages-protocol.js";
 import { getAPIProvider } from "src/utils/model/providers.js";
 import { VERTEX_COUNT_TOKENS_ALLOWED_BETAS } from "../constants/betas.js";
@@ -30,7 +30,7 @@ const TOKEN_COUNT_MAX_TOKENS = 2048;
  * Check if messages contain thinking blocks
  */
 function hasThinkingBlocks(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
+	messages: Messages.Beta.BetaMessageParam[],
 ): boolean {
 	for (const message of messages) {
 		if (message.role === "assistant" && Array.isArray(message.content)) {
@@ -58,8 +58,8 @@ function hasThinkingBlocks(
  * but at runtime these fields may exist from API responses when tool search was enabled.
  */
 function stripToolSearchFieldsFromMessages(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
-): Anthropic.Beta.Messages.BetaMessageParam[] {
+	messages: Messages.Beta.BetaMessageParam[],
+): Messages.Beta.BetaMessageParam[] {
 	return messages.map((message) => {
 		if (!Array.isArray(message.content)) {
 			return message;
@@ -69,10 +69,9 @@ function stripToolSearchFieldsFromMessages(
 			// Strip 'caller' from tool_use blocks (assistant messages)
 			if (block.type === "tool_use") {
 				// Destructure to exclude any extra fields like 'caller'
-				const toolUse =
-					block as Anthropic.Beta.Messages.BetaToolUseBlockParam & {
-						caller?: unknown;
-					};
+				const toolUse = block as Messages.Beta.BetaToolUseBlockParam & {
+					caller?: unknown;
+				};
 				return {
 					type: "tool_use" as const,
 					id: toolUse.id,
@@ -83,8 +82,7 @@ function stripToolSearchFieldsFromMessages(
 
 			// Strip tool_reference blocks from tool_result content (user messages)
 			if (block.type === "tool_result") {
-				const toolResult =
-					block as Anthropic.Beta.Messages.BetaToolResultBlockParam;
+				const toolResult = block as Messages.Beta.BetaToolResultBlockParam;
 				if (Array.isArray(toolResult.content)) {
 					const filteredContent = (toolResult.content as unknown[]).filter(
 						(c) => !isToolReferenceBlock(c),
@@ -123,7 +121,7 @@ export async function countTokensWithAPI(
 		return 0;
 	}
 
-	const message: Anthropic.Beta.Messages.BetaMessageParam = {
+	const message: Messages.Beta.BetaMessageParam = {
 		role: "user",
 		content: content,
 	};
@@ -132,8 +130,8 @@ export async function countTokensWithAPI(
 }
 
 export async function countMessagesTokensWithAPI(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
-	tools: Anthropic.Beta.Messages.BetaToolUnion[],
+	messages: Messages.Beta.BetaMessageParam[],
+	tools: Messages.Beta.BetaToolUnion[],
 ): Promise<number | null> {
 	return withTokenCountVCR(messages, tools, async () => {
 		try {
@@ -229,8 +227,8 @@ export function roughTokenCountEstimationForFileType(
  * - Bedrock with thinking blocks: uses Sonnet (Haiku 3.5 doesn't support thinking)
  */
 export async function countTokensViaHaikuFallback(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
-	tools: Anthropic.Beta.Messages.BetaToolUnion[],
+	messages: Messages.Beta.BetaMessageParam[],
+	tools: Messages.Beta.BetaToolUnion[],
 ): Promise<number | null> {
 	// Check if messages contain thinking blocks
 	const containsThinking = hasThinkingBlocks(messages);
@@ -329,8 +327,8 @@ export function roughTokenCountEstimationForMessage(message: {
 		return roughTokenCountEstimationForContent(
 			message.message?.content as
 				| string
-				| Array<Anthropic.ContentBlock>
-				| Array<Anthropic.ContentBlockParam>
+				| Array<Messages.ContentBlock>
+				| Array<Messages.ContentBlockParam>
 				| undefined,
 		);
 	}
@@ -350,8 +348,8 @@ export function roughTokenCountEstimationForMessage(message: {
 function roughTokenCountEstimationForContent(
 	content:
 		| string
-		| Array<Anthropic.ContentBlock>
-		| Array<Anthropic.ContentBlockParam>
+		| Array<Messages.ContentBlock>
+		| Array<Messages.ContentBlockParam>
 		| undefined,
 ): number {
 	if (!content) {
@@ -368,7 +366,7 @@ function roughTokenCountEstimationForContent(
 }
 
 function roughTokenCountEstimationForBlock(
-	block: string | Anthropic.ContentBlock | Anthropic.ContentBlockParam,
+	block: string | Messages.ContentBlock | Messages.ContentBlockParam,
 ): number {
 	if (typeof block === "string") {
 		return roughTokenCountEstimation(block);
@@ -393,8 +391,8 @@ function roughTokenCountEstimationForBlock(
 		return roughTokenCountEstimationForContent(
 			block.content as
 				| string
-				| Array<Anthropic.ContentBlock>
-				| Array<Anthropic.ContentBlockParam>
+				| Array<Messages.ContentBlock>
+				| Array<Messages.ContentBlockParam>
 				| undefined,
 		); // log: cast for content type mismatch
 	}

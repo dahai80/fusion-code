@@ -1,6 +1,6 @@
 import type {
-	AnthropicDefault as Anthropic,
 	BetaToolUnion,
+	MessagesDefault as Messages,
 } from "src/types/messages-protocol.js";
 import {
 	getLastApiCompletionTimestamp,
@@ -25,13 +25,13 @@ import { computeFingerprint } from "./fingerprint.js";
 import { normalizeModelStringForAPI } from "./model/model.js";
 import { getAPIProvider } from "./model/providers.js";
 
-type MessageParam = Anthropic.MessageParam;
-type TextBlockParam = Anthropic.TextBlockParam;
-type Tool = Anthropic.Tool;
-type ToolChoice = Anthropic.ToolChoice;
-type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
-type BetaJSONOutputFormat = Anthropic.Beta.Messages.BetaJSONOutputFormat;
-type BetaThinkingConfigParam = Anthropic.Beta.Messages.BetaThinkingConfigParam;
+type MessageParam = Messages.MessageParam;
+type TextBlockParam = Messages.TextBlockParam;
+type Tool = Messages.Tool;
+type ToolChoice = Messages.ToolChoice;
+type BetaMessage = Messages.Beta.BetaMessage;
+type BetaJSONOutputFormat = Messages.Beta.BetaJSONOutputFormat;
+type BetaThinkingConfigParam = Messages.Beta.BetaThinkingConfigParam;
 
 export type SideQueryOptions = {
 	/** Model to use for the query */

@@ -55,3 +55,4 @@ benchmarks/harness-gain/results/
 # TB2 spike trial outputs (process data)
 benchmarks/tb2/jobs/
 __pycache__/
+jobs/

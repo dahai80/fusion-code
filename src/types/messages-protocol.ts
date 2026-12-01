@@ -1,7 +1,8 @@
-// Anthropic Messages API protocol types (locally defined, decoupled from @anthropic-ai/sdk)
+// Messages API protocol types (locally defined; wire format shared with the
+// Anthropic Messages API, decoupled from any vendor SDK).
 //
 // All types are redeclared locally; neither runtime nor type layer depends on the SDK anymore.
-// The Anthropic namespace owns the concrete definitions; top-level aliases re-export them for direct import.
+// The Messages namespace owns the concrete definitions; top-level aliases re-export them for direct import.
 // Shapes are faithful to the original SDK definitions (field names / optionality / literal unions / arrays);
 // members not defined individually are closed out by open interfaces carrying common optional fields, preserving type discrimination.
 
@@ -49,13 +50,12 @@ export interface ToolInputSchema {
 	[k: string]: unknown;
 }
 
-// ─── Anthropic namespace (owns concrete definitions) ────────────────────
-// In the SDK, Anthropic is both a client class and a namespace (nested Beta.Messages / Tool.InputSchema).
+// ─── Messages namespace (owns concrete definitions) ────────────────────
 // Here a namespace owns all concrete definitions; top-level aliases re-export them for direct import by 100+ files.
 // The client instance type has been replaced by LlmClient (src/services/llm/client.ts); this namespace only serves
-// Anthropic.X dotted access after `import type { Anthropic }` plus top-level alias imports.
+// Messages.X dotted access after `import type { Messages }` plus top-level alias imports.
 
-export namespace Anthropic {
+export namespace Messages {
 	// ── 1. Message Block types (request params) ──────────────────
 
 	export interface TextBlockParam {
@@ -810,72 +810,74 @@ export namespace Anthropic {
 	}
 
 	// ── Nested namespaces ───────────────────────────────────────
+	// Flat Beta namespace: the aliased types are already Beta-prefixed, so a
+	// deeper nesting level (the SDK's Beta.Messages) would only add a path
+	// segment and shadow the outer Messages namespace. Access as
+	// Messages.Beta.BetaMessageParam.
 	export namespace Beta {
-		export namespace Messages {
-			export type BetaMessageParam = Anthropic.BetaMessageParam;
-			export type BetaToolUnion = Anthropic.BetaToolUnion;
-			export type BetaMessage = Anthropic.BetaMessage;
-			export type BetaToolUseBlockParam = Anthropic.BetaToolUseBlockParam;
-			export type BetaToolResultBlockParam = Anthropic.BetaToolResultBlockParam;
-			export type BetaThinkingConfigParam = Anthropic.BetaThinkingConfigParam;
-			export type BetaJSONOutputFormat = Anthropic.BetaJSONOutputFormat;
-		}
+		export type BetaMessageParam = Messages.BetaMessageParam;
+		export type BetaToolUnion = Messages.BetaToolUnion;
+		export type BetaMessage = Messages.BetaMessage;
+		export type BetaToolUseBlockParam = Messages.BetaToolUseBlockParam;
+		export type BetaToolResultBlockParam = Messages.BetaToolResultBlockParam;
+		export type BetaThinkingConfigParam = Messages.BetaThinkingConfigParam;
+		export type BetaJSONOutputFormat = Messages.BetaJSONOutputFormat;
 	}
 }
 
 // ─── Top-level alias re-exports (for direct `import type { X }`) ─────
 // Point to Anthropic namespace members; one-way references, no cycles.
 
-export type TextBlockParam = Anthropic.TextBlockParam;
-export type ImageBlockParam = Anthropic.ImageBlockParam;
-export type ThinkingBlockParam = Anthropic.ThinkingBlockParam;
-export type RedactedThinkingBlockParam = Anthropic.RedactedThinkingBlockParam;
-export type ToolUseBlockParam = Anthropic.ToolUseBlockParam;
-export type ToolResultBlockParam = Anthropic.ToolResultBlockParam;
-export type ContentBlockParam = Anthropic.ContentBlockParam;
-export type TextBlock = Anthropic.TextBlock;
-export type ThinkingBlock = Anthropic.ThinkingBlock;
-export type RedactedThinkingBlock = Anthropic.RedactedThinkingBlock;
-export type ToolUseBlock = Anthropic.ToolUseBlock;
-export type ContentBlock = Anthropic.ContentBlock;
-export type Tool = Anthropic.Tool;
-export type ToolUnion = Anthropic.ToolUnion;
-export type ToolChoice = Anthropic.ToolChoice;
-export type MessageParam = Anthropic.MessageParam;
-export type BetaContentBlock = Anthropic.BetaContentBlock;
-export type BetaContentBlockParam = Anthropic.BetaContentBlockParam;
-export type BetaImageBlockParam = Anthropic.BetaImageBlockParam;
-export type BetaThinkingBlock = Anthropic.BetaThinkingBlock;
-export type BetaThinkingBlockParam = Anthropic.BetaThinkingBlockParam;
-export type BetaRedactedThinkingBlock = Anthropic.BetaRedactedThinkingBlock;
+export type TextBlockParam = Messages.TextBlockParam;
+export type ImageBlockParam = Messages.ImageBlockParam;
+export type ThinkingBlockParam = Messages.ThinkingBlockParam;
+export type RedactedThinkingBlockParam = Messages.RedactedThinkingBlockParam;
+export type ToolUseBlockParam = Messages.ToolUseBlockParam;
+export type ToolResultBlockParam = Messages.ToolResultBlockParam;
+export type ContentBlockParam = Messages.ContentBlockParam;
+export type TextBlock = Messages.TextBlock;
+export type ThinkingBlock = Messages.ThinkingBlock;
+export type RedactedThinkingBlock = Messages.RedactedThinkingBlock;
+export type ToolUseBlock = Messages.ToolUseBlock;
+export type ContentBlock = Messages.ContentBlock;
+export type Tool = Messages.Tool;
+export type ToolUnion = Messages.ToolUnion;
+export type ToolChoice = Messages.ToolChoice;
+export type MessageParam = Messages.MessageParam;
+export type BetaContentBlock = Messages.BetaContentBlock;
+export type BetaContentBlockParam = Messages.BetaContentBlockParam;
+export type BetaImageBlockParam = Messages.BetaImageBlockParam;
+export type BetaThinkingBlock = Messages.BetaThinkingBlock;
+export type BetaThinkingBlockParam = Messages.BetaThinkingBlockParam;
+export type BetaRedactedThinkingBlock = Messages.BetaRedactedThinkingBlock;
 export type BetaRedactedThinkingBlockParam =
-	Anthropic.BetaRedactedThinkingBlockParam;
-export type BetaRequestDocumentBlock = Anthropic.BetaRequestDocumentBlock;
-export type BetaToolUseBlock = Anthropic.BetaToolUseBlock;
-export type BetaToolUseBlockParam = Anthropic.BetaToolUseBlockParam;
-export type BetaTool = Anthropic.BetaTool;
-export type BetaToolUnion = Anthropic.BetaToolUnion;
-export type BetaToolResultBlockParam = Anthropic.BetaToolResultBlockParam;
-export type BetaToolChoiceAuto = Anthropic.BetaToolChoiceAuto;
-export type BetaToolChoiceTool = Anthropic.BetaToolChoiceTool;
-export type BetaWebSearchTool20250305 = Anthropic.BetaWebSearchTool20250305;
-export type BetaUsage = Anthropic.BetaUsage;
-export type BetaMessageDeltaUsage = Anthropic.BetaMessageDeltaUsage;
-export type BetaJSONOutputFormat = Anthropic.BetaJSONOutputFormat;
-export type BetaOutputConfig = Anthropic.BetaOutputConfig;
-export type BetaRawMessageStreamEvent = Anthropic.BetaRawMessageStreamEvent;
-export type BetaMessageParam = Anthropic.BetaMessageParam;
-export type BetaMessageStreamParams = Anthropic.BetaMessageStreamParams;
-export type BetaMessage = Anthropic.BetaMessage;
-export type BetaStopReason = Anthropic.BetaStopReason;
-export type Stream<T> = Anthropic.Stream<T>;
-export type APIError = Anthropic.APIError;
-export type SdkFetch = Anthropic.SdkFetch;
-export type ClientOptions = Anthropic.ClientOptions;
+	Messages.BetaRedactedThinkingBlockParam;
+export type BetaRequestDocumentBlock = Messages.BetaRequestDocumentBlock;
+export type BetaToolUseBlock = Messages.BetaToolUseBlock;
+export type BetaToolUseBlockParam = Messages.BetaToolUseBlockParam;
+export type BetaTool = Messages.BetaTool;
+export type BetaToolUnion = Messages.BetaToolUnion;
+export type BetaToolResultBlockParam = Messages.BetaToolResultBlockParam;
+export type BetaToolChoiceAuto = Messages.BetaToolChoiceAuto;
+export type BetaToolChoiceTool = Messages.BetaToolChoiceTool;
+export type BetaWebSearchTool20250305 = Messages.BetaWebSearchTool20250305;
+export type BetaUsage = Messages.BetaUsage;
+export type BetaMessageDeltaUsage = Messages.BetaMessageDeltaUsage;
+export type BetaJSONOutputFormat = Messages.BetaJSONOutputFormat;
+export type BetaOutputConfig = Messages.BetaOutputConfig;
+export type BetaRawMessageStreamEvent = Messages.BetaRawMessageStreamEvent;
+export type BetaMessageParam = Messages.BetaMessageParam;
+export type BetaMessageStreamParams = Messages.BetaMessageStreamParams;
+export type BetaMessage = Messages.BetaMessage;
+export type BetaStopReason = Messages.BetaStopReason;
+export type Stream<T> = Messages.Stream<T>;
+export type APIError = Messages.APIError;
+export type SdkFetch = Messages.SdkFetch;
+export type ClientOptions = Messages.ClientOptions;
 export type ToolInputSchemaLocal = ToolInputSchema;
 
-// AnthropicDefault: default-export alias reusing the Anthropic namespace (value + types).
+// MessagesDefault: default-export alias reusing the Messages namespace (value + types).
 // Legacy code used `import { default as AnthropicDefault }` to get the client instance type and access it dot-style;
-// after SDK removal the client instance type is replaced by LlmClient, while namespace member access still goes through Anthropic.
-// `export =`-style semantics are expressed so that `import { AnthropicDefault }` works as both namespace and type.
-export { Anthropic as default, Anthropic as AnthropicDefault };
+// after SDK removal the client instance type is replaced by LlmClient, while namespace member access still goes through Messages.
+// `export =`-style semantics are expressed so that `import { MessagesDefault }` works as both namespace and type.
+export { Messages as default, Messages as MessagesDefault };
