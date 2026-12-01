@@ -93,7 +93,10 @@ function runShell(command: string): ShellResult {
 	return shell;
 }
 
-function makeBindings(toolsUsed: string[]): Record<string, unknown> {
+function makeBindings(
+	toolsUsed: string[],
+	logCall: (tool: string, detail: string) => void,
+): Record<string, unknown> {
 	const shell = (
 		strings: TemplateStringsArray | string,
 		...values: unknown[]
@@ -108,12 +111,14 @@ function makeBindings(toolsUsed: string[]): Record<string, unknown> {
 						return acc + String(v) + part;
 					});
 		toolsUsed.push("Bash");
+		logCall("Bash", command);
 		return runShell(command);
 	};
 	return {
 		$: shell,
 		read: async (filePath: string): Promise<string> => {
 			toolsUsed.push("Read");
+			logCall("Read", filePath);
 			const text = await fs.readFile(filePath, "utf8");
 			return text.length > MAX_READ_CHARS
 				? text.slice(0, MAX_READ_CHARS)
@@ -121,6 +126,7 @@ function makeBindings(toolsUsed: string[]): Record<string, unknown> {
 		},
 		write: async (filePath: string, content: string): Promise<string> => {
 			toolsUsed.push("Write");
+			logCall("Write", filePath);
 			await fs.mkdir(path.dirname(filePath), { recursive: true });
 			await fs.writeFile(filePath, content, "utf8");
 			return `wrote ${filePath} (${content.length} chars)`;
@@ -131,6 +137,7 @@ function makeBindings(toolsUsed: string[]): Record<string, unknown> {
 			newText: string,
 		): Promise<string> => {
 			toolsUsed.push("Edit");
+			logCall("Edit", filePath);
 			const text = await fs.readFile(filePath, "utf8");
 			if (!text.includes(oldText)) {
 				throw new Error(`edit target not found in ${filePath}`);
@@ -141,6 +148,7 @@ function makeBindings(toolsUsed: string[]): Record<string, unknown> {
 		},
 		glob: async (pattern: string, dir?: string): Promise<string[]> => {
 			toolsUsed.push("Glob");
+			logCall("Glob", `${pattern} in ${dir ?? process.cwd()}`);
 			const base = dir ?? process.cwd();
 			const shell = runShell(
 				`find ${JSON.stringify(base)} -name ${JSON.stringify(pattern)} -type f 2>/dev/null | head -200`,
@@ -150,6 +158,7 @@ function makeBindings(toolsUsed: string[]): Record<string, unknown> {
 		},
 		grep: async (pattern: string, dir?: string): Promise<string> => {
 			toolsUsed.push("Grep");
+			logCall("Grep", `${pattern} in ${dir ?? process.cwd()}`);
 			const base = dir ?? process.cwd();
 			const shell = runShell(
 				`rg -n --max-count 200 ${JSON.stringify(pattern)} ${JSON.stringify(base)} 2>/dev/null || grep -rn ${JSON.stringify(pattern)} ${JSON.stringify(base)} 2>/dev/null | head -200`,
@@ -187,7 +196,15 @@ async function executeCode(code: string): Promise<{
 	durationMs: number;
 }> {
 	const toolsUsed: string[] = [];
-	const bindings = makeBindings(toolsUsed);
+	// Observability (code-mode-design §2.4): inner calls bypass the normal
+	// tool pipeline, so record each one here with a truncated detail — this
+	// is the only place they are individually visible.
+	const logCall = (tool: string, detail: string): void => {
+		logForDebugging(
+			`repl call: ${tool} ${detail.length > 120 ? `${detail.slice(0, 120)}…` : detail}`,
+		);
+	};
+	const bindings = makeBindings(toolsUsed, logCall);
 	const keys = Object.keys(bindings);
 	let fn: ReturnType<typeof AsyncFunction>;
 	try {
@@ -223,8 +240,12 @@ async function executeCode(code: string): Promise<{
 				: typeof raw === "string"
 					? raw
 					: JSON.stringify(raw, null, 1);
+		const counts = toolsUsed.reduce<Record<string, number>>((acc, t) => {
+			acc[t] = (acc[t] ?? 0) + 1;
+			return acc;
+		}, {});
 		logForDebugging(
-			`repl: exec ok tools=${toolsUsed.join(",") || "none"} ${durationMs}ms`,
+			`repl: exec ok calls=${toolsUsed.length} tools=${Object.entries(counts).map(([t, n]) => `${t}x${n}`).join(",") || "none"} ${durationMs}ms`,
 		);
 		return { result: truncate(result), toolsUsed, durationMs };
 	} catch (err) {
