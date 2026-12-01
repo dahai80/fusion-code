@@ -16,6 +16,7 @@
 //   tool call, rewind, or snapshot that triggered it.
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getSessionId } from "src/bootstrap/state.js";
@@ -61,7 +62,51 @@ const acceptedEdits = new Map<string, AcceptedEditRecord>();
 let latestCorrelationId: string | undefined;
 
 export function isOutcomeCaptureEnabled(): boolean {
-	return process.env.FUSION_CODE_OUTCOME_CAPTURE === "1";
+	return resolveOutcomeConsent().enabled;
+}
+
+// Outcome consent resolution (issue #442, follow-up to #431):
+// 1. Gateway tenant config (gw#755 flag) — provisioned by the gateway admin
+//    surface as <configDir>/tenant-policy.json with {"outcome_capture":
+//    "on"|"off"}. A tenant-explicit OFF wins over the machine env; a
+//    tenant-explicit ON wins over the machine env too (central opt-in).
+// 2. Machine env FUSION_CODE_OUTCOME_CAPTURE (strict "1") — local-first v1.
+// 3. Default OFF.
+// Fail-closed: missing file falls through to env; malformed file or unknown
+// value = resolution failure = OFF.
+export type OutcomeConsentSource = "tenant" | "env" | "default-off";
+
+export const TENANT_POLICY_FILE = "tenant-policy.json";
+
+export function resolveOutcomeConsent(): {
+	enabled: boolean;
+	source: OutcomeConsentSource;
+} {
+	let raw: string;
+	try {
+		raw = readFileSync(
+			join(getClaudeConfigHomeDir(), TENANT_POLICY_FILE),
+			"utf-8",
+		);
+	} catch {
+		// No tenant policy file (ENOENT etc.) — fall through to machine env.
+		if (process.env.FUSION_CODE_OUTCOME_CAPTURE === "1") {
+			return { enabled: true, source: "env" };
+		}
+		return { enabled: false, source: "default-off" };
+	}
+	try {
+		const parsed = JSON.parse(raw) as { outcome_capture?: unknown };
+		if (parsed.outcome_capture === "on") {
+			return { enabled: true, source: "tenant" };
+		}
+		if (parsed.outcome_capture === "off") {
+			return { enabled: false, source: "tenant" };
+		}
+	} catch {
+		// Malformed JSON falls through: resolution failure = OFF (fail-closed).
+	}
+	return { enabled: false, source: "default-off" };
 }
 
 export function setOutcomeCorrelationId(id: string | undefined): void {
