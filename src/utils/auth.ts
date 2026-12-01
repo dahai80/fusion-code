@@ -309,17 +309,17 @@ export function getAnthropicApiKeyWithSource(
 	// be validated against the approved list, and not approving it would leave
 	// the SDK without a key → 401 → "Not logged in"
 	const baseUrl =
-		process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL || "";
+		process.env.FUSION_BASE_URL || "";
 	const isThirdPartyProxy = baseUrl && !baseUrl.includes("api.anthropic.com");
 	// Third-party proxy fallback: the old SDK constructor read the
-	// ANTHROPIC_API_KEY env var directly when apiKey was empty. The seam layer
-	// bypasses the SDK and lost that fallback. Restore the ANTHROPIC_API_KEY
+	// FUSION_CLIENT_KEY env var directly when apiKey was empty. The seam layer
+	// bypasses the SDK and lost that fallback. Restore the FUSION_CLIENT_KEY
 	// read here for the third-party proxy scenario (FUSION_CLIENT_KEY still
 	// takes priority) to keep behavior consistent before and after.
 	// Third-party proxies only (non-Anthropic domain): firstParty direct
 	// connections to Anthropic still go through the approved list.
 	const fallbackKeyEnv = isThirdPartyProxy
-		? process.env.ANTHROPIC_API_KEY
+		? process.env.FUSION_CLIENT_KEY
 		: undefined;
 	if (
 		(apiKeyEnv || fallbackKeyEnv) &&

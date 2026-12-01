@@ -320,7 +320,7 @@ function getMlxBaseUrl(): string {
 		const parsed = new URL(url);
 		if (!isAllowedMlxHostname(parsed.hostname)) {
 			// When the user explicitly configures a remote/public fusion-mlx (traveling, remote connection, public large-model fallback), respect that config:
-			// no longer force a localhost fallback, just log a prominent security warning. The cloud path ANTHROPIC_BASE_URL never had this
+			// no longer force a localhost fallback, just log a prominent security warning. The cloud path FUSION_BASE_URL never had this
 			// restriction and can already point to the public internet, so stay consistent here; MLX optimization features still apply per provider, with no special tuning for public endpoints.
 			const msg =
 				`[Fusion-MLX] SECURITY: Base URL hostname "${parsed.hostname}" is not a local address. ` +
@@ -369,7 +369,7 @@ function toMlxModelName(model: string): string {
 // (legacy mlx key names, removed in #226) are no longer read; the engine layer keeps only
 // the ~/.fusion-mlx/settings.json fallback — alias compatibility is fusion-core's responsibility, this repo keeps no chain.
 //
-// #221 cloud credential isolation: ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN are cloud proxy
+// #221 cloud credential isolation: FUSION_CLIENT_KEY / FUSION_AUTH_TOKEN are cloud proxy
 // credentials and must not join the local auth chain — a cloud token left in the shell env hitting the local gateway
 // gets a direct 401 (live repro). Allowed only with explicit FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL=1
 // (same-shell cloud+local dual-stack scenario).
@@ -419,21 +419,6 @@ export function resolveMlxCredential(): MlxCredentialResolution {
 	}
 	if (process.env.FUSION_AUTH_TOKEN) {
 		return { value: process.env.FUSION_AUTH_TOKEN, name: "FUSION_AUTH_TOKEN" };
-	}
-	// #221: cloud credentials stay out of the local chain by default; admitted only on explicit opt-in
-	if (process.env.FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL === "1") {
-		if (process.env.ANTHROPIC_API_KEY) {
-			return {
-				value: process.env.ANTHROPIC_API_KEY,
-				name: "ANTHROPIC_API_KEY (opt-in FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL)",
-			};
-		}
-		if (process.env.ANTHROPIC_AUTH_TOKEN) {
-			return {
-				value: process.env.ANTHROPIC_AUTH_TOKEN,
-				name: "ANTHROPIC_AUTH_TOKEN (opt-in FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL)",
-			};
-		}
 	}
 	if (isGatewayBaseUrl()) {
 		const gwKey = process.env.FUSION_GATEWAY_API_KEY;

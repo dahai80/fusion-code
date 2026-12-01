@@ -29,9 +29,9 @@ const call: LocalCommandCall = async () => {
 
 	const envVars = [
 		"FUSION_CLIENT_KEY",
-		"ANTHROPIC_API_KEY",
+		"FUSION_CLIENT_KEY",
 		"FUSION_BASE_URL",
-		"ANTHROPIC_BASE_URL",
+		"FUSION_BASE_URL",
 		"FUSION_MODEL",
 		"FUSION_CODE_USE_OPENAI",
 		"FUSION_CODE_USE_FOUNDRY",

@@ -64,7 +64,7 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 		// names; for a non-allowlist foundry model new=true, old=false. This is the
 		// intended capability-authoritative shift, accepted by the migration.
 		delete process.env.FUSION_CLIENT_KEY;
-		delete process.env.ANTHROPIC_API_KEY;
+		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_CODE_USE_FOUNDRY = "1";
 		expect(getAPIProvider("claude-sonnet-4-6")).toBe("foundry");
 		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-foundry");
@@ -73,7 +73,7 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 
 	test("bedrock/vertex/openai: ctx path returns false (byte-identical to old)", async () => {
 		delete process.env.FUSION_CLIENT_KEY;
-		delete process.env.ANTHROPIC_API_KEY;
+		delete process.env.FUSION_CLIENT_KEY;
 		for (const env of [
 			"FUSION_CODE_USE_BEDROCK",
 			"FUSION_CODE_USE_VERTEX",
@@ -98,9 +98,9 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 		// still return false via the old path — the deferred divergence.
 		// 新契约 (endpoint 统一): MLX 路由需显式 opt-in — 模型名嗅探已删除。
 		delete process.env.FUSION_CLIENT_KEY;
-		delete process.env.ANTHROPIC_API_KEY;
+		delete process.env.FUSION_CLIENT_KEY;
 		delete process.env.FUSION_BASE_URL;
-		delete process.env.ANTHROPIC_BASE_URL;
+		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_MLX_ENABLED = "1";
 		try {
 			const mlxModel = "mlx-community/qwen3-8b-instruct";

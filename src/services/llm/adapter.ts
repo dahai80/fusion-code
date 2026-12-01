@@ -12,7 +12,7 @@
 // consuming StreamChunks).
 //
 // Request-body field mapping is based on the actual shape of
-// src/services/api/claude.ts:1539 paramsFromContext.
+// src/services/api/messages.ts:1539 paramsFromContext.
 
 import { type PostMessagesOptions, postMessages } from "./httpClient.js";
 import { parseSseStream } from "./sseStream.js";

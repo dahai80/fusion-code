@@ -94,8 +94,7 @@ export async function getAnthropicClient({
 		process.env.FUSION_CODE_ADDITIONAL_PROTECTION,
 	);
 	if (additionalProtectionEnabled) {
-		defaultHeaders["x-anthropic-additional-protection"] = "true";
-	}
+			}
 
 	// ── Fusion-MLX (local) provider — explicitly opted-in local endpoint ──
 	// Converged semantics (endpoint-unified): the local inference service is just
@@ -208,7 +207,7 @@ export async function getAnthropicClient({
 		defaultHeaders["x-api-key"] = seamApiKey;
 	}
 
-	// staging OAuth baseURL pass-through: the seam reads FUSION_BASE_URL/ANTHROPIC_BASE_URL via resolveSeamEndpoint.
+	// staging OAuth baseURL pass-through: the seam reads FUSION_BASE_URL/FUSION_BASE_URL via resolveSeamEndpoint.
 	if (
 		process.env.USER_TYPE === "ant" &&
 		isEnvTruthy(process.env.USE_STAGING_OAUTH) &&

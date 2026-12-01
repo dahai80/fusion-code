@@ -837,7 +837,7 @@ async function getInputPrompt(
 	const isMlxLocal =
 		!isEnvTruthy(process.env.FUSION_MLX_DISABLED) &&
 		!process.env.FUSION_CLIENT_KEY &&
-		!process.env.ANTHROPIC_API_KEY;
+		!process.env.FUSION_CLIENT_KEY;
 	if (isMlxLocal && prompt) {
 		return prompt;
 	}
@@ -2513,8 +2513,7 @@ async function run(): Promise<CommanderCommand> {
 			//  - flag absent from disk (== null also catches pre-#22279 poisoned null)
 			const explicitModel =
 				options.model ||
-				process.env.FUSION_MODEL ||
-				process.env.ANTHROPIC_MODEL;
+				process.env.FUSION_MODEL;
 			if (
 				isInternalBuild() &&
 				explicitModel &&
@@ -3607,7 +3606,7 @@ async function run(): Promise<CommanderCommand> {
 					options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				env_var: (process.env.FUSION_MODEL ||
 					process.env
-						.ANTHROPIC_MODEL) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+						.FUSION_MODEL) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				settings_file: getInitialSettings()
 					?.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				subscriptionType:
