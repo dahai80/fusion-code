@@ -3,11 +3,15 @@
 //
 // Subcommands:
 //   fusion-code outcome export [--out FILE|-] [--since ISO8601]
+//   fusion-code outcome status   — one-line effective consent state
 //
 // Source: ~/.fusion-code/outcomes/outcomes-*.jsonl (consent-gated store).
 // Output: combined JSONL, one OutcomeEvent per line. "-" writes to stdout.
 
-import { exportOutcomes } from "../../services/outcome/outcomeCapture.js";
+import {
+	exportOutcomes,
+	resolveOutcomeConsent,
+} from "../../services/outcome/outcomeCapture.js";
 
 interface ParsedFlags {
 	out: string;
@@ -29,11 +33,20 @@ function parseFlags(args: string[]): ParsedFlags {
 function usage(): void {
 	console.log("Usage:");
 	console.log("  fusion-code outcome export [--out FILE|-] [--since ISO8601]");
+	console.log("  fusion-code outcome status");
 }
 
 export async function outcomeMain(args: string[]): Promise<void> {
 	const sub = args[0]?.toLowerCase();
 	const flags = parseFlags(args.slice(1));
+
+	if (sub === "status") {
+		const consent = resolveOutcomeConsent();
+		console.log(
+			`outcome capture: ${consent.enabled ? "on" : "off"} (source: ${consent.source})`,
+		);
+		return;
+	}
 
 	if (sub === "export") {
 		const result = await exportOutcomes({

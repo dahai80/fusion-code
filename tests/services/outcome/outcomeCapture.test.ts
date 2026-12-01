@@ -102,6 +102,81 @@ describe("consent gate", () => {
 	});
 });
 
+describe("consent resolution order (issue #442)", () => {
+	const {
+		resolveOutcomeConsent,
+		TENANT_POLICY_FILE,
+	} = require("src/services/outcome/outcomeCapture.js");
+	const { writeFileSync, unlinkSync, mkdirSync } = require("node:fs");
+
+	function writeTenantPolicy(value: unknown): void {
+		mkdirSync(testConfigDir, { recursive: true });
+		writeFileSync(
+			join(testConfigDir, TENANT_POLICY_FILE),
+			typeof value === "string" ? value : JSON.stringify(value),
+			"utf-8",
+		);
+	}
+
+	function removeTenantPolicy(): void {
+		try {
+			unlinkSync(join(testConfigDir, TENANT_POLICY_FILE));
+		} catch {
+			// absent
+		}
+	}
+
+	afterEach(removeTenantPolicy);
+
+	test("table: tenant on + env off = on (tenant)", () => {
+		writeTenantPolicy({ outcome_capture: "on" });
+		delete process.env.FUSION_CODE_OUTCOME_CAPTURE;
+		expect(resolveOutcomeConsent()).toEqual({ enabled: true, source: "tenant" });
+	});
+
+	test("table: tenant off + env on = off (tenant wins)", () => {
+		writeTenantPolicy({ outcome_capture: "off" });
+		process.env.FUSION_CODE_OUTCOME_CAPTURE = "1";
+		expect(resolveOutcomeConsent()).toEqual({
+			enabled: false,
+			source: "tenant",
+		});
+	});
+
+	test("table: no config + env off = off (default-off)", () => {
+		removeTenantPolicy();
+		delete process.env.FUSION_CODE_OUTCOME_CAPTURE;
+		expect(resolveOutcomeConsent()).toEqual({
+			enabled: false,
+			source: "default-off",
+		});
+	});
+
+	test("table: no config + env on = on (env)", () => {
+		removeTenantPolicy();
+		process.env.FUSION_CODE_OUTCOME_CAPTURE = "1";
+		expect(resolveOutcomeConsent()).toEqual({ enabled: true, source: "env" });
+	});
+
+	test("malformed config = off (fail-closed)", () => {
+		writeTenantPolicy("{not valid json");
+		process.env.FUSION_CODE_OUTCOME_CAPTURE = "1";
+		expect(resolveOutcomeConsent()).toEqual({
+			enabled: false,
+			source: "default-off",
+		});
+	});
+
+	test("unknown value = off (fail-closed)", () => {
+		writeTenantPolicy({ outcome_capture: "maybe" });
+		process.env.FUSION_CODE_OUTCOME_CAPTURE = "1";
+		expect(resolveOutcomeConsent()).toEqual({
+			enabled: false,
+			source: "default-off",
+		});
+	});
+});
+
 describe("simulated session event classes", () => {
 	test("accept → reject → revert → edit_after_accept", async () => {
 		process.env.FUSION_CODE_OUTCOME_CAPTURE = "1";

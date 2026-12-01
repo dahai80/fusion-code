@@ -31,8 +31,13 @@ AI 编辑的结果信号层：accept / reject / revert / edit-after-accept。本
 
 ## 开关与存储
 
-- **Consent gate**：`FUSION_CODE_OUTCOME_CAPTURE=1`（严格 `"1"`，`"true"`/`"0"` 均视为关）。默认 OFF——关时零事件写入，所有记录点为空操作。
-- **存储**：`~/.fusion-code/outcomes/outcomes-YYYY-MM-DD.jsonl`（按 UTC 日期分文件，与审计日志同约定）。
+- **Consent 解析顺序**（issue #442，多租户对齐）：
+  1. **Gateway 租户配置**（gw#755 flag，由 admin/config 面下发）——`<configDir>/tenant-policy.json`，内容 `{"outcome_capture": "on"|"off"}`。租户显式 ON/OFF 均优先于机器 env。
+  2. **机器 env** `FUSION_CODE_OUTCOME_CAPTURE=1`（严格 `"1"`，`"true"`/`"0"` 均视为关）——本地优先的 v1 面。
+  3. **默认 OFF**。
+  Fail-closed：策略文件缺失 → 落到 env；文件损坏或未知取值 → 直接 OFF（解析失败不落入 env）。
+- **诊断**：`fusion-code outcome status` 单行输出生效的 consent 状态（on/off + source: tenant/env/default-off）。
+- **存储**：`~/.fusion-code/outcomes/outcomes-YYYY-MM-DD.jsonl`（按 UTC 日期分文件，与审计日志同约定）。关时零事件写入，所有记录点为空操作。
 
 ## Correlation id（与 gateway 的关联）
 
