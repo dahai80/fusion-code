@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.70
+version: 0.8.71
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.71 - 2026-12-01
+
+- **Bench (#444)**: TB2 collector — per-trial wall seconds + wall/scored summary stats + cost-per-resolved-task in tokens (pptx survey addendum item)
+- **Docs (#445)**: bench report #10 skeleton — method sections final (generic pin route, watcher two modes, collector cost metrics); results/forensics/ADAPT placeholders for tonight's A20 attempt-9 run
 
 ## 0.8.70 - 2026-12-01
 
