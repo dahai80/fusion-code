@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.66
+version: 0.8.67
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.67 - 2026-12-01
+
+- **Feature (#436)**: REPL tool POC (Code Mode spike) — JS snippet makes multiple tool calls in one step (`$` shell, read/write/edit, glob/grep); only last expression returns to model context; gated on REPL mode or `BENCH_CODE_MODE=1`, default-off byte-identical; injected post-tier-filter (MLX tier table untouched); lazy require() wiring avoids REPLTool→Tool.js→AgentTool TDZ loop
+- **Docs (#433)**: Code Mode design notes — competitor analysis requirements, fusion-mlx implications (long-generation form factor, spec-decode acceptance), bench-gated spike plan (`BENCH_CODE_MODE=1` on fix-git, gated behind A20 baseline)
 
 ## 0.8.66 - 2026-12-01
 
