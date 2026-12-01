@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.63
+version: 0.8.64
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.64 - 2026-12-01
+
+- **Docs (#428)**: sync guides with de-brand v0.8.63 env semantics — `model-providers.md` provider selection order + FUSION-only env examples; README (EN/CN) mapping-table removal + explicit local-MLX opt-in; `developer-guide.md` scenarios rewritten; `development.md`/`architecture.md`/`troubleshooting.md`/`feature-flags.md` env tables corrected
 
 ## 0.8.63 - 2026-12-01
 
