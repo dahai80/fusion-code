@@ -9,12 +9,16 @@
 # engine window — foreign-model traffic starves the 27B, see T05/S1 r6).
 set -euo pipefail
 
-# Engine-window watcher: abort the whole run if any foreign model receives
-# a request while the baseline is in flight (A20 attempt-1 was voided by
-# overnight churn — other sessions' compaction jobs hit Qwen3-32B and the
-# pool swapped models, starving the 27B). Bench-internal traffic = the
-# 27B target + its Qwen3.5-4B spec-decode suffix only.
+# Engine-window watcher: two modes.
+# - pinned (default): the 27B is pinned via the fusion-mlx#1802 generic pin
+#   route, so foreign requests can no longer evict it — they only add
+#   compute contention (wall degradation; A20 scores resolve, not wall).
+#   Foreign traffic is COUNTED and reported per task, never aborts.
+# - strict (A20_STRICT=1): pre-pin behavior — any foreign-model request
+#   voids the run at the task boundary (exit 9).
 LOGFILE=${FUSION_MLX_LOG:-$HOME/.fusion-mlx/logs/server.log}
+STRICT=${A20_STRICT:-0}
+FOREIGN_TOTAL=0
 WATCH_START=$(date '+%Y-%m-%dT%H:%M')
 WATCH_FLAG=/tmp/a20-watcher-flag.$$
 WATCH_PID=""
@@ -143,12 +147,21 @@ print(json.dumps([
         echo "[a20] $TASK: harbor run FAILED"; FAIL=$((FAIL+1))
     fi
     if watcher_hit; then
-        echo "[a20][WATCHER] FOREIGN ENGINE REQUEST DETECTED — baseline contaminated, aborting:"
-        head -c 300 "$WATCH_FLAG"; echo
-        echo "[a20] results of this run are VOID (attempt-1 pattern: foreign churn starves the 27B)"
-        exit 9
+        N=$(wc -l < "$WATCH_FLAG" | tr -d ' ')
+        FOREIGN_TOTAL=$((FOREIGN_TOTAL + N))
+        if [ "$STRICT" = "1" ]; then
+            echo "[a20][WATCHER] FOREIGN ENGINE REQUEST DETECTED — baseline contaminated, aborting:"
+            head -c 300 "$WATCH_FLAG"; echo
+            echo "[a20] results of this run are VOID (attempt-1 pattern: foreign churn starves the 27B)"
+            exit 9
+        fi
+        echo "[a20][WATCHER] $N foreign request(s) during $TASK (pin active: eviction-immune; wall may degrade — flag this task's row if it timed out)"
+        : > "$WATCH_FLAG"
     fi
 done
 
 echo "[a20] complete: $(( ${#LIST[@]} - FAIL ))/${#LIST[@]} trials ran (failures: $FAIL)"
+if [ "$FOREIGN_TOTAL" -gt 0 ]; then
+    echo "[a20] foreign requests observed during run: $FOREIGN_TOTAL (pin mode: informational only)"
+fi
 echo "[a20] collect scores: harbor view jobs  (jobs land in $REPO/benchmarks/tb2/jobs/)"
