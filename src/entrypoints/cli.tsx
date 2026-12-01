@@ -34,28 +34,8 @@ try {
 	// Non-critical: stdout is not writable in some environments (e.g. worker thread); Ink degrades gracefully
 }
 
-// Map FUSION_* env vars to ANTHROPIC_* (SDK compatibility)
-// @anthropic-ai/sdk internally reads ANTHROPIC_API_KEY and other env vars
-if (process.env.FUSION_CLIENT_KEY && !process.env.ANTHROPIC_API_KEY) {
-	process.env.ANTHROPIC_API_KEY = process.env.FUSION_CLIENT_KEY;
-}
-// FUSION_BASE_URL maps only when ANTHROPIC_BASE_URL is unset (consistent with other vars)
-// To force an override, set ANTHROPIC_BASE_URL directly
-if (process.env.FUSION_BASE_URL && !process.env.ANTHROPIC_BASE_URL) {
-	process.env.ANTHROPIC_BASE_URL = process.env.FUSION_BASE_URL;
-}
-if (process.env.FUSION_AUTH_TOKEN && !process.env.ANTHROPIC_AUTH_TOKEN) {
-	process.env.ANTHROPIC_AUTH_TOKEN = process.env.FUSION_AUTH_TOKEN;
-}
-if (process.env.FUSION_BETAS && !process.env.ANTHROPIC_BETAS) {
-	process.env.ANTHROPIC_BETAS = process.env.FUSION_BETAS;
-}
-if (process.env.FUSION_LOG && !process.env.ANTHROPIC_LOG) {
-	process.env.ANTHROPIC_LOG = process.env.FUSION_LOG;
-}
-if (process.env.FUSION_MODEL && !process.env.ANTHROPIC_MODEL) {
-	process.env.ANTHROPIC_MODEL = process.env.FUSION_MODEL;
-}
+// FUSION_* -> ANTHROPIC_* SDK-compat mapping removed: the SDK and all
+// ANTHROPIC_* env reads are gone (de-brand #419). FUSION_* vars are read directly.
 // FUSION_FALLBACK_MODEL is resolved in main.tsx via resolveFallbackModel()
 
 // Define MACRO global for development (normally injected by bun build --define)

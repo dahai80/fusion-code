@@ -316,18 +316,20 @@ export function getExtraBodyParams(betaHeaders?: string[]): JsonObject {
 		result.anti_distillation = ["fake_tools"];
 	}
 
-	// Handle beta headers if provided
+	// Handle beta headers if provided. Renamed from anthropic_beta: no
+	// consumer exists anywhere in the pipeline (engine ignores unknown
+	// request fields), the field only carries our own beta tags.
 	if (betaHeaders && betaHeaders.length > 0) {
-		if (result.anthropic_beta && Array.isArray(result.anthropic_beta)) {
+		if (result.fusion_beta && Array.isArray(result.fusion_beta)) {
 			// Add to existing array, avoiding duplicates
-			const existingHeaders = result.anthropic_beta as string[];
+			const existingHeaders = result.fusion_beta as string[];
 			const newHeaders = betaHeaders.filter(
 				(header) => !existingHeaders.includes(header),
 			);
-			result.anthropic_beta = [...existingHeaders, ...newHeaders];
+			result.fusion_beta = [...existingHeaders, ...newHeaders];
 		} else {
 			// Create new array with the beta headers
-			result.anthropic_beta = betaHeaders;
+			result.fusion_beta = betaHeaders;
 		}
 	}
 
@@ -450,10 +452,10 @@ function configureEffortParams(
 		outputConfig.effort = effortValue;
 		betas.push(EFFORT_BETA_HEADER);
 	} else if (process.env.USER_TYPE === "ant") {
-		// Numeric effort override - ant-only (uses anthropic_internal)
+		// Numeric effort override - ant-only (uses fusion_internal)
 		const existingInternal =
-			(extraBodyParams.anthropic_internal as Record<string, unknown>) || {};
-		extraBodyParams.anthropic_internal = {
+			(extraBodyParams.fusion_internal as Record<string, unknown>) || {};
+		extraBodyParams.fusion_internal = {
 			...existingInternal,
 			effort_override: effortValue,
 		};
@@ -541,12 +543,10 @@ export async function verifyApiKey(
 		// NOTE: third-party proxies (FUSION_BASE_URL pointing to a non-Anthropic domain) do not support the Haiku model,
 		// so key verification should use the user-configured model, otherwise 404 → "model not exist"
 		const baseUrl =
-			process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL || "";
+			process.env.FUSION_BASE_URL || "";
 		const isThirdPartyProxy = baseUrl && !baseUrl.includes("api.anthropic.com");
 		const model = isThirdPartyProxy
-			? process.env.FUSION_MODEL ||
-				process.env.ANTHROPIC_MODEL ||
-				getSmallFastModel()
+			? process.env.FUSION_MODEL || getSmallFastModel()
 			: getSmallFastModel();
 		const betas = getModelBetas(model);
 		return await returnValue(

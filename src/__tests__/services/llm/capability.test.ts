@@ -170,7 +170,7 @@ describe("createLlmCapability factory", () => {
 		// 本地推理仅显式 opt-in (FUSION_MLX_ENABLED=1) 时走 fusionMlx。
 		// 显式清掉 key (前序测试可能泄漏), 保证 opt-in 是唯一路由依据。
 		delete process.env.FUSION_CLIENT_KEY;
-		delete process.env.ANTHROPIC_API_KEY;
+		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_MLX_ENABLED = "1";
 		try {
 			// 3b → small → toolCalling false (real heuristic, MLX down in test).
@@ -191,7 +191,7 @@ describe("createLlmCapability factory", () => {
 	test("foundry env → GatewayCapabilityProvider", async () => {
 		// foundry env gate (line 54) returns before key check + MLX fallback.
 		delete process.env.FUSION_CLIENT_KEY;
-		delete process.env.ANTHROPIC_API_KEY;
+		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_CODE_USE_FOUNDRY = "1";
 		const cap = await createLlmCapability("claude-sonnet-4-6");
 		expect(cap.provider).toBe("foundry");

@@ -555,7 +555,7 @@ routes.set("/api/model/status", async () => {
 	const mlxApiKey =
 		process.env.FUSION_CLIENT_KEY ||
 		process.env.FUSION_GATEWAY_API_KEY ||
-		process.env.ANTHROPIC_API_KEY ||
+		process.env.FUSION_CLIENT_KEY ||
 		"";
 	const headers: Record<string, string> = {};
 	if (mlxApiKey) {

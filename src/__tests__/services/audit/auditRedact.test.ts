@@ -80,7 +80,7 @@ describe("audit redactSecrets (item 22)", () => {
 describe("audit redactSecrets P1-9 expanded families (audit R16)", () => {
 	it("masks Anthropic sk-ant-api03 key", () => {
 		const tok = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJ";
-		const out = redactSecrets(`export ANTHROPIC_API_KEY=${tok}`);
+		const out = redactSecrets(`export FUSION_CLIENT_KEY=${tok}`);
 		expect(out).not.toContain(tok);
 		expect(out).toContain("sk-a…GHIJ");
 	});

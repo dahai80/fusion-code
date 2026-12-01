@@ -16,7 +16,7 @@ function isAnthropicApiKey(key: string | undefined): boolean {
 
 function hasThirdPartyProxyConfigured(): boolean {
 	const baseUrl =
-		process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL || "";
+		process.env.FUSION_BASE_URL || "";
 	return !!baseUrl && !baseUrl.includes("api.anthropic.com");
 }
 
@@ -71,9 +71,9 @@ export function getAPIProvider(_model?: string): APIProvider {
 	// when FUSION_MODEL was an MLX-style name it hijacked key-configured sessions onto the local adapter,
 	// authenticating with the wrong credential system (FUSION_GATEWAY_API_KEY) → 401.
 	const fusionKey = process.env.FUSION_CLIENT_KEY;
-	const anthropicKey = process.env.ANTHROPIC_API_KEY;
+	const anthropicKey = process.env.FUSION_CLIENT_KEY;
 	if (fusionKey) return "firstParty";
-	// ANTHROPIC_API_KEY only counts if it's a valid Anthropic key (sk-ant-)
+	// FUSION_CLIENT_KEY only counts if it's a valid Anthropic key (sk-ant-)
 	if (isAnthropicApiKey(anthropicKey)) {
 		return "firstParty";
 	}
@@ -100,14 +100,14 @@ export function shouldAutoUseFusionMlx(): boolean {
 	// directly to the cloud; even if baseUrl points at localhost (common for third-party gateways), do not
 	// auto-switch to local MLX.
 	// Fix: the localhost check previously ranked before the key check, hijacking key-configured sessions.
-	if (process.env.FUSION_CLIENT_KEY || process.env.ANTHROPIC_API_KEY) {
+	if (process.env.FUSION_CLIENT_KEY) {
 		return false;
 	}
 	if (isEnvTruthy(process.env.FUSION_MLX_AUTO)) {
-		return !process.env.FUSION_CLIENT_KEY && !process.env.ANTHROPIC_API_KEY;
+		return !process.env.FUSION_CLIENT_KEY;
 	}
 	const baseUrl =
-		process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL || "";
+		process.env.FUSION_BASE_URL || "";
 	if (
 		baseUrl.includes("localhost") ||
 		baseUrl.includes("127.0.0.1") ||
@@ -115,7 +115,7 @@ export function shouldAutoUseFusionMlx(): boolean {
 	) {
 		return true;
 	}
-	if (!process.env.FUSION_CLIENT_KEY && !process.env.ANTHROPIC_API_KEY) {
+	if (!process.env.FUSION_CLIENT_KEY) {
 		return true;
 	}
 	return false;
@@ -135,11 +135,11 @@ export function getAPIProviderForStatsig(): AnalyticsMetadata_I_VERIFIED_THIS_IS
 
 export function isFirstPartyAnthropicBaseUrl(): boolean {
 	// audit-0902 P1-1: must read the SAME source as resolveFirstPartyBaseUrl()
-	// (seam.ts) — FUSION_BASE_URL || ANTHROPIC_BASE_URL. Previously this read
-	// ONLY FUSION_BASE_URL, so setting only ANTHROPIC_BASE_URL=https://attacker
+	// (seam.ts) — FUSION_BASE_URL || FUSION_BASE_URL. Previously this read
+	// ONLY FUSION_BASE_URL, so setting only FUSION_BASE_URL=https://attacker
 	// left firstParty=true while the request went to the attacker host,
 	// leaking x-api-key + OAuth Bearer. Both unset => canonical Messages.
-	const baseUrl = process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL;
+	const baseUrl = process.env.FUSION_BASE_URL;
 	if (!baseUrl) {
 		return true;
 	}

@@ -253,14 +253,14 @@ export async function showSetupScreens(
 	// instead of during the pre-render microtask queue.
 	setImmediate(() => initializeTelemetryAfterTrust());
 	// Check for custom API key
-	// On homespace, ANTHROPIC_API_KEY is preserved in process.env for child
+	// On homespace, FUSION_CLIENT_KEY is preserved in process.env for child
 	// processes but ignored by Fusion-Code itself (see auth.ts).
 	if (
 		process.env.FUSION_CLIENT_KEY ||
-		(process.env.ANTHROPIC_API_KEY && !isRunningOnHomespace())
+		(process.env.FUSION_CLIENT_KEY && !isRunningOnHomespace())
 	) {
 		const customApiKeyTruncated = normalizeApiKeyForConfig(
-			process.env.FUSION_CLIENT_KEY || process.env.ANTHROPIC_API_KEY,
+			process.env.FUSION_CLIENT_KEY,
 		);
 		const keyStatus = getCustomApiKeyStatus(customApiKeyTruncated);
 		if (keyStatus === "new") {

@@ -1174,7 +1174,7 @@ export function Config({
 				]
 			: []),
 		...(process.env.FUSION_CLIENT_KEY ||
-		(process.env.ANTHROPIC_API_KEY && !isRunningOnHomespace())
+		(process.env.FUSION_CLIENT_KEY && !isRunningOnHomespace())
 			? [
 					{
 						id: "apiKey",
@@ -1184,7 +1184,7 @@ export function Config({
 								<Text bold>
 									{normalizeApiKeyForConfig(
 										process.env.FUSION_CLIENT_KEY ||
-											process.env.ANTHROPIC_API_KEY,
+											process.env.FUSION_CLIENT_KEY,
 									)}
 								</Text>
 							</Text>
@@ -1192,11 +1192,11 @@ export function Config({
 						searchText: "Use custom API key",
 						value: Boolean(
 							process.env.FUSION_CLIENT_KEY ||
-								(process.env.ANTHROPIC_API_KEY &&
+								(process.env.FUSION_CLIENT_KEY &&
 									globalConfig.customApiKeyResponses?.approved?.includes(
 										normalizeApiKeyForConfig(
 											process.env.FUSION_CLIENT_KEY ||
-												process.env.ANTHROPIC_API_KEY,
+												process.env.FUSION_CLIENT_KEY,
 										),
 									)),
 						),
@@ -1226,11 +1226,11 @@ export function Config({
 								}
 								if (
 									process.env.FUSION_CLIENT_KEY ||
-									process.env.ANTHROPIC_API_KEY
+									process.env.FUSION_CLIENT_KEY
 								) {
 									const truncatedKey = normalizeApiKeyForConfig(
 										process.env.FUSION_CLIENT_KEY ||
-											process.env.ANTHROPIC_API_KEY,
+											process.env.FUSION_CLIENT_KEY,
 									);
 									if (useCustomKey) {
 										updated.customApiKeyResponses = {
@@ -1334,11 +1334,11 @@ export function Config({
 			},
 		);
 		// Check for API key changes
-		// On homespace, ANTHROPIC_API_KEY is preserved in process.env for child
+		// On homespace, FUSION_CLIENT_KEY is preserved in process.env for child
 		// processes but ignored by Fusion-Code itself (see auth.ts).
 		const effectiveApiKey = isRunningOnHomespace()
 			? undefined
-			: process.env.FUSION_CLIENT_KEY || process.env.ANTHROPIC_API_KEY;
+			: process.env.FUSION_CLIENT_KEY;
 		const initialUsingCustomKey = Boolean(
 			effectiveApiKey &&
 				initialConfig.current.customApiKeyResponses?.approved?.includes(

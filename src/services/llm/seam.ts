@@ -35,10 +35,10 @@ import type { StreamChunk } from "./types.js";
 const MLX_PLACEHOLDER_BASE = "http://fusion-mlx.local";
 
 function resolveFirstPartyBaseUrl(): string {
-	// No default provider: FUSION_BASE_URL (or ANTHROPIC_BASE_URL compat alias)
+	// No default provider: FUSION_BASE_URL (or FUSION_BASE_URL compat alias)
 	// must point at an Anthropic-protocol-compatible endpoint.
 	const baseUrl =
-		process.env.FUSION_BASE_URL || process.env.ANTHROPIC_BASE_URL;
+		process.env.FUSION_BASE_URL;
 	if (!baseUrl) {
 		throw new Error(
 			"No LLM endpoint configured. Set FUSION_BASE_URL to an Anthropic-protocol-compatible endpoint and FUSION_CLIENT_KEY for auth.",

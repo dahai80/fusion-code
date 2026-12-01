@@ -19,10 +19,10 @@ function setCloudEnv(): void {
 
 function setMlxEnv(): void {
 	delete process.env.FUSION_CLIENT_KEY;
-	delete process.env.ANTHROPIC_API_KEY;
+	delete process.env.FUSION_CLIENT_KEY;
 	delete process.env.FUSION_BASE_URL;
-	delete process.env.ANTHROPIC_BASE_URL;
-	// 显式置 MLX, 不靠 fallthrough (测试环境可能带 ANTHROPIC_API_KEY/base_url → firstParty)
+	delete process.env.FUSION_CLIENT_KEY;
+	// 显式置 MLX, 不靠 fallthrough (测试环境可能带 FUSION_CLIENT_KEY/base_url → firstParty)
 	process.env.FUSION_MLX_ENABLED = "1";
 	delete process.env.FUSION_CODE_MAX_OUTPUT_TOKENS;
 }
@@ -33,9 +33,9 @@ describe("getCompactOutputTokenCap", () => {
 	beforeEach(() => {
 		for (const k of [
 			"FUSION_CLIENT_KEY",
-			"ANTHROPIC_API_KEY",
+			"FUSION_CLIENT_KEY",
 			"FUSION_BASE_URL",
-			"ANTHROPIC_BASE_URL",
+			"FUSION_BASE_URL",
 			"FUSION_MLX_ENABLED",
 			"FUSION_GATEWAY_ENABLED",
 			"FUSION_MLX_DISABLED",
