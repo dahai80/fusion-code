@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.67
+version: 0.8.68
 updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.68 - 2026-12-01
+
+- **Feature (#438)**: `FUSION_CODE_REPL=1` forces REPL mode on for any build (symmetric with the `=0` opt-out; falsy still wins over `FUSION_REPL_MODE=1` and the ant default); 2 new gating tests
 
 ## 0.8.67 - 2026-12-01
 
