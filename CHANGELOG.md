@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.74
+version: 0.8.75
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.75 - 2026-12-02
+
+- **Fix (#460)**: trajectory collector honors eval verify verdict — `extractVerifyVerdict()` reads the trailing `fusion_eval_turn_summary` event (fusion-eval#62) and overrides tool-hygiene labeling; verify-passed eval sessions with benign tool errors no longer produce zero-reward GRPO samples / missing SFT samples
 
 ## 0.8.74 - 2026-12-02
 
