@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.71
-updated: 2026-12-01
+version: 0.8.72
+updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.72 - 2026-12-02
+
+- **Bench (#389)**: round-1 step-level DPO pipeline steps 1-2 — exportSteps (run dir to tool-step records, 105 steps / 17 resolved tasks from the surviving 11-28 run), draft_negatives (27B drafting via gateway, 5 named forensics failure modes, dry-run mode), build_pairs (deterministic same-prefix step-level pairs); real drafting run deferred to tonight's GPU window
+- **Bench (#449)**: StopLoss early-abort watcher — windowed tool-step features + logistic scorer + 6 naive baselines, verifier-reward labels, precision-first threshold calibration with held-out P/R, adapter watcher (BENCH_STOPLOSS=1 + BENCH_STOPLOSS_MODEL, default off, log-only without weights), collector reports reclaimed GPU-seconds AND false-abort cost
 
 ## 0.8.71 - 2026-12-01
 
