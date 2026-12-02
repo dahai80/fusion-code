@@ -152,6 +152,24 @@ def placeholder_negative(record: dict, mode: str) -> dict:
     }
 
 
+def draft_one(record: dict, mode: str, gateway: str, model: str, dry_run: bool) -> dict | None:
+    if dry_run:
+        rejected = placeholder_negative(record, mode)
+    else:
+        rejected = draft_negative(record, mode, gateway, model)
+    if rejected is None:
+        return None
+    return {
+        "schema_version": 1,
+        "task_id": record["task_id"],
+        "step_index": record["step_index"],
+        "failure_mode": mode,
+        "drafting_model": "dry-run" if dry_run else model,
+        "gateway": gateway,
+        "rejected": rejected,
+    }
+
+
 def main() -> None:
     argv = sys.argv[1:]
     if not argv or "-h" in argv or "--help" in argv:
@@ -173,34 +191,43 @@ def main() -> None:
     limit = None
     if "--limit" in argv:
         limit = int(argv[argv.index("--limit") + 1])
+    concurrency = 4
+    if "--concurrency" in argv:
+        concurrency = int(argv[argv.index("--concurrency") + 1])
     dry_run = "--dry-run" in argv
 
     records = [json.loads(line) for line in steps_path.read_text().split("\n") if line.strip()]
     if limit is not None:
         records = records[:limit]
+    for mode in modes:
+        if mode not in FAILURE_MODES:
+            print(f"[ERROR] unknown failure mode: {mode}")
+            sys.exit(1)
+    jobs = [(record, mode) for record in records for mode in modes]
+
     results = []
     failed = 0
-    for record in records:
-        for mode in modes:
-            if mode not in FAILURE_MODES:
-                print(f"[ERROR] unknown failure mode: {mode}")
-                sys.exit(1)
-            if dry_run:
-                rejected = placeholder_negative(record, mode)
-            else:
-                rejected = draft_negative(record, mode, gateway, model)
-            if rejected is None:
+    if concurrency <= 1 or dry_run:
+        for record, mode in jobs:
+            negative = draft_one(record, mode, gateway, model, dry_run)
+            if negative is None:
                 failed += 1
-                continue
-            results.append({
-                "schema_version": 1,
-                "task_id": record["task_id"],
-                "step_index": record["step_index"],
-                "failure_mode": mode,
-                "drafting_model": "dry-run" if dry_run else model,
-                "gateway": gateway,
-                "rejected": rejected,
-            })
+            else:
+                results.append(negative)
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = [
+                pool.submit(draft_one, record, mode, gateway, model, dry_run)
+                for record, mode in jobs
+            ]
+            for future in futures:
+                negative = future.result()
+                if negative is None:
+                    failed += 1
+                else:
+                    results.append(negative)
     out.write_text(
         "".join(json.dumps(r, ensure_ascii=True) + "\n" for r in results)
     )
