@@ -29,9 +29,16 @@ const base = {
     timestamp: "2026-12-02T04:00:00.000Z",
 };
 
-function waitForFile(path: string, minLines: number, timeoutMs = 2000): string {
+async function waitForFile(
+    path: string,
+    minLines: number,
+    timeoutMs = 2000,
+): Promise<string> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+        // await between polls: a synchronous busy loop would block the
+        // event loop and starve the serialized append chain itself
+        await new Promise((r) => setTimeout(r, 10));
         try {
             const text = readFileSync(path, "utf8");
             if (text.trim().split("\n").length >= minLines) return text;
@@ -81,7 +88,7 @@ describe("L2 event manifest", () => {
                 ],
             },
         } as never);
-        const text = waitForFile(join(dir, "session.events.jsonl"), 2);
+        const text = await waitForFile(join(dir, "session.events.jsonl"), 2);
         const rows = text
             .trim()
             .split("\n")

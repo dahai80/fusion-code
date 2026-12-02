@@ -75,6 +75,11 @@ function recordsFor(entry: TranscriptMessage): L2Record[] {
     return out;
 }
 
+// Appends are serialized through one chain: fire-and-forget fsAppendFile
+// calls can otherwise land out of order, and event order in the manifest
+// is load-bearing for sequence-based consumers (StopLoss window features).
+let appendChain: Promise<void> = Promise.resolve();
+
 export function maybeAppendL2(filePath: string, entry: Entry): void {
     if (!isL2ManifestEnabled()) return;
     if (entry.type !== "user" && entry.type !== "assistant") return;
@@ -83,9 +88,11 @@ export function maybeAppendL2(filePath: string, entry: Entry): void {
         if (records.length === 0) return;
         const manifestPath = filePath.replace(/\.jsonl$/, ".events.jsonl");
         const data = records.map((r) => JSON.stringify(r)).join("\n") + "\n";
-        void fsAppendFile(manifestPath, data, { mode: 0o600 }).catch((err) => {
-            logForDebugging(`l2 manifest append failed: ${String(err)}`);
-        });
+        appendChain = appendChain.then(() =>
+            fsAppendFile(manifestPath, data, { mode: 0o600 }).catch((err) => {
+                logForDebugging(`l2 manifest append failed: ${String(err)}`);
+            }),
+        );
     } catch (err) {
         // fail-open: the manifest is an observability sidecar, never a
         // blocker for the transcript write path
