@@ -126,8 +126,9 @@ def call_gateway(gateway: str, model: str, prompt: str, timeout: float) -> str:
 
 
 def draft_negative(record: dict, mode: str, gateway: str, model: str) -> dict | None:
+    chosen = record["chosen"]
     prompt = build_draft_prompt(record, mode)
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3, 4):
         try:
             reply = call_gateway(gateway, model, prompt, timeout=180.0)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
@@ -137,6 +138,18 @@ def draft_negative(record: dict, mode: str, gateway: str, model: str) -> dict | 
             continue
         parsed = parse_reply(reply)
         if parsed is not None:
+            if json.dumps(parsed, sort_keys=True) == json.dumps(chosen, sort_keys=True):
+                # Copying the correct action is the failure mode of the
+                # DRAFTER, not a negative: one retry with an explicit
+                # anti-copy instruction, then give up on this pair.
+                print(f"[WARN] {record['task_id']}#{record['step_index']}/{mode} "
+                      f"drafted identical to chosen (attempt {attempt}), retrying")
+                prompt = build_draft_prompt(record, mode) + (
+                    "\n\nSTRICT REQUIREMENT: your previous answer repeated the "
+                    "correct action verbatim. The corrupted variant MUST differ "
+                    "from the correct action in tool name or parameters."
+                )
+                continue
             return parsed
         print(f"[WARN] {record['task_id']}#{record['step_index']}/{mode} "
               f"non-JSON reply (attempt {attempt})")
