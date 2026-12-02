@@ -197,8 +197,8 @@ path works without any external dataset:
   (2) gateway breaker connection-refused silently dropped 58 drafts —
   fixed with `--resume` keyed on (task_id, step_index, failure_mode).
 - **Pair builder** (`build_pairs.py`): deterministic same-prefix step
-  pairs, identical pairs filtered. 520 pairs / 17 tasks.
-- **Pre-flight (CPU)**: all 520 pairs render through the Qwen3-8B chat
+  pairs, identical pairs filtered. 510 pairs from 525 drafted negatives / 17 tasks.
+- **Pre-flight (CPU)**: all 510 pairs render through the Qwen3-8B chat
   template, max 777 tokens per side — sequence length is a non-issue.
 
 Open: Gate B (round-0 SFT) and Gate C (DPO on the round-0 LoRA) await a
