@@ -43,9 +43,22 @@ def find_agent_log(trial_dir: Path) -> Path | None:
 def main() -> None:
     argv = sys.argv[1:]
     out = Path("samples.jsonl")
+    out = Path("samples.jsonl")
     if "--out" in argv:
         out = Path(argv[argv.index("--out") + 1])
-    given = [Path(a) for a in argv if not a.startswith("--")] or [DEFAULT_JOBS]
+    positional = []
+    skip_next = False
+    for i, a in enumerate(argv):
+        if skip_next:
+            skip_next = False
+            continue
+        if a == "--out":
+            skip_next = True
+            continue
+        if a.startswith("--"):
+            continue
+        positional.append(Path(a))
+    given = positional or [DEFAULT_JOBS]
 
     trial_dirs = []
     for path in given:
