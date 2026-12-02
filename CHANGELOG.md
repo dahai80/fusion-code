@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.76
+version: 0.8.77
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.77 - 2026-12-02
+
+- **Bench (#450)**: script-mode bench arm — `BENCH_REPL_MODE=1` on the external runner exports `FUSION_CODE_REPL=1` (primitive tools hidden, long tool chains batch through one REPL script call); two-arm measurement protocol documented in benchmarks/tb2/README.md for the >=30% context-reduction acceptance
 
 ## 0.8.76 - 2026-12-02
 
