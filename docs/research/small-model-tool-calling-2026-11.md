@@ -7,8 +7,8 @@ title: { zh: "小模型 tool-calling 可靠性：业界实践与论文综述", e
 audience: engineer
 entry: developer
 status: draft
-version: 0.1.0
-updated: 2026-11-21
+version: 0.2.0
+updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
   - docs/research/small-model-tool-calling-2026-11.md
@@ -178,6 +178,32 @@ in-context).
    loop persists. (Synthesized from general agent-reliability practice —
    iteration caps, tool-call n-gram hashing, state-similarity checks;
    not from a single pinned paper.)
+
+## 6a. Addendum 2026-12-02: round-1 hard-negative DPO in flight
+
+The LiteSearch-VL-style recipe (failure-mode hard negatives, step-level DPO)
+is now executed end-to-end on our own data — evidence that the §5 flywheel
+path works without any external dataset:
+
+- **Exporter** (`benchmarks/adapt/exportSteps.py`): run dir → tool-step
+  records {task_id, step_index, prompt, prior_steps, chosen}. 105 steps
+  from the 17/20 bench run.
+- **Negative drafter** (`draft_negatives.py`): the served 27B drafts
+  corrupted variants of its own correct steps, one per named failure mode
+  (tool_call_format, premature_patch, engine_starvation, scope_miss,
+  wrong_tool). 525/525 real drafts. Two lessons from the first pass:
+  (1) the drafter sometimes copies `chosen` verbatim — poison for DPO —
+  fixed with an anti-copy retry instruction + 4-attempt loop;
+  (2) gateway breaker connection-refused silently dropped 58 drafts —
+  fixed with `--resume` keyed on (task_id, step_index, failure_mode).
+- **Pair builder** (`build_pairs.py`): deterministic same-prefix step
+  pairs, identical pairs filtered. 510 pairs from 525 drafted negatives / 17 tasks.
+- **Pre-flight (CPU)**: all 510 pairs render through the Qwen3-8B chat
+  template, max 777 tokens per side — sequence length is a non-issue.
+
+Open: Gate B (round-0 SFT) and Gate C (DPO on the round-0 LoRA) await a
+GPU window; false-abort gate for the StopLoss monitor (#449) needs the
+A20 trials as training volume.
 
 ## 7. Sources
 
