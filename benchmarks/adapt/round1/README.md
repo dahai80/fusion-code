@@ -46,6 +46,18 @@ pairs step-level rather than trajectory-level.
 2. Eval gate: 8B standard-20 vs the 7/20 baseline first; held-out
    H01-H05 behind `BENCH_HELDOUT=1`; escalation rate per task class.
 
+## First real drafting pass (2026-12-02)
+
+Idle 27B via gateway, `--concurrency 4`, two passes (103 non-JSON
+replies recovered on resume): 525/525 drafted — 105 per failure mode
+across 17 tasks. `build_pairs.py` produced **510 pairs** (15 skipped:
+drafted action identical to chosen — model returned the original step,
+pair would be a no-op). Artifacts under `~/.fusion/adapt/round1/`
+(steps.jsonl, negatives.jsonl, dpo.jsonl — training data, not
+committed). Spot-check: `filepath` param typo (tool_call_format),
+`cat` via Bash instead of Glob (wrong_tool), verbatim repeat of the
+prior step (engine_starvation).
+
 ## Drafting source note
 
 The original round-0 export source run (`fusion-code-2026-11-29T01-42-31`,

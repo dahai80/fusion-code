@@ -203,7 +203,23 @@ def main() -> None:
         if mode not in FAILURE_MODES:
             print(f"[ERROR] unknown failure mode: {mode}")
             sys.exit(1)
-    jobs = [(record, mode) for record in records for mode in modes]
+
+    # Resume: (task, mode) pairs already in the out file are skipped so a
+    # partial pass can be topped up without re-drafting successes.
+    done = set()
+    if out.exists():
+        for line in out.read_text().split("\n"):
+            if not line.strip():
+                continue
+            prev = json.loads(line)
+            done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
+    jobs = [
+        (record, mode)
+        for record in records
+        for mode in modes
+        if (record["task_id"], record["step_index"], mode) not in done
+    ]
+    print(f"[draft] {len(jobs)} jobs to run ({len(done)} already done)")
 
     results = []
     failed = 0
@@ -228,10 +244,11 @@ def main() -> None:
                     failed += 1
                 else:
                     results.append(negative)
-    out.write_text(
-        "".join(json.dumps(r, ensure_ascii=True) + "\n" for r in results)
-    )
-    print(f"[draft] {len(results)} negatives -> {out} (failed drafts: {failed})")
+    if results:
+        with open(out, "a") as handle:
+            for negative in results:
+                handle.write(json.dumps(negative, ensure_ascii=True) + "\n")
+    print(f"[draft] +{len(results)} negatives -> {out} (failed drafts: {failed})")
 
 
 if __name__ == "__main__":
