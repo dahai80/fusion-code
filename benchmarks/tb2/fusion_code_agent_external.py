@@ -89,7 +89,7 @@ class FusionCodeExternal(BaseAgent):
     def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
         # The fusion-code process runs on the HOST, so it reaches the engine
         # over plain localhost:11434 (no vpnkit/host.docker.internal hop).
-        return {
+        env = {
             "FUSION_MLX_BASE_URL": os.environ.get(
                 "FUSION_CODE_TB2_ENGINE_URL", "http://localhost:11434"
             ),
@@ -101,6 +101,15 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
             "TMPDIR": str(shell_dir),
         }
+        # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
+        # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
+        # tools, so long tool chains batch through one script call and only
+        # the final expression enters context). Default off — the baseline
+        # arm keeps the plain per-tool-call loop.
+        if os.environ.get("BENCH_REPL_MODE") == "1":
+            env["FUSION_CODE_REPL"] = "1"
+            logger.info("script-mode arm: FUSION_CODE_REPL=1 (issue #450 measurement)")
+        return env
 
     def _mirror_dir(self) -> Path:
         return Path(os.environ["FUSION_CODE_TB2_MIRROR_DIR"]).resolve()
