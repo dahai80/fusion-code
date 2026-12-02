@@ -216,7 +216,30 @@ class FusionCodeExternal(BaseAgent):
                 "aborted_early": True,
                 "abort_time_s": round(elapsed, 1),
             }
+        self._copy_l2_manifest(mirror)
         self._populate_usage(context, log_path)
+
+    def _copy_l2_manifest(self, mirror: str) -> None:
+        # Copy the L2 event manifest sidecar (FUSION_CODE_L2_MANIFEST=1)
+        # for this run's cwd into logs_dir so stoploss_dataset.py can use
+        # it as the feature source. Best-effort: absent file = no-op.
+        try:
+            projects = Path.home() / ".fusion-code" / "projects"
+            encoded = str(mirror).replace("/", "-").replace("_", "-").strip("-")
+            candidates = [
+                p
+                for p in projects.rglob("*.events.jsonl")
+                if p.name.startswith(encoded[:40])
+            ]
+            if not candidates:
+                return
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            (self.logs_dir / "fusion-code-events.jsonl").write_bytes(
+                newest.read_bytes()
+            )
+            logger.info("copied L2 manifest %s", newest.name)
+        except Exception as error:
+            logger.warning("L2 manifest copy skipped: %s", error)
 
     def _stoploss_config(self, own_timeout: float) -> dict | None:
         if os.environ.get("BENCH_STOPLOSS") != "1":
