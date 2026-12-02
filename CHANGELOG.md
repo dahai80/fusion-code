@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.73
+version: 0.8.74
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.74 - 2026-12-02
+
+- **Bench (#453)**: stoploss_dataset `--out` value consumed as positional jobs path — explicit positional parsing; every `--out` invocation previously scanned nothing (0 samples)
+- **Bench (#458)**: round-1 drafting anti-copy quality guard — drafted negative identical to chosen is retried with explicit anti-copy instruction (4 attempts); supersedes #455, resume part already in #456
 
 ## 0.8.73 - 2026-12-02
 
