@@ -309,8 +309,16 @@ export const getTools = (permissionContext: ToolPermissionContext): Tools => {
 			isReplPocEnabled() && !filtered.some((t) => t.name === REPL_TOOL_NAME)
 				? [...filtered, getReplTool()]
 				: filtered;
-		const denied = filterToolsByDenyRules(withRepl, permissionContext);
-		return filterToolsByProfile(denied, getSessionProfile());
+		let allowed = filterToolsByDenyRules(withRepl, permissionContext);
+		// Same hiding as the non-MLX path below: when REPL mode is enabled and
+		// REPL is present, primitive tools hide (they stay reachable inside
+		// REPL via the VM context). The MLX branch returns early, so without
+		// this the tier table (FULL_TOOLS for large models) keeps primitives
+		// exposed regardless of FUSION_CODE_REPL=1.
+		if (isReplModeEnabled() && allowed.some((tool) => tool.name === REPL_TOOL_NAME)) {
+			allowed = allowed.filter((tool) => !REPL_ONLY_TOOLS.has(tool.name));
+		}
+		return filterToolsByProfile(allowed, getSessionProfile());
 	}
 
 	const tools = getAllBaseTools().filter(
