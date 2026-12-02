@@ -162,26 +162,98 @@ class FusionCodeExternal(BaseAgent):
             own_timeout = float(
                 os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "870")
             )
-            try:
-                await asyncio.wait_for(
-                    proc.communicate(preamble.encode() + instruction.encode()),
-                    timeout=own_timeout,
-                )
-            except asyncio.TimeoutError:
-                logger.error(
-                    "fusion-code exceeded own timeout of %ss; killing",
-                    own_timeout,
-                )
+            # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
+            # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
+            # stoploss_eval.py). Without the weights file it is log-only
+            # (scores are logged, nothing is killed). A kill marks
+            # aborted_early in context.metadata so collect_results.py can
+            # report reclaimed GPU-seconds AND false-abort cost separately.
+            stoploss = self._stoploss_config(own_timeout)
+            comm_task = asyncio.create_task(
+                proc.communicate(preamble.encode() + instruction.encode())
+            )
+            aborted_early = False
+            elapsed = 0.0
+            poll_s = float(os.environ.get("BENCH_STOPLOSS_POLL_S", "30"))
+            while not comm_task.done():
+                await asyncio.sleep(min(poll_s, max(own_timeout - elapsed, 0.1)))
+                elapsed += poll_s
+                if stoploss is not None:
+                    self._stoploss_poll(stoploss, log_path, elapsed, proc)
+                    if stoploss["aborted"]:
+                        aborted_early = True
+                        break
+                if elapsed >= own_timeout:
+                    logger.error(
+                        "fusion-code exceeded own timeout of %ss; killing",
+                        own_timeout,
+                    )
+                    break
+            if not comm_task.done() or aborted_early:
                 proc.kill()
                 try:
-                    await asyncio.wait_for(proc.communicate(), timeout=10)
+                    await asyncio.wait_for(comm_task, timeout=10)
                 except Exception:
                     pass
-        if proc.returncode not in (0, None):
+            else:
+                await comm_task
+        if proc.returncode not in (0, None) and not aborted_early:
             logger.error(
                 "fusion-code exited with code %s; see %s", proc.returncode, log_path
             )
+        if aborted_early:
+            context.metadata = {
+                **(context.metadata or {}),
+                "aborted_early": True,
+                "abort_time_s": round(elapsed, 1),
+            }
         self._populate_usage(context, log_path)
+
+    def _stoploss_config(self, own_timeout: float) -> dict | None:
+        if os.environ.get("BENCH_STOPLOSS") != "1":
+            return None
+        weights_path = os.environ.get("BENCH_STOPLOSS_MODEL", "")
+        weights = None
+        if weights_path:
+            try:
+                weights = json.loads(Path(weights_path).read_text())
+            except (OSError, json.JSONDecodeError) as error:
+                logger.error("stoploss weights unreadable (%s); watcher stays log-only", error)
+        return {
+            "weights": weights,
+            "threshold": float(os.environ.get("BENCH_STOPLOSS_THRESHOLD", weights.get("threshold", 0.5) if weights else "0.5")),
+            "cap_s": own_timeout,
+            "aborted": False,
+        }
+
+    def _stoploss_poll(
+        self,
+        config: dict,
+        log_path: Path,
+        elapsed: float,
+        proc: asyncio.subprocess.Process,
+    ) -> None:
+        from stoploss_lib import extract_features, score
+
+        try:
+            features = extract_features(log_path, config["cap_s"], elapsed)
+            if config["weights"] is None:
+                logger.info("stoploss log-only features: %s", features)
+                return
+            probability = score(features, config["weights"])
+            logger.info("stoploss p=%.3f threshold=%.2f features=%s", probability, config["threshold"], features)
+            if probability >= config["threshold"]:
+                logger.warning(
+                    "stoploss ABORT: p=%.3f >= %.2f at %ss (early kill, verifier still runs)",
+                    probability,
+                    config["threshold"],
+                    round(elapsed, 1),
+                )
+                config["aborted"] = True
+                proc.kill()
+        except Exception as error:
+            # Watcher must never take the trial down on its own failure.
+            logger.warning("stoploss poll skipped: %s", error)
 
     def _populate_usage(self, context: AgentContext, log_path: Path) -> None:
         # Best-effort: the stream-json result event carries usage

@@ -71,6 +71,8 @@ def fmt_row(r: dict) -> str:
         flags.append(r["exception"])
     elif r["exception"] == "AgentTimeoutError":
         flags.append("capped")
+    if r["metadata"].get("aborted_early"):
+        flags.append(f"stoploss@{r['metadata'].get('abort_time_s', '?')}s")
     meta = r["metadata"]
     turns = meta.get("num_turns", "-")
     spt = meta.get("seconds_per_turn", "-")
@@ -124,6 +126,19 @@ def main() -> None:
         capped = sum(1 for r in rows if r["exception"] == "AgentTimeoutError")
         if capped:
             print(f"agent-cap timeouts: {capped} (work may still have resolved)")
+        # StopLoss (#449): report reclaimed GPU-seconds AND false-abort cost
+        # separately — reclaimed alone hides the miskill cost.
+        stopped = [r for r in rows if r["metadata"].get("aborted_early")]
+        if stopped:
+            reclaimed = sum(r["metadata"].get("abort_time_s") or 0 for r in stopped)
+            false_kills = [
+                r for r in stopped
+                if r["reward"] is not None and r["reward"] == 1.0
+            ]
+            false_cost = sum(r["wall_s"] or 0 for r in false_kills)
+            print(f"stoploss early-aborts: {len(stopped)} | "
+                  f"reclaimed~{reclaimed:.0f}s (abort time as floor) | "
+                  f"false-aborts: {len(false_kills)} costing {false_cost:.0f}s")
         walls = [r["wall_s"] for r in scored if r["wall_s"] is not None]
         if walls:
             print(f"wall/scored: mean={sum(walls) // len(walls)}s "

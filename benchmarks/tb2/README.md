@@ -124,3 +124,39 @@ torch-pipeline-parallelism, torch-tensor-parallelism
 - No score claims. S1 success = one task resolved end-to-end with engine
   calls reaching host MLX from inside the task container.
 - No parallelism, no resume, no trajectory conversion (post-spike).
+
+## StopLoss early-abort watcher (#449)
+
+T05 capped 900s twice, T17 burned 600s twice (bench r6/r7 forensics).
+The StopLoss watcher scores a windowed feature view of the growing
+stream log and kills the agent early when the trial is clearly lost,
+so the verifier still runs and the GPU window is reclaimed.
+
+Default OFF. Enable with BOTH:
+
+- `BENCH_STOPLOSS=1` — arm the watcher in `fusion_code_agent_external`
+- `BENCH_STOPLOSS_MODEL=weights.json` — weights from `stoploss_eval.py`
+  (without it the watcher is log-only: features are logged, nothing is
+  killed)
+
+Optional: `BENCH_STOPLOSS_THRESHOLD` (default = the calibrated value
+baked into the weights file), `BENCH_STOPLOSS_POLL_S` (default 30).
+
+Offline pipeline (no engine needed):
+
+```
+python3 stoploss_dataset.py [jobs_dir ...] --out samples.jsonl
+python3 stoploss_eval.py samples.jsonl --weights weights.json --report eval-report.json
+```
+
+Calibration is precision-first: the threshold maximizes recall subject
+to precision = 1.0 on the train split; if no threshold is perfectly
+precise the eval says so loudly — the live gate (false-abort = 0 on one
+real window, else the flag ships off) cannot pass. Metrics report
+GPU-seconds reclaimed AND false-abort cost separately
+(`collect_results.py`: `stoploss early-aborts: N | reclaimed~Ss | false-aborts: M costing Xs`).
+
+Early kills mark `aborted_early` + `abort_time_s` in the trial
+metadata; the trial row is flagged `stoploss@<t>s`. Composition with
+checkpoint/rollback (#361/#360) is unchanged — the watcher only kills
+the agent subprocess; restore semantics stay in fusion-code.
