@@ -18,6 +18,7 @@ let REPLTool: typeof REPLModule.REPLTool;
 const tmpDirs: string[] = [];
 afterAll(() => {
 	for (const dir of tmpDirs) rmSync(dir, { recursive: true, force: true });
+	delete process.env.FUSION_CODE_REPL_PERSIST;
 });
 
 beforeAll(async () => {
@@ -26,6 +27,10 @@ beforeAll(async () => {
 	// const is already initialized when its module evaluates
 	await import("../../tools.js");
 	({ REPLTool } = await import("../../tools/REPLTool/REPLTool.js"));
+	// pin the stateless path: bun may interleave test files in one worker,
+	// and REPLKernel.test's persist-flag window must not redirect these
+	// calls into the shared persistent kernel context
+	process.env.FUSION_CODE_REPL_PERSIST = "0";
 });
 
 function makeTempDir(): string {

@@ -6,6 +6,7 @@ import { buildTool } from "../../Tool.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { lazySchema } from "../../utils/lazySchema.js";
 import { REPL_TOOL_NAME } from "./constants.js";
+import { isReplPersistEnabled, runInKernel } from "./kernel.js";
 
 const MAX_CODE_CHARS = 64_000;
 const MAX_OUTPUT_CHARS = 30_000;
@@ -221,8 +222,13 @@ async function executeCode(code: string): Promise<{
 		);
 	}, EXEC_TIMEOUT_MS);
 	try {
+		// Persistent kernel path (code-mode-design §7): flag-gated; the
+		// default stays the stateless per-call AsyncFunction above.
+		const execution = isReplPersistEnabled()
+			? runInKernel(code, bindings)
+			: fn(...keys.map((k) => bindings[k]));
 		const raw = await Promise.race([
-			fn(...keys.map((k) => bindings[k])),
+			execution,
 			new Promise((_, reject) =>
 				setTimeout(
 					() =>
@@ -280,7 +286,11 @@ export const REPLTool = buildTool({
 			`- $\`command\` — shell (bash). await $\`cmd\` returns the stdout string directly. .nothrow() suppresses the non-zero-exit throw (use it before await); .json() parses stdout as JSON; do NOT call .text() — awaiting already gives the text.`,
 			`- read(path) → file text; write(path, content); edit(path, oldText, newText).`,
 			`- glob(pattern, dir?) → matching paths; grep(pattern, dir?) → matching lines.`,
-			`The value of the last expression is what you receive — return only the part you need to read (filter, map, pick fields). Code stops after 10 minutes. Variables do not persist between REPL calls.`,
+			`The value of the last expression is what you receive — return only the part you need to read (filter, map, pick fields). Code stops after 10 minutes.${
+				isReplPersistEnabled()
+					? " Variables persist between REPL calls (top-level plain assignments and var; let/const are call-scoped). __last holds the previous call's returned value."
+					: " Variables do not persist between REPL calls."
+			}`,
 			`Example: const files = await $\`rg -l "retryPolicy" src\`.text(); await edit(files.split("\\n")[0], "maxAttempts: 3", "maxAttempts: 5"); ({ edited: files.split("\\n")[0] })`,
 		].join("\n");
 	},
