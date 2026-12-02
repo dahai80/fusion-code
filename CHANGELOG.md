@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.77
+version: 0.8.78
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.78 - 2026-12-02
+
+- **Bench (#449)**: StopLoss feature source prefers the L2 event manifest (#462 sidecar) over raw stream-json; adapter copies `*.events.jsonl` into trial logs, `resolve_feature_source` falls back to stream-json for pre-#462 runs (PR #467)
+- **Docs**: Code Mode round-2 direction — persistent REPL kernel design appended to `docs/research/code-mode-design.md` (PR #468)
 
 ## 0.8.77 - 2026-12-02
 
