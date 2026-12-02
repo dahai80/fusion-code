@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.75
+version: 0.8.76
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.76 - 2026-12-02
+
+- **Feature (#462)**: L2 event manifest sidecar (`FUSION_CODE_L2_MANIFEST=1`, default off) — per-session `<session>.events.jsonl` with one bounded record per tool_use/tool_result/assistant-text block, written fire-and-forget from the transcript enqueue choke point; Folio-style L2 runtime view for context folding + StopLoss monitors (#449)
 
 ## 0.8.75 - 2026-12-02
 
