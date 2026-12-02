@@ -74,6 +74,7 @@ import { registerCleanup } from "./cleanupRegistry.js";
 import { updateSessionName } from "./concurrentSessions.js";
 import { getCwd } from "./cwd.js";
 import { logForDebugging } from "./debug.js";
+import { maybeAppendL2 } from "./l2Manifest.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
 import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import { isFsInaccessible } from "./errors.js";
@@ -642,6 +643,9 @@ class Project {
 	}
 
 	private enqueueWrite(filePath: string, entry: Entry): Promise<void> {
+		// L2 event manifest sidecar (FUSION_CODE_L2_MANIFEST=1, default off):
+		// fire-and-forget, fail-open — never touches the queue below
+		maybeAppendL2(filePath, entry);
 		return new Promise<void>((resolve) => {
 			let queue = this.writeQueues.get(filePath);
 			if (!queue) {
