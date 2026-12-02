@@ -140,4 +140,9 @@ export function clearSessionCaches(
 	void import("../../tools/SkillTool/prompt.js").then(({ clearPromptCache }) =>
 		clearPromptCache(),
 	);
+	// Drop the persistent REPL kernel (user variables must not survive
+	// /clear, --resume, or compaction); no-op unless the flag is on
+	void import("../../tools/REPLTool/kernel.js").then(({ resetReplKernel }) =>
+		resetReplKernel("clearSessionCaches"),
+	);
 }
