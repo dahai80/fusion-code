@@ -126,8 +126,9 @@ def call_gateway(gateway: str, model: str, prompt: str, timeout: float) -> str:
 
 
 def draft_negative(record: dict, mode: str, gateway: str, model: str) -> dict | None:
+    chosen = record["chosen"]
     prompt = build_draft_prompt(record, mode)
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3, 4):
         try:
             reply = call_gateway(gateway, model, prompt, timeout=180.0)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
@@ -137,6 +138,18 @@ def draft_negative(record: dict, mode: str, gateway: str, model: str) -> dict | 
             continue
         parsed = parse_reply(reply)
         if parsed is not None:
+            if json.dumps(parsed, sort_keys=True) == json.dumps(chosen, sort_keys=True):
+                # Copying the correct action is the failure mode of the
+                # DRAFTER, not a negative: one retry with an explicit
+                # anti-copy instruction, then give up on this pair.
+                print(f"[WARN] {record['task_id']}#{record['step_index']}/{mode} "
+                      f"drafted identical to chosen (attempt {attempt}), retrying")
+                prompt = build_draft_prompt(record, mode) + (
+                    "\n\nSTRICT REQUIREMENT: your previous answer repeated the "
+                    "correct action verbatim. The corrupted variant MUST differ "
+                    "from the correct action in tool name or parameters."
+                )
+                continue
             return parsed
         print(f"[WARN] {record['task_id']}#{record['step_index']}/{mode} "
               f"non-JSON reply (attempt {attempt})")
@@ -174,14 +187,30 @@ def main() -> None:
     if "--limit" in argv:
         limit = int(argv[argv.index("--limit") + 1])
     dry_run = "--dry-run" in argv
+    resume = "--resume" in argv
 
     records = [json.loads(line) for line in steps_path.read_text().split("\n") if line.strip()]
     if limit is not None:
         records = records[:limit]
+    # --resume: keep already-drafted (step, mode) records from the existing
+    # out file (real model output only) and only draft what is missing —
+    # transient gateway refusals should not re-bill 500+ successful calls.
+    done: set[tuple[str, int, str]] = set()
     results = []
+    if resume and out.exists():
+        for line in out.read_text().split("\n"):
+            if not line.strip():
+                continue
+            prev = json.loads(line)
+            if prev.get("drafting_model") == "dry-run":
+                continue
+            results.append(prev)
+            done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
     failed = 0
     for record in records:
         for mode in modes:
+            if (record["task_id"], record["step_index"], mode) in done:
+                continue
             if mode not in FAILURE_MODES:
                 print(f"[ERROR] unknown failure mode: {mode}")
                 sys.exit(1)
