@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stoploss_lib import extract_features  # noqa: E402
+from stoploss_lib import extract_features, resolve_feature_source  # noqa: E402
 
 DEFAULT_JOBS = Path(__file__).resolve().parent / "jobs"
 DEFAULT_CAP_S = 900.0
@@ -36,8 +36,8 @@ def is_trial_dir(trial_dir: Path) -> bool:
 
 
 def find_agent_log(trial_dir: Path) -> Path | None:
-    candidates = sorted(trial_dir.rglob("fusion-code-stream.jsonl"))
-    return candidates[0] if candidates else None
+    # L2 manifest preferred, stream-json fallback (see stoploss_lib)
+    return resolve_feature_source(trial_dir)
 
 
 def main() -> None:
