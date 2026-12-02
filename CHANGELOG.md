@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.78
+version: 0.8.79
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.79 - 2026-12-02
+
+- **REPL (#450/#468)**: persistent REPL kernel — per-process `vm` context survives across REPL calls, `__last` holds previous result, 1 MB retained-state cap with oldest-first eviction; dropped on /clear, --resume, compaction; default off (`FUSION_CODE_REPL_PERSIST=1`), stateless path unchanged until the bench gate shows a measured delta (PR #470)
 
 ## 0.8.78 - 2026-12-02
 
