@@ -294,7 +294,16 @@ class FusionCodeExternal(BaseAgent):
         try:
             lines = log_path.read_text(errors="replace").strip().splitlines()
             for line in reversed(lines):
-                event = json.loads(line)
+                # Trailing non-JSON lines (terminal escape sequences, hook
+                # stderr) are normal — skip them per-line instead of letting
+                # one bad line abort the whole usage parse.
+                line = line.strip()
+                if not line.startswith("{"):
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
                 if event.get("type") != "result":
                     continue
                 usage = event.get("usage") or {}
