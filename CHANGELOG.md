@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.72
+version: 0.8.73
 updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.73 - 2026-12-02
+
+- **Bench (#389)**: draft_negatives resume mode — (task, mode) pairs already in the out file are skipped, results append; first real 27B drafting pass complete (525/525 negatives via gateway, 510 step-level DPO pairs across 17 tasks / 5 failure modes, artifacts in ~/.fusion/adapt/round1/)
 
 ## 0.8.72 - 2026-12-02
 
