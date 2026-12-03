@@ -33,7 +33,10 @@ interface ParsedFlags {
 
 function parseFlags(args: string[]): ParsedFlags {
 	const out: ParsedFlags = {
-		source: DEFAULT_SOURCE_DIR,
+		// empty string = flag not passed; consumers apply their own default
+		// (this keeps export/train store resolution from implicitly winning
+		// over --dest when --source is absent, issue #476)
+		source: "",
 		dest: DEFAULT_DEST_DIR,
 		product: "fusion-code",
 		format: "",
@@ -79,7 +82,7 @@ export async function trajectoryMain(args: string[]): Promise<void> {
 
 	if (sub === "collect") {
 		const manifest = await collectTrajectories({
-			sourceDir: flags.source,
+			sourceDir: flags.source || DEFAULT_SOURCE_DIR,
 			destDir: flags.dest,
 			product: flags.product,
 		});
@@ -116,6 +119,7 @@ export async function trajectoryMain(args: string[]): Promise<void> {
 		}
 		// export's input is the aggregation store (collect's --dest); the sft/dpo/grpo.jsonl output is written back into that store
 		const result = await exportTrajectories({
+			storeDir: flags.source,
 			sourceDir: flags.dest,
 			destDir: flags.dest,
 			format: flags.format,
@@ -152,6 +156,7 @@ export async function trajectoryMain(args: string[]): Promise<void> {
 		}
 		// train first produces .jsonl the same way export does, then feeds it to the fusion-trainer CLI (issue #61)
 		const result = await exportTrajectories({
+			storeDir: flags.source,
 			sourceDir: flags.dest,
 			destDir: flags.dest,
 			format: flags.format,

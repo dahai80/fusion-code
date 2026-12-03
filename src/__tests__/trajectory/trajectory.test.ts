@@ -328,6 +328,22 @@ describe("exportTrajectories", () => {
 		expect(sample.messages[2].role).toBe("assistant");
 	});
 
+	// issue #476: the CLI passes the store via storeDir when --source is
+	// given; a store elsewhere than the output dir must still resolve
+	it("resolves the store via storeDir when it differs from destDir (#476)", async () => {
+		await seedTwoSessions();
+		const outDir = await fs.mkdtemp(path.join(os.tmpdir(), "traj-out-"));
+		const res = await exportTrajectories({
+			storeDir: destDir,
+			sourceDir: outDir,
+			destDir: outDir,
+			format: "sft",
+		});
+		expect(res.count).toBe(1);
+		const out = (await fs.readFile(res.destFile, "utf8")).trim().split("\n");
+		expect(out.length).toBe(1);
+	});
+
 	it("DPO exports self_correction pairs", async () => {
 		await seedTwoSessions();
 		const res = await exportTrajectories({
