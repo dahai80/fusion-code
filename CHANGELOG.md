@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.80
+version: 0.8.81
 updated: 2026-12-03
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.81 - 2026-12-03
+
+- **Bench (#480)**: bench report #10 — A20 attempt-9 (pinned 27B) results: 19/20 valid trials, 0 resolved; validity rules + infra forensics; run-a20.sh per-trial codesign re-sign + 2x verifier timeout
+- **Bench (#481)**: StopLoss dataset builder detects own-timeout cap-burns via the `agent_execution` span (>= 0.9x cap) when harbor records no `AgentTimeoutError` entry — recovers 9 cap-burn samples from the 12-03 A20 run
 
 ## 0.8.80 - 2026-12-03
 
