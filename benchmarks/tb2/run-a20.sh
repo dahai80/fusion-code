@@ -58,6 +58,10 @@ TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-documen
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
 mkdir -p "$HOME/.local/bin" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
+# macOS ad-hoc signature race: exec right after copy can hit SIGKILL while the
+# kernel verifies a half-flushed signature. Force re-sign + settle before exec.
+codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1
+sleep 2
 "$HOME/.local/bin/fusion-code" --version
 
 if [ ! -d /tmp/tb2-inspect/fix-git ]; then
@@ -139,6 +143,10 @@ print(json.dumps([
 ]))
 ")
     T0=$(date +%s)
+    # Crash reports 2026-12-03 12:22/13:42: harbor-spawned fusion-code dies with
+    # CODESIGNING "Taskgated Invalid Signature" when a concurrent build rewrites
+    # the binary between trials. Re-sign before every trial launch.
+    codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1
     if harbor run -p "$TASKDIR" \
         --agent fusion_code_agent_external:FusionCodeExternal \
         --mounts "$MOUNTS" --n-concurrent 1; then
