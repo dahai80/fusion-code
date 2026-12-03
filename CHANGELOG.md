@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.79
-updated: 2026-12-02
+version: 0.8.80
+updated: 2026-12-03
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,13 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.80 - 2026-12-03
+
+- **Fix (tools, #475)**: `REPL_ONLY_TOOLS` hiding now applies on the MLX provider path — `getTools()` returned early after the tier filter, so primitives stayed exposed under `FUSION_CODE_REPL=1` with FULL-tier models; verified by request capture in both directions
+- **Fix (trajectory, #477)**: `trajectory export/train` now honor `--source` (store forwarded as `storeDir`); previously `--source` was ignored and any store outside `--dest` resolved to 0 samples (closes #476)
+- **Fix (bench, #474)**: L2 event manifest appends serialized through one promise chain — fire-and-forget appends could land out of order and corrupt sequence-based consumers (StopLoss window features)
+- **Bench (#478)**: bench report #11 — #450 two-arm A20 measurement: script mode −11.2% context burn but 0/19 vs 2/18 resolves; gate not met, `FUSION_CODE_REPL` stays default-off (closes #450); adds `backfill_usage.py` + codesign re-sign in run-a20.sh
 
 ## 0.8.79 - 2026-12-02
 
