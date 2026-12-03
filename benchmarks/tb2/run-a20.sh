@@ -57,7 +57,12 @@ TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-documen
 
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
-mkdir -p "$HOME/.local/bin" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
+mkdir -p "$HOME/.local/bin" && rm -f "$HOME/.local/bin/fusion-code" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
+# macOS re-signs stale ad-hoc signatures on copied bun binaries; without
+# this the kernel SIGKILLs the freshly built binary at launch (seen 12-03)
+if command -v codesign >/dev/null 2>&1; then
+    codesign -s - -f "$HOME/.local/bin/fusion-code" >/dev/null 2>&1 || true
+fi
 "$HOME/.local/bin/fusion-code" --version
 
 if [ ! -d /tmp/tb2-inspect/fix-git ]; then
