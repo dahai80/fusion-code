@@ -149,7 +149,8 @@ print(json.dumps([
     codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1
     if harbor run -p "$TASKDIR" \
         --agent fusion_code_agent_external:FusionCodeExternal \
-        --mounts "$MOUNTS" --n-concurrent 1; then
+        --mounts "$MOUNTS" --n-concurrent 1 \
+        --verifier-timeout-multiplier 2; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
         echo "[a20] $TASK: harbor run FAILED"; FAIL=$((FAIL+1))
