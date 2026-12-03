@@ -43,7 +43,6 @@ def find_agent_log(trial_dir: Path) -> Path | None:
 def main() -> None:
     argv = sys.argv[1:]
     out = Path("samples.jsonl")
-    out = Path("samples.jsonl")
     if "--out" in argv:
         out = Path(argv[argv.index("--out") + 1])
     positional = []
@@ -78,7 +77,28 @@ def main() -> None:
             skipped += 1
             continue
         reward = (data.get("verifier_result") or {}).get("rewards", {}).get("reward")
-        capped = (data.get("exception_info") or {}).get("exception_type") == "AgentTimeoutError"
+        wall_s = 0.0
+        agent_span = 0.0
+        try:
+            from datetime import datetime
+
+            t0 = datetime.fromisoformat(str(data.get("started_at")))
+            t1 = datetime.fromisoformat(str(data.get("finished_at")))
+            wall_s = max(0.0, (t1 - t0).total_seconds())
+            span = data.get("agent_execution") or {}
+            a0 = datetime.fromisoformat(str(span.get("started_at")))
+            a1 = datetime.fromisoformat(str(span.get("finished_at")))
+            agent_span = max(0.0, (a1 - a0).total_seconds())
+        except ValueError:
+            wall_s = DEFAULT_CAP_S
+        # Cap-burn detection: explicit AgentTimeoutError, or a failed trial
+        # whose agent execution reached the cap (harbor sometimes records the
+        # external agent's own-timeout kill without an exception entry —
+        # A20 attempt-9 dna-assembly/torch-pipeline rows).
+        capped = (
+            (data.get("exception_info") or {}).get("exception_type") == "AgentTimeoutError"
+            or agent_span >= DEFAULT_CAP_S * 0.9
+        )
         if reward == 1.0:
             label = 0
         elif capped and reward is not None and reward < 1.0:
@@ -91,15 +111,6 @@ def main() -> None:
             print(f"[WARN] no stream log in {trial_dir.name}, skipping")
             skipped += 1
             continue
-        wall_s = 0.0
-        try:
-            from datetime import datetime
-
-            t0 = datetime.fromisoformat(str(data.get("started_at")))
-            t1 = datetime.fromisoformat(str(data.get("finished_at")))
-            wall_s = max(0.0, (t1 - t0).total_seconds())
-        except ValueError:
-            wall_s = DEFAULT_CAP_S
         features = extract_features(log_path, DEFAULT_CAP_S, wall_s)
         samples.append({
             "trial": data.get("trial_name", trial_dir.name),
