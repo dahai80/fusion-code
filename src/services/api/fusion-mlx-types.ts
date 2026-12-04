@@ -72,6 +72,8 @@ export interface MLXChatCompletionRequest {
 		| "none"
 		| { type: "function"; function: { name: string } };
 	stop?: string | string[];
+	/** Optional LoRA adapter path (fusion-mlx routes a derived engine keyed by model+adapter). Set via FUSION_CODE_ADAPTERS. */
+	adapters?: string | null;
 	/** Enable reasoning/thinking (supported by Qwen3 etc.), auto-enabled for 27B+ models */
 	enable_thinking?: boolean;
 	/**

@@ -101,6 +101,12 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
             "TMPDIR": str(shell_dir),
         }
+        # Eval-gate arm (#389 Gate B/C): route chat requests to the engine's
+        # (model, adapter) derived instance when an adapter is configured.
+        adapter_path = os.environ.get("FUSION_CODE_TB2_ADAPTER")
+        if adapter_path:
+            env["FUSION_CODE_ADAPTERS"] = adapter_path
+            logger.info("adapter arm: FUSION_CODE_ADAPTERS=%s", adapter_path)
         # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
         # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
         # tools, so long tool chains batch through one script call and only

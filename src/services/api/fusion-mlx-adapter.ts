@@ -345,6 +345,15 @@ function getMlxApiUrl(path: string): string {
 	return `${base}${path}`;
 }
 
+// Optional LoRA adapter path for eval-gate runs (#389 Gate B/C): when
+// FUSION_CODE_ADAPTERS is set, every chat request routes to the engine's
+// (model, adapter) derived instance instead of the base model. Empty or
+// unset = base model, byte-identical payloads.
+function getMlxAdapters(): string | undefined {
+	const value = process.env.FUSION_CODE_ADAPTERS?.trim();
+	return value ? value : undefined;
+}
+
 // #290 diagnostics: surface the ACTUAL endpoint in use (URL + winning env var)
 // so health-failure errors stop claiming the hardcoded default. FUSION_GATEWAY_URL
 // silently shadows FUSION_MLX_BASE_URL (documented precedence) — users setting
@@ -1351,6 +1360,7 @@ export async function queryFusionMlx(
 		...(options.response_format
 			? { response_format: options.response_format }
 			: {}),
+		...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 	};
 
 	logForDebugging(
@@ -1416,6 +1426,7 @@ export async function* streamFusionMlx(
 		...(options.response_format
 			? { response_format: options.response_format }
 			: {}),
+		...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 	};
 
 	logForDebugging(
@@ -1812,6 +1823,8 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 								body.response_format as MLXChatCompletionRequest["response_format"],
 						}
 					: {}),
+				// #389 eval gate: route to the (model, adapter) engine instance
+				...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 			};
 
 			// Call fusion-mlx with retry support
