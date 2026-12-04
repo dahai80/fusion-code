@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.81
-updated: 2026-12-03
+version: 0.8.82
+updated: 2026-12-04
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,10 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.82 - 2026-12-04
+
+- **Bench (#485)**: bench report #12 — #389 round-1 DPO eval gate FAILED: 19/20 scored, 0 resolved vs 7/20 untuned-8B baseline; forensics (engine memory-fatal churn, 8/20 first-pass verifier timeouts, torch-tensor 5/5 VTE unscored) + round-2 recipe candidates
 
 ## 0.8.81 - 2026-12-03
 
