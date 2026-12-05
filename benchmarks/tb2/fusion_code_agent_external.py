@@ -107,6 +107,15 @@ class FusionCodeExternal(BaseAgent):
         if adapter_path:
             env["FUSION_CODE_ADAPTERS"] = adapter_path
             logger.info("adapter arm: FUSION_CODE_ADAPTERS=%s", adapter_path)
+        # #472 guidelines gate arm: inject mined procedural guidelines into
+        # the system prompt when a guidelines file is configured. Independent
+        # of the adapter arm — both env vars stack.
+        guidelines_path = os.environ.get("FUSION_CODE_GUIDELINES")
+        if guidelines_path:
+            env["FUSION_CODE_GUIDELINES"] = guidelines_path
+            logger.info(
+                "guidelines arm: FUSION_CODE_GUIDELINES=%s", guidelines_path
+            )
         # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
         # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
         # tools, so long tool chains batch through one script call and only
