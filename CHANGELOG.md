@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.82
-updated: 2026-12-04
+version: 0.8.83
+updated: 2026-12-05
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.83 - 2026-12-05
+
+- **Fix (#492)**: clamp MLX `max_tokens` to the engine-declared `max_output_tokens` at all 3 chat body-build sites — unclamped 64000 harness default 400'd (`context_length_exceeded`) every request on small-context models (Qwen3-8B: context 40960 / max out 8192); caps probe cached, size-heuristic fallback when engine unreachable
+- **Bench (#484/#487/#488/#489/#490)**: #472/#389 round-2/3 miner family — DeLoop loop-pair miner, procedural-guideline miner + `--probe` staleness layer, PEEK orientation-map miner; `FUSION_CODE_ADAPTERS` LoRA routing (all default-off / bench-only)
+- **De-brand (#491)**: project context `FUSION.md` (hard cutover), `.fusion-code`/`.fusion-plugin` dirs, ~2300 internal identifier replacements; Anthropic wire-format tokens kept
 
 ## 0.8.82 - 2026-12-04
 
