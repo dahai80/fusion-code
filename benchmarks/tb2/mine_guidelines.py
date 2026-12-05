@@ -28,6 +28,29 @@ MIN_MERGE = 2
 DEFAULT_CAP_S = 900.0
 
 
+def probe_requirement(guideline_key: str, tasks_root: Path) -> str:
+    # Environment-probing curation (arXiv 2609.11060): before a guideline
+    # is persisted for injection, check it against the world. Requirement
+    # lessons cite "<file>::<test_name>" — the probe verifies the test
+    # file still exists in the task checkout AND still defines the test
+    # function. valid / stale / unprobed.
+    try:
+        _, task, named = guideline_key.split("::", 2)
+        file_name, test_name = named.split("::", 1)
+    except ValueError:
+        return "unprobed"
+    test_file = tasks_root / task / "tests" / file_name
+    if not test_file.exists():
+        return "stale"
+    func = test_name.split("::")[-1]
+    try:
+        if f"def {func}" in test_file.read_text(errors="replace"):
+            return "valid"
+    except OSError:
+        return "stale"
+    return "stale"
+
+
 def trial_dirs(jobs_dirs: list[Path]) -> list[Path]:
     found = []
     for path in jobs_dirs:
@@ -129,6 +152,7 @@ def main() -> None:
     out_g = Path("guidelines.jsonl")
     out_md = Path("guidelines.md")
     tasks_root: Path | None = None
+    probe = "--probe" in argv
     if "--out-guidelines" in argv:
         out_g = Path(argv[argv.index("--out-guidelines") + 1])
     if "--out-report" in argv:
@@ -140,6 +164,8 @@ def main() -> None:
     for i, a in enumerate(argv):
         if skip_next:
             skip_next = False
+            continue
+        if a == "--probe":
             continue
         if a in ("--out-guidelines", "--out-report", "--tasks-root"):
             skip_next = True
@@ -199,6 +225,15 @@ def main() -> None:
         )
         if record["merge_count"] >= MIN_MERGE
     ]
+    if probe:
+        for g in guidelines:
+            g["probe"] = (
+                probe_requirement(g["guideline"], tasks_root)
+                if tasks_root is not None and g["kind"] == "requirement"
+                else "unprobed"
+            )
+        stale = sum(1 for g in guidelines if g["probe"] == "stale")
+        print(f"[probe] {stale} stale candidates flagged")
 
     out_g.write_text(
         "".join(json.dumps(g, ensure_ascii=True) + "\n" for g in guidelines)
