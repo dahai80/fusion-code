@@ -531,7 +531,7 @@ Press **Shift+Tab** to cycle modes:
 Workflows can be defined in YAML or JavaScript. YAML workflows are auto-converted to JS scripts at runtime:
 
 ```yaml
-# .claude/workflows/review.yaml
+# .fusion-code/workflows/review.yaml
 name: review-changes
 description: Review changed files across dimensions
 phases:
@@ -607,13 +607,13 @@ JS workflows use `agent()`, `phase()`, `pipeline()`, and `parallel()` directly (
 
 Toggle with `/plugin` inside the REPL.
 
-### Project Instructions (CLAUDE.md)
+### Project Instructions (FUSION.md)
 
-Place a `CLAUDE.md` file in your project root to give fusion-code project-specific instructions — coding standards, architecture notes, preferred libraries. It is automatically loaded on startup and committed to version control so your whole team shares the same AI behavior.
+Place a `FUSION.md` file in your project root to give fusion-code project-specific instructions — coding standards, architecture notes, preferred libraries. It is automatically loaded on startup and committed to version control so your whole team shares the same AI behavior.
 
 ### Enhanced Rules (FUSION.rules)
 
-FUSION.rules is an enhanced rule file with **priority above CLAUDE.md**. It supports frontmatter fields for project-level constraints that the AI must follow unconditionally:
+FUSION.rules is an enhanced rule file with **priority above FUSION.md**. It supports frontmatter fields for project-level constraints that the AI must follow unconditionally:
 
 ```yaml
 ---
@@ -631,7 +631,7 @@ default_template: bug-fix
 - Global: `~/.fusion-code/FUSION.rules`
 - Project: `<project-root>/FUSION.rules`
 
-**Priority (highest → lowest):** Global FUSION.rules → Project FUSION.rules → CLAUDE.md → `.fusion-code/rules/*.md` → `CLAUDE.local.md`
+**Priority (highest → lowest):** Global FUSION.rules → Project FUSION.rules → FUSION.md → `.fusion-code/rules/*.md` → `FUSION.local.md`
 
 ### Multilingual Session Titles
 
@@ -809,12 +809,12 @@ Verified: 22 pass, 0 fail across 3 test files.
 
 Verified: 297 pass, 0 fail across all 16 test files.
 
-### v0.4.0 Project-Level API + CLAUDE.md Parser Module
+### v0.4.0 Project-Level API + FUSION.md Parser Module
 
 **New Features:**
 
 1. **Project-Level API Server** (`src/server/projectApiServer.ts`) — HTTP + WebSocket server for Fusion Studio integration. Start with `./fusion-code --serve` (default port 11441). Endpoints:
-   - `GET /api/project/context?cwd=<path>` — returns CLAUDE.md + project instructions
+   - `GET /api/project/context?cwd=<path>` — returns FUSION.md + project instructions
    - `GET /api/sessions?cwd=<path>` — list session history
    - `GET /api/sessions/:id?cwd=<path>` — get session detail
    - `GET /api/memory?cwd=<path>` — scan project memory files
@@ -826,15 +826,15 @@ Verified: 297 pass, 0 fail across all 16 test files.
    - CORS enabled for cross-origin access; optional Bearer token auth via `--auth=` or `FUSION_CLIENT_KEY`
    - Fixes #6
 
-2. **Portable CLAUDE.md Parser** (`src/utils/claudemdPortable.ts`) — dependency-injected version of `claudemd.ts` that accepts `cwd` as parameter. No bootstrap/state, no analytics, no hooks. Functions:
+2. **Portable FUSION.md Parser** (`src/utils/projectMdPortable.ts`) — dependency-injected version of `fusionmd.ts` that accepts `cwd` as parameter. No bootstrap/state, no analytics, no hooks. Functions:
    - `getMemoryFilesPortable(cwd)` — walk directory hierarchy for instruction files
    - `getProjectContextPortable(cwd)` — combined content + file list
 
-3. **CLAUDE.md Parser Module** (`src/lib/project-md-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/project-md-parser`. Exports:
+3. **FUSION.md Parser Module** (`src/lib/project-md-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/project-md-parser`. Exports:
    - `parseFrontmatter`, `FrontmatterData`, `ParsedMarkdown` — from `frontmatterParser.ts`
    - `MEMORY_TYPES`, `parseMemoryType`, `MemoryType` — from `memoryTypes.ts`
    - `scanMemoryFiles`, `formatMemoryManifest`, `MemoryHeader` — from `memoryScan.ts`
-   - `getMemoryFilesPortable`, `getProjectContextPortable`, `PortableMemoryFileInfo`, `PortableProjectContext` — from `claudemdPortable.ts`
+   - `getMemoryFilesPortable`, `getProjectContextPortable`, `PortableMemoryFileInfo`, `PortableProjectContext` — from `fusionmdPortable.ts`
    - Fixes #7
 
 **Files Changed:**
@@ -844,7 +844,7 @@ Verified: 297 pass, 0 fail across all 16 test files.
 | `src/server/projectApiServer.ts` | NEW — HTTP API server with 5 endpoints |
 | `src/server/server.ts` | MODIFIED — stub → real `startServer()` delegating to projectApiServer |
 | `src/entrypoints/cli.tsx` | MODIFIED — added `--serve`/`--api` fast-path dispatch |
-| `src/utils/claudemdPortable.ts` | NEW — portable CLAUDE.md parsing (no CLI deps) |
+| `src/utils/projectMdPortable.ts` | NEW — portable FUSION.md parsing (no CLI deps) |
 | `src/lib/project-md-parser/index.ts` | NEW — re-export barrel for external consumers |
 | `package.json` | MODIFIED — added `exports["./project-md-parser"]`, version → 0.4.0 |
 | `tests/server/projectApiServer.test.ts` | NEW — 15 endpoint tests (10 HTTP + 5 WebSocket) |
@@ -856,10 +856,10 @@ Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issu
 
 **New Features:**
 
-1. **FUSION.rules Enhanced Rule System** — Project-level rule file with priority above CLAUDE.md. Supports:
+1. **FUSION.rules Enhanced Rule System** — Project-level rule file with priority above FUSION.md. Supports:
    - `denied_tools` frontmatter — block specific tools (e.g., `WebSearch`, `Bash`)
    - `default_template` frontmatter — auto-assign workflow template to new sessions
-   - Priority: Global `~/.fusion-code/FUSION.rules` → Project `FUSION.rules` → `CLAUDE.md`
+   - Priority: Global `~/.fusion-code/FUSION.rules` → Project `FUSION.rules` → `FUSION.md`
    - Runtime registry: `isToolDenied()`, `parseFusionRulesFrontmatter()`, `mergeFusionRulesConfigs()`
    - Tool execution gate: denied tools return error before `validateInput()`
 
@@ -871,8 +871,8 @@ Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issu
 |---|---|
 | `src/utils/fusionRules.ts` | NEW — FUSION.rules runtime registry and config extraction |
 | `src/utils/memory/types.ts` | MODIFIED — added `FusionRules` to MemoryType |
-| `src/utils/claudemd.ts` | MODIFIED — loads FUSION.rules before CLAUDE.md in getMemoryFiles() |
-| `src/utils/claudemdPortable.ts` | MODIFIED — FUSION.rules loading for API server + parseFusionRulesConfig |
+| `src/utils/projectMd.ts` | MODIFIED — loads FUSION.rules before FUSION.md in getMemoryFiles() |
+| `src/utils/projectMdPortable.ts` | MODIFIED — FUSION.rules loading for API server + parseFusionRulesConfig |
 | `src/services/tools/toolExecution.ts` | MODIFIED — denied-tools gate before validateInput() |
 | `src/tools/MultiEditTool/` | NEW — MultiEditTool, types, prompt, constants |
 | `src/tools.ts` | MODIFIED — registered MultiEdit in getAllBaseTools(), CORE_TOOLS, FULL_TOOLS |
@@ -946,13 +946,13 @@ fusion-code is **derived from [Claude Code](https://github.com/anthropics/claude
 | Stream resume | `streamResume.ts` — mid-generation stream drop recovery via `Last-Event-ID` replay + state-continuation merge, instead of restarting the turn |
 | Model-size tool filtering | `utils/mlxToolTiers.ts` — tool set tiered by model parameter count (≤2B / ≤9B / full) so small local models are not drowned in 30+ tool schemas |
 | Trajectory training export | `services/trajectory/` — session JSONL to SFT/DPO/GRPO dataset pipeline feeding fusion-trainer |
-| FUSION.rules | Enhanced rule file (priority above CLAUDE.md) with `denied_tools` and `default_template` frontmatter |
+| FUSION.rules | Enhanced rule file (priority above FUSION.md) with `denied_tools` and `default_template` frontmatter |
 | Plugin supply-chain verification | Archive sources pin `sha256`; missing pin fails under strict mode (fail-visible) |
 | Anti-sycophancy | verificationAgent prompt hardening against agree-with-the-user failure modes |
 | LLM adapter seam | `services/llm/` — provider-neutral client replacing the Anthropic SDK; any Anthropic-compatible endpoint via direct connect |
 | fusion-memory integration | Cross-session long-term memory (retrieve + commit) against fm-server (`:11435`) |
 
-Residual upstream references (`.claude/` config paths, Anthropic OAuth endpoints for firstParty cloud auth, upstream documentation links) are compatibility shims and are inventoried in [docs/upstream-provenance.md](./docs/upstream-provenance.md).
+Residual upstream references (`.fusion-code/` config paths, Anthropic OAuth endpoints for firstParty cloud auth, upstream documentation links) are compatibility shims and are inventoried in [docs/upstream-provenance.md](./docs/upstream-provenance.md).
 
 ---
 

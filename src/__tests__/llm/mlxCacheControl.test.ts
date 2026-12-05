@@ -1,6 +1,6 @@
 // audit §1.3.1: cache_control preserve through MLX adapter translation 单测.
 //
-// anthropicToMlxMessages 是模块内部函数, 通过导出的生产路径拦截器 createFusionMlxFetch
+// messagesToMlxMessages 是模块内部函数, 通过导出的生产路径拦截器 createFusionMlxFetch
 // 测试 (即 div-anthropic seam 里的 /v1/messages → /v1/chat/completions 转译路径).
 // mock globalThis.fetch 做 URL 分支:
 //   - /v1/models         → 空模型列表 (getMlxModelCapabilities 走纯 id 启发式, 不触发 getRecommendedCodeModel)
@@ -106,7 +106,7 @@ afterEach(() => {
 	clearMlxCapabilitiesCache();
 });
 
-describe("anthropicToMlxMessages cache_control preserve (audit §1.3.1)", () => {
+describe("messagesToMlxMessages cache_control preserve (audit §1.3.1)", () => {
 	test("system array WITH cache_control → message-level cache_control preserved, text joined", async () => {
 		const { messages } = await postMessages({
 			system: [

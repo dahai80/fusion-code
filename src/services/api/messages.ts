@@ -95,7 +95,7 @@ import {
 	currentLimits,
 	extractQuotaStatusFromError,
 	extractQuotaStatusFromHeaders,
-} from "../claudeAiLimits.js";
+} from "../fusionAiLimits.js";
 import { getAPIContextManagement } from "../compact/apiMicrocompact.js";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -145,7 +145,7 @@ import {
 	modelSupportsAdvisor,
 } from "src/utils/advisor.js";
 import { getAgentContext } from "src/utils/agentContext.js";
-import { isClaudeAISubscriber } from "src/utils/auth.js";
+import { isFusionAISubscriber } from "src/utils/auth.js";
 import {
 	getToolSearchBetaHeader,
 	modelSupportsStructuredOutputs,
@@ -404,7 +404,7 @@ function should1hCacheTTL(querySource?: QuerySource): boolean {
 	if (userEligible === null) {
 		userEligible =
 			process.env.USER_TYPE === "ant" ||
-			(isClaudeAISubscriber() && !currentLimits.isUsingOverage);
+			(isFusionAISubscriber() && !currentLimits.isUsingOverage);
 		setPromptCache1hEligible(userEligible);
 	}
 	if (!userEligible) return false;
@@ -1045,7 +1045,7 @@ async function* queryModel(
 	// init (~10ms). For non-Opus models (haiku, sonnet) this skips the await
 	// entirely. Subscribers don't hit this path at all.
 	if (
-		!isClaudeAISubscriber() &&
+		!isFusionAISubscriber() &&
 		isNonCustomOpusModel(options.model) &&
 		(
 			await getDynamicConfig_BLOCKS_ON_INIT<{ activated: boolean }>(
@@ -3548,7 +3548,7 @@ export async function queryWithModel({
 }
 
 // Non-streaming requests have a 10min max per the docs:
-// https://platform.claude.com/docs/en/api/errors#long-requests
+// https://platform.fusion-code.com/docs/en/api/errors#long-requests
 // The SDK's 21333-token cap is derived from 10min × 128k tokens/hour, but we
 // bypass it by setting a client-level timeout, so we can cap higher.
 export const MAX_NON_STREAMING_TOKENS = 64_000;

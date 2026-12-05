@@ -1,13 +1,13 @@
 /**
- * Portable CLAUDE.md parsing — no CLI dependencies.
+ * Portable FUSION.md parsing — no CLI dependencies.
  *
  * Accepts cwd as parameter instead of reading bootstrap/state.
  * No hooks, no analytics, no memoize, no feature flags.
  * Designed for use by the project API server and external consumers.
  *
- * FUSION.rules: Enhanced rule file with priority above CLAUDE.md.
+ * FUSION.rules: Enhanced rule file with priority above FUSION.md.
  * Supports frontmatter fields: denied_tools (string[]), default_template (string).
- * Load order: global FUSION.rules > project FUSION.rules > CLAUDE.md files.
+ * Load order: global FUSION.rules > project FUSION.rules > FUSION.md files.
  */
 
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -73,7 +73,7 @@ async function readMemoryFile(
 		const code = (e as NodeJS.ErrnoException).code;
 		if (code === "ENOENT" || code === "EACCES") return null;
 		logForDebugging(
-			`claudemdPortable: failed to read ${filePath}: ${code ?? e}`,
+			`fusionmdPortable: failed to read ${filePath}: ${code ?? e}`,
 		);
 		return null;
 	}
@@ -132,7 +132,7 @@ export async function getMemoryFilesPortable(
 ): Promise<PortableMemoryFileInfo[]> {
 	const result: PortableMemoryFileInfo[] = [];
 
-	// User-level: ~/.fusion-code/FUSION.rules (higher priority) then ~/.fusion-code/CLAUDE.md + ~/.fusion-code/rules/*.md
+	// User-level: ~/.fusion-code/FUSION.rules (higher priority) then ~/.fusion-code/FUSION.md + ~/.fusion-code/rules/*.md
 	const { homedir } = await import("node:os");
 	const configHome =
 		process.env.FUSION_CODE_CONFIG_DIR ?? join(homedir(), ".fusion-code");
@@ -142,15 +142,15 @@ export async function getMemoryFilesPortable(
 		"FusionRules",
 	);
 	if (userFusionRulesInfo) result.push(userFusionRulesInfo);
-	const userClaudeMd = join(configHome, "CLAUDE.md");
-	const userInfo = await readMemoryFile(userClaudeMd, "User");
+	const userFusionMd = join(configHome, "FUSION.md");
+	const userInfo = await readMemoryFile(userFusionMd, "User");
 	if (userInfo) result.push(userInfo);
 	result.push(...(await readRulesDir(join(configHome, "rules"), "User")));
 
 	// Project-level: walk from root to cwd
 	const dirs = getAncestorDirs(cwd).reverse();
 	for (const dir of dirs) {
-		// FUSION.rules (Project) — higher priority than CLAUDE.md
+		// FUSION.rules (Project) — higher priority than FUSION.md
 		const fusionRulesInfo = await readMemoryFile(
 			join(dir, "FUSION.rules"),
 			"FusionRules",
@@ -158,21 +158,21 @@ export async function getMemoryFilesPortable(
 		if (fusionRulesInfo) result.push(fusionRulesInfo);
 
 		// AGENTS.md (industry-standard context file) loads in place of
-		// CLAUDE.md per directory — first existing wins, never both.
+		// FUSION.md per directory — first existing wins, never both.
 		const agentsInfo = await readMemoryFile(join(dir, "AGENTS.md"), "Project");
 		if (agentsInfo) {
 			result.push(agentsInfo);
 		} else {
-			// CLAUDE.md (Project)
-			const projectInfo = await readMemoryFile(join(dir, "CLAUDE.md"), "Project");
+			// FUSION.md (Project)
+			const projectInfo = await readMemoryFile(join(dir, "FUSION.md"), "Project");
 			if (projectInfo) result.push(projectInfo);
 
-			// .fusion-code/CLAUDE.md (Project)
-			const dotClaudeInfo = await readMemoryFile(
-				join(dir, ".fusion-code", "CLAUDE.md"),
+			// .fusion-code/FUSION.md (Project)
+			const dotFusionInfo = await readMemoryFile(
+				join(dir, ".fusion-code", "FUSION.md"),
 				"Project",
 			);
-			if (dotClaudeInfo) result.push(dotClaudeInfo);
+			if (dotFusionInfo) result.push(dotFusionInfo);
 		}
 
 		// .fusion-code/rules/*.md (Project)
@@ -180,9 +180,9 @@ export async function getMemoryFilesPortable(
 			...(await readRulesDir(join(dir, ".fusion-code", "rules"), "Project")),
 		);
 
-		// CLAUDE.local.md (Local)
+		// FUSION.local.md (Local)
 		const localInfo = await readMemoryFile(
-			join(dir, "CLAUDE.local.md"),
+			join(dir, "FUSION.local.md"),
 			"Local",
 		);
 		if (localInfo) result.push(localInfo);

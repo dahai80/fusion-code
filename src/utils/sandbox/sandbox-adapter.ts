@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { memoize } from "lodash-es";
 import {
-	getAdditionalDirectoriesForClaudeMd,
+	getAdditionalDirectoriesForFusionMd,
 	getCwdState,
 	getOriginalCwd,
 } from "../../bootstrap/state.js";
@@ -52,7 +52,7 @@ import { FILE_EDIT_TOOL_NAME } from "src/tools/FileEditTool/constants.js";
 import { FILE_READ_TOOL_NAME } from "src/tools/FileReadTool/prompt.js";
 import { WEB_FETCH_TOOL_NAME } from "src/tools/WebFetchTool/prompt.js";
 import { errorMessage } from "../errors.js";
-import { getClaudeTempDir } from "../permissions/filesystem.js";
+import { getFusionTempDir } from "../permissions/filesystem.js";
 import type { PermissionRuleValue } from "../permissions/PermissionRule.js";
 import { ripgrepCommand } from "../ripgrep.js";
 
@@ -220,7 +220,7 @@ export function convertToSandboxRuntimeConfig(
 	// Extract filesystem paths from Edit and Read rules
 	// Always include current directory and Claude temp directory as writable
 	// The temp directory is needed for Shell.ts cwd tracking files
-	const allowWrite: string[] = [".", getClaudeTempDir()];
+	const allowWrite: string[] = [".", getFusionTempDir()];
 	const denyWrite: string[] = [];
 	const denyRead: string[] = [];
 	const allowRead: string[] = [];
@@ -242,9 +242,9 @@ export function convertToSandboxRuntimeConfig(
 		denyWrite.push(resolve(cwd, ".fusion-code", "settings.local.json"));
 	}
 
-	// Block writes to .claude/skills in both original and current working directories.
-	// The sandbox-runtime's getDangerousDirectories() protects .claude/commands and
-	// .claude/agents but not .claude/skills. Skills have the same privilege level
+	// Block writes to .fusion-code/skills in both original and current working directories.
+	// The sandbox-runtime's getDangerousDirectories() protects .fusion-code/commands and
+	// .fusion-code/agents but not .fusion-code/skills. Skills have the same privilege level
 	// (auto-discovered, auto-loaded, full Claude capabilities) so they need the
 	// same OS-level sandbox protection.
 	denyWrite.push(resolve(originalCwd, ".fusion-code", "skills"));
@@ -292,7 +292,7 @@ export function convertToSandboxRuntimeConfig(
 	// Two sources: persisted in settings, and session-only in bootstrap state.
 	const additionalDirs = new Set([
 		...(settings.permissions?.additionalDirectories || []),
-		...getAdditionalDirectoriesForClaudeMd(),
+		...getAdditionalDirectoriesForFusionMd(),
 	]);
 	allowWrite.push(...additionalDirs);
 

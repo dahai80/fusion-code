@@ -92,7 +92,7 @@ const splitCommand = _splitCommand;
 // Capture the spawn-time value of FUSION_CODE_DISABLE_COMMAND_INJECTION_CHECK
 // before any project-scoped settings can inject it. This env var controls a
 // security boundary and must only be set by the user's global environment or
-// trusted settings, never from project .claude/settings.local.json.
+// trusted settings, never from project .fusion-code/settings.local.json.
 const _spawnDisableInjectionCheck = isEnvTruthy(
 	process.env.FUSION_CODE_DISABLE_COMMAND_INJECTION_CHECK,
 );
@@ -2057,9 +2057,9 @@ export async function bashToolHasPermission(
 			// SECURITY: Compute compoundCommandHasCd from the full command, NOT
 			// hardcode false. The pipe-handling path previously passed `false` here,
 			// disabling the cd+redirect check at pathValidation.ts:821. Appending
-			// `| echo done` to `cd .claude && echo x > settings.json` routed through
+			// `| echo done` to `cd .fusion-code && echo x > settings.json` routed through
 			// this path with compoundCommandHasCd=false, letting the redirect write
-			// to .claude/settings.json without the cd+redirect block firing.
+			// to .fusion-code/settings.json without the cd+redirect block firing.
 			const pathResult = checkPathConstraints(
 				input,
 				getCwd(),
@@ -2211,7 +2211,7 @@ export async function bashToolHasPermission(
 	}
 
 	// Track if compound command contains cd for security validation
-	// This prevents bypassing path checks via: cd .claude/ && mv test.txt settings.json
+	// This prevents bypassing path checks via: cd .fusion-code/ && mv test.txt settings.json
 	const compoundCommandHasCd = cdCommands.length > 0;
 
 	// SECURITY: Block compound commands that have both cd AND git

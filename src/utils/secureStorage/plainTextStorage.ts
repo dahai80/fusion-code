@@ -9,14 +9,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { logForDebugging } from "../debug.js";
-import { getClaudeConfigHomeDir } from "../envUtils.js";
+import { getFusionConfigHomeDir } from "../envUtils.js";
 import { getErrnoCode } from "../errors.js";
 import { getFsImplementation } from "../fsOperations.js";
 import { jsonParse, jsonStringify } from "../slowOperations.js";
 import type { SecureStorage, SecureStorageData } from "./types.js";
 
 function getStoragePath(): { storageDir: string; storagePath: string } {
-	const storageDir = getClaudeConfigHomeDir();
+	const storageDir = getFusionConfigHomeDir();
 	const storageFileName = ".credentials.json";
 	return { storageDir, storagePath: join(storageDir, storageFileName) };
 }

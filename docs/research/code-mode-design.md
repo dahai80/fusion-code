@@ -18,7 +18,7 @@ source_of_truth:
 
 Status: DESIGN (no implementation). Feeds the bench-gated spike described
 in bench report #9 §5. Reference: Claude Code Code Mode docs
-(https://code.claude.com/docs/en/code-mode, experimental v2.1.323+),
+(https://code.fusion-code.com/docs/en/code-mode, experimental v2.1.323+),
 Cloudflare Code Mode (2025-09), Anthropic "code execution with MCP"
 (2025-11) — same pattern family.
 

@@ -13,8 +13,8 @@
 // + live drain; 404 = disabled/unknown/evicted.
 //
 // Key problem: the cursor is lost in 3 places in the fusion-code MLX translation layer —
-//   B1 transformMLXStreamToAnthropic only parses data: lines → id: is stripped
-//   B2 encodeStreamToAnthropicSSE:1284 spreads the original response headers → X-Fusion-Stream-ID passes through (no change needed)
+//   B1 transformMLXStreamToMessages only parses data: lines → id: is stripped
+//   B2 encodeStreamToMessagesSSE:1284 spreads the original response headers → X-Fusion-Stream-ID passes through (no change needed)
 //   B3 streamViaSeam sseToChunk discards evt.id
 // Solution: teeCursor extracts id: into a mutable ref via a side channel before transform; sid is read from the
 // streamResponse headers (passed through by B2); resume-eligible errors (timeout-class = pipe drained, lag=0)
@@ -29,7 +29,7 @@ import { isEnvTruthy } from "../../utils/envUtils.js";
 import {
 	type AnthropicStreamEvent,
 	type StreamState,
-	transformMLXStreamToAnthropic,
+	transformMLXStreamToMessages,
 } from "../api/fusion-mlx-stream.js";
 import { isTimeoutErrorLike } from "./errors.js";
 
@@ -193,7 +193,7 @@ export async function resumeStreamFetch(
 }
 
 // ─── Merge (STATE-CONTINUATION) ───────────────────────────────
-// Seed-continue via transformMLXStreamToAnthropic(resumed, model, seedState), dropping the first
+// Seed-continue via transformMLXStreamToMessages(resumed, model, seedState), dropping the first
 // message_start (claude.ts already holds this turn's message_start); the seed continues contentIndex/
 // textBuffer/emittedTextLen/textBlockOpen/thinkingBlockOpen/currentToolCall →
 // correct indices / only new text emitted / mid-tool args continued / spurious content_block_start suppressed.
@@ -218,7 +218,7 @@ export async function* mergeResumedStream(
 	// drop during resume would clone the STALE pre-drop state again → re-emit
 	// already-received resumed bytes (duplicate text) or RangeError on index
 	// mismatch. The ref gives claude.ts the live resumed state to clone next.
-	const resumed = transformMLXStreamToAnthropic(
+	const resumed = transformMLXStreamToMessages(
 		resumedResponse,
 		model,
 		inputTokens,

@@ -19,8 +19,8 @@ import {
 import {
 	type AnthropicNonStreamingResponse,
 	type AnthropicStreamEvent,
-	transformMLXResponseToAnthropic,
-	transformMLXStreamToAnthropic,
+	transformMLXResponseToMessages,
+	transformMLXStreamToMessages,
 	withSilentStreamRetry,
 } from "./fusion-mlx-stream.js";
 import { cleanToolList } from "./fusion-mlx-tool-validator.js";
@@ -1092,7 +1092,7 @@ export function clearMlxCapabilitiesCache(): void {
  *
  * Tool calls are uniformly emitted as OpenAI tool_calls format (not embedded in content).
  */
-function anthropicToMlxMessages(
+function messagesToMlxMessages(
 	anthropicMessages: Array<{
 		role: string;
 		content: string | Array<Record<string, unknown>>;
@@ -1282,7 +1282,7 @@ function anthropicToMlxMessages(
 /**
  * Converts Anthropic tool definitions into OpenAI-compatible format while sanitizing the Schema.
  */
-function anthropicToMlxTools(
+function messagesToMlxTools(
 	tools: Array<{
 		name: string;
 		description: string;
@@ -1336,9 +1336,9 @@ export interface FusionMlxCallOptions {
 export async function queryFusionMlx(
 	options: FusionMlxCallOptions,
 ): Promise<AnthropicNonStreamingResponse> {
-	const mlxMessages = anthropicToMlxMessages(options.messages, options.system);
+	const mlxMessages = messagesToMlxMessages(options.messages, options.system);
 	const mlxTools = options.tools
-		? anthropicToMlxTools(options.tools)
+		? messagesToMlxTools(options.tools)
 		: undefined;
 
 	const inferenceParams = getModelInferenceParams(options.model);
@@ -1388,7 +1388,7 @@ export async function queryFusionMlx(
 		}
 
 		const data = (await response.json()) as MLXChatCompletionResponse;
-		return transformMLXResponseToAnthropic(data);
+		return transformMLXResponseToMessages(data);
 	} catch (error) {
 		logForDebugging(`[Fusion-MLX] Query failed: ${(error as Error).message}`);
 		throw error;
@@ -1402,9 +1402,9 @@ export async function queryFusionMlx(
 export async function* streamFusionMlx(
 	options: FusionMlxCallOptions,
 ): AsyncGenerator<AnthropicStreamEvent> {
-	const mlxMessages = anthropicToMlxMessages(options.messages, options.system);
+	const mlxMessages = messagesToMlxMessages(options.messages, options.system);
 	const mlxTools = options.tools
-		? anthropicToMlxTools(options.tools)
+		? messagesToMlxTools(options.tools)
 		: undefined;
 
 	const inferenceParams = getModelInferenceParams(options.model);
@@ -1454,7 +1454,7 @@ export async function* streamFusionMlx(
 				);
 			}
 
-			yield* transformMLXStreamToAnthropic(response, options.model);
+			yield* transformMLXStreamToMessages(response, options.model);
 		};
 
 		yield* withSilentStreamRetry(makeAttempt);
@@ -1640,7 +1640,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			}
 			// fallback 1: /v1/chat/completions with max_tokens=1 to get usage.prompt_tokens (exact, has prefill overhead)
 			try {
-				const mlxMessages = anthropicToMlxMessages(
+				const mlxMessages = messagesToMlxMessages(
 					(countBody.messages as Array<{
 						role: string;
 						content: string | Array<Record<string, unknown>>;
@@ -1653,13 +1653,13 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				const toolsForMlx =
 					(countBody.tools as Array<Record<string, unknown>> | undefined)
 						?.length > 0
-						? anthropicToMlxTools(
+						? messagesToMlxTools(
 								countBody.tools as Array<{
 									name: string;
 									description: string;
 									input_schema: Record<string, unknown>;
 								}>,
-							) // log: assert tool shape for anthropicToMlxTools
+							) // log: assert tool shape for messagesToMlxTools
 						: undefined;
 				const chatResp = await mlxFetchWithRetry(
 					`${baseUrl}/v1/chat/completions`,
@@ -1737,7 +1737,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			}
 
 			// Convert Anthropic format into MLX format
-			const mlxMessages = anthropicToMlxMessages(
+			const mlxMessages = messagesToMlxMessages(
 				(body.messages as Array<{
 					role: string;
 					content: string | Array<Record<string, unknown>>;
@@ -1781,7 +1781,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			);
 			const toolsForMlx =
 				(body.tools as Array<Record<string, unknown>> | undefined)?.length > 0
-					? anthropicToMlxTools(
+					? messagesToMlxTools(
 							body.tools as Array<{
 								name: string;
 								description: string;
@@ -1942,7 +1942,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				// resume awareness: env on + gateway response carries X-Fusion-Stream-ID →
 				//   ① teeCursor side-channels id:<sid>:<seq> before the transform → cursorRef
 				//   ② stateRef lets the transform attach the live StreamState (deep-cloned to seed continuation on disconnect)
-				//   ③ attachResumeRefs attaches to the OUTPUT Response (the encodeStreamToAnthropicSSE return value),
+				//   ③ attachResumeRefs attaches to the OUTPUT Response (the encodeStreamToMessagesSSE return value),
 				//      because claude.ts holds streamResponse = that OUTPUT (WeakMap key = the Response object).
 				//   off → no wrap/refs, transform takes 3 args, byte-identical original behavior.
 				const resumeOn = isStreamResumeEnabled();
@@ -1969,7 +1969,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					// Silent-stream retry skipped on the resume path: a re-issued
 					// request gets a new stream id and would invalidate the
 					// cursor/state side-channels wired to this response.
-					anthropicStream = transformMLXStreamToAnthropic(
+					anthropicStream = transformMLXStreamToMessages(
 						transformResponse,
 						model,
 						inputTokensEst,
@@ -2000,14 +2000,14 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 							}
 						}
 						reusedFirstResponse = false;
-						yield* transformMLXStreamToAnthropic(resp, model, inputTokensEst);
+						yield* transformMLXStreamToMessages(resp, model, inputTokensEst);
 					};
 					anthropicStream = withSilentStreamRetry(makeStreamAttempt);
 				}
-				const { encodeStreamToAnthropicSSE } = await import(
+				const { encodeStreamToMessagesSSE } = await import(
 					"./fusion-mlx-stream.js"
 				);
-				const output = await encodeStreamToAnthropicSSE(
+				const output = await encodeStreamToMessagesSSE(
 					anthropicStream,
 					mlxResponse,
 				);
@@ -2052,7 +2052,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 						if (retryResp.ok) {
 							const retryData =
 								(await retryResp.json()) as MLXChatCompletionResponse;
-							const retryAnthropic = transformMLXResponseToAnthropic(retryData);
+							const retryAnthropic = transformMLXResponseToMessages(retryData);
 							return new Response(JSON.stringify(retryAnthropic), {
 								status: 200,
 								headers: { "content-type": "application/json" },
@@ -2069,7 +2069,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				}
 			}
 
-			const anthropicResponse = transformMLXResponseToAnthropic(data);
+			const anthropicResponse = transformMLXResponseToMessages(data);
 			return new Response(JSON.stringify(anthropicResponse), {
 				status: 200,
 				headers: { "content-type": "application/json" },

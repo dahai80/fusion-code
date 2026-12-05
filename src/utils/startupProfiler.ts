@@ -16,7 +16,7 @@ import {
 	logEvent,
 } from "../services/analytics/index.js";
 import { logForDebugging } from "./debug.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import { getFsImplementation } from "./fsOperations.js";
 import {
 	formatMs,
@@ -154,7 +154,7 @@ export function isDetailedProfilingEnabled(): boolean {
 
 export function getStartupPerfLogPath(): string {
 	return join(
-		getClaudeConfigHomeDir(),
+		getFusionConfigHomeDir(),
 		"startup-perf",
 		`${getSessionId()}.txt`,
 	);

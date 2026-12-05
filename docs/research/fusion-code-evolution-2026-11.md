@@ -34,7 +34,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 | 工具 | star | pushed | 要点 |
 |---|---|---|---|
 | **OpenCode**（anomalyco，原 sst） | **226,265**（最大，超所有一方 CLI） | 11-12 | "The open source AI coding agent"；22 语言 README；org 转移实测 |
-| **Claude Code** | 155,384 | 11-11 | CLI+IDE+桌面+web/移动+Slack；docs 实测：CLAUDE.md **与 AGENTS.md** 双读、auto memory（含 per-subagent）、subagents、hooks、Skills、plugins、MCP、session 分支/resume/--from-pr、定时任务、computer use |
+| **Claude Code** | 155,384 | 11-11 | CLI+IDE+桌面+web/移动+Slack；docs 实测：FUSION.md **与 AGENTS.md** 双读、auto memory（含 per-subagent）、subagents、hooks、Skills、plugins、MCP、session 分支/resume/--from-pr、定时任务、computer use |
 | **Codex CLI** | 134,974 | 11-12 | Rust；`codex app` 桌面 + VS Code/Cursor/Windsurf 扩展 + Codex Web 云 agent |
 | **Gemini CLI** | 108,790 | 11-12 | **重大定位变化（README "IMPORTANT"）：转企业专属**（Code Assist Standard/Enterprise）；个人档 2026-06-18 起 → Antigravity CLI（`agy`）；明确"不为 Gemini 4+ 优化" |
 | **OpenHands** | 93,290 | 11-12 | TypeScript 重写期；org 由 All-Hands-AI 更名 |
@@ -50,7 +50,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 - **Cursor**（闭源）：docs 落地页实测 — 特性名词已是 "Agent, Rules, MCP, Skills & CLI"，与终端 agent 同一feature 词汇
 - **Kiro（AWS）**：kiro.dev 实测（schema.org parentOrganization=Amazon Web Services）— "agentic engineering system"：plan→build→review→verify；spec 驱动血统
 - **Windsurf**：Cognition 旗下（agents.md 采纳者列表）；VS Code Copilot Chat 9,939★（docs 仓，慢速）
-- **Rules 文件收敛**：.cursor/rules / CLAUDE.md / AGENTS.md 正坍缩为 AGENTS.md 优先（Claude Code 可原地读 AGENTS.md 替代 CLAUDE.md）
+- **Rules 文件收敛**：.cursor/rules / FUSION.md / AGENTS.md 正坍缩为 AGENTS.md 优先（Claude Code 可原地读 AGENTS.md 替代 FUSION.md）
 
 ## 3. 标准与协议（AGENTS.md / MCP / ACP）
 
@@ -88,14 +88,14 @@ GitHub star/pushed_at 实测（2026-11-12）。
 
 ## 8. fusion-code 现状盘点 / Current State
 
-本地代码调查（2026-11-12，read-only）。**单一 Bun 项目**（非 monorepo，根 CLAUDE.md 措辞有误），`@fusion-mlx/fusion-code` v0.5.23，524,693 TS LOC（不含测试+vendor），bun 单文件编译出 70MB 二进制。**AGPL-3.0 衍生自 Anthropic Claude Code**（README.md:864，去品牌 + README:866-876 记录自有增量 + `docs/upstream-provenance.md` 上游痕迹清单；树内残留：`src/services/claudeAiLimits.ts`、`claudemd-parser` 导出、`src/main/antCommands.ts`）。
+本地代码调查（2026-11-12，read-only）。**单一 Bun 项目**（非 monorepo，根 FUSION.md 措辞有误），`@fusion-mlx/fusion-code` v0.5.23，524,693 TS LOC（不含测试+vendor），bun 单文件编译出 70MB 二进制。**AGPL-3.0 衍生自 Anthropic Claude Code**（README.md:864，去品牌 + README:866-876 记录自有增量 + `docs/upstream-provenance.md` 上游痕迹清单；树内残留：`src/services/fusionAiLimits.ts`、`fusionmd-parser` 导出、`src/main/antCommands.ts`）。
 
 ### 8.1 Agent 面
 - 完整终端 agent loop（Ink/React REPL）：query.ts / QueryEngine / Tool / Task
 - **harness 契约一致性是行为级的**（TS 不能 import Python 内核）：`src/__tests__/harness/kernelParity.test.ts` 子进程跑 fusion_harness，4 条镜像契约断言同判 — (1) PermissionEngine deny-first ↔ denied_tools；(2) DANGEROUS_PATTERNS ↔ classifyAllShell；(3) compaction 阈值 3000/2000 ↔ MLX compact；(4) LLMFunnel 预算拦截 ↔ goal checkBudget；内核缺席 CI 安全跳过
 - 权限重装：bashPermissions.ts 93KB + bashSecurity.ts 96.6KB + sandboxAskCheck
 - **60+ 工具**：File*/Bash+PowerShell/Glob/Grep（ripgrep）/web-tree-sitter AST/WebFetch/Todo/Task*/Skill*/**Worktree 工具**/Cron/SendMessage/TeamCreate/**MCP 客户端工具**
-- 子 agent：AgentTool 6 内置（generalPurpose/explore/plan/**verification（反谄媚加固）**/claudeCodeGuide/statuslineSetup）+ 用户自定义目录
+- 子 agent：AgentTool 6 内置（generalPurpose/explore/plan/**verification（反谄媚加固）**/fusionCodeGuide/statuslineSetup）+ 用户自定义目录
 - 会话：persist/resume/save-session/session-pack/checkpoint 全套
 - 超越基础编码：语音 STT、vim 模式、swarms/teams、后台任务、插件（sha256 供应链钉扎）、skills、/review、/security-review、/commit、/fork、proactive、目标+预算
 
@@ -133,7 +133,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 
 | # | 差距 | 证据 | 严重度 |
 |---|---|---|---|
-| C1 | **AGENTS.md 兼容缺失** — 树内残留 claudemd-parser 但无 AGENTS.md 读写；标准已赢（60k+ 项目、20+ 采纳者、Claude Code 原地读） | §3 vs §8.1 | 🔴 |
+| C1 | **AGENTS.md 兼容缺失** — 树内残留 fusionmd-parser 但无 AGENTS.md 读写；标准已赢（60k+ 项目、20+ 采纳者、Claude Code 原地读） | §3 vs §8.1 | 🔴 |
 | C2 | **无云端/异步会话** — 业界收敛 "任务→沙箱→PR→评审"，CLI/桌面/web 可互换前端；fusion-code 只有本地 CLI+project API，无异步会话与 PR 交还 | §4 vs §8.4 | 🔴 |
 | C3 | **web GUI 能力不对等** — web v0.1.0 无 diff/review UI；竞品桌面/web 均含可视 diff 评审（Claude Desktop Dispatch） | §1/§4 vs §8.6 | 🟡 |
 | C4 | **无定时任务/routines** — Claude Code 定时评审/依赖审计、Copilot 事件触发已标配；fusion-code 无 routines 面 | §4/§6 vs §8.6 | 🟡 |
@@ -156,7 +156,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 ### 10.1 演进目标（三阶段）
 
 **阶段一：标准兼容与本地安全（0-3 个月）**
-1. **AGENTS.md 一等支持**（C1）：读 AGENTS.md 替代 CLAUDE.md + 写出（初始化命令生成），rules 文件收敛对齐
+1. **AGENTS.md 一等支持**（C1）：读 AGENTS.md 替代 FUSION.md + 写出（初始化命令生成），rules 文件收敛对齐
 2. **macOS Seatbelt 落地**（C6）：sandbox-adapter 后接 sandbox-exec profile（补 linux-sandbox 之外的本机执行档）
 3. **成本/trace 成链**（C9）：OTel GenAI semconv 成链（tool span→harness funnel→mlx LLM span），cost-tracker 进 run 对象
 
@@ -172,7 +172,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 10. **视频/多模态输入评估**：Kimi Code 视频输入是唯一模态先例 — 结合 fusion-autotest（macOS 应用测试）评估屏幕录制输入
 
 ### 10.2 防线（不能失守的阵地）
-1. **fork 合规与 provenance 纪律**：AGPL-3.0 保持、upstream-provenance.md 持续维护、残留物（claudeAiLimits/antCommands/空 claude-api/）清理或标注 — 法律与工程双底线
+1. **fork 合规与 provenance 纪律**：AGPL-3.0 保持、upstream-provenance.md 持续维护、残留物（fusionAiLimits/antCommands/空 claude-api/）清理或标注 — 法律与工程双底线
 2. **本地优先 + 无遥测**：无 callbacks home 是承诺级卖点；任何新能力（异步会话/routines）不得引入默认外联
 3. **harness 契约一致性**：kernelParity 测试是 fork 不漂移的锚 — 任何权限/压缩/预算改动必须双侧同改同测
 4. **provider 中立**：services/llm 缝不收窄到单端点 — 多模型中立已是业界标配
@@ -182,7 +182,7 @@ GitHub star/pushed_at 实测（2026-11-12）。
 ## Appendix A. 信源
 
 - 终端 agent/IDE/标准/异步/spec/评审：GitHub API 实测（gh api，2026-11-12）：anomalyco/opencode、anthrics/claude-code（原 anthropics）、openai/codex、google-gemini/gemini-cli、OpenHands/OpenHands、aaif-goose/goose、Aider-AI/aider、charmbracelet/crush、github/copilot-cli、MoonshotAI/kimi-code、MoonshotAI/kimi-cli（archived）、zed-industries/zed、microsoft/vscode-copilot-chat、agentsmd/agents.md、modelcontextprotocol/servers、modelcontextprotocol/registry、agentclientprotocol/agent-client-protocol、github/spec-kit、Fission-AI/OpenSpec、BMAD-METHOD（bmad-code-org）、The-PR-Agent/pr-agent
-- 文档实测：code.claude.com/llms.txt 系（memory/sessions/headless/workflows 等）、cursor.com/docs、kiro.dev（含 schema.org 元数据）、agents.md 采纳者列表、swebench.com、CodeRabbit/Greptile 首页
+- 文档实测：code.fusion-code.com/llms.txt 系（memory/sessions/headless/workflows 等）、cursor.com/docs、kiro.dev（含 schema.org 元数据）、agents.md 采纳者列表、swebench.com、CodeRabbit/Greptile 首页
 - 论文：arXiv API（2611.14009、2611.13709、2611.13396、2611.13241、2611.07286、2610.13361、2609.32662、2611.05094、2610.07534、2609.00252、2608.25202、2606.04967、2611.13541、2611.13994）
 - 本地盘点：/Users/dahai/fusion/fusion-code 代码 read-only 调查（package.json、README.md:864-876、src/__tests__/harness/kernelParity.test.ts、src/services/ 等）
 - 不可核已标注：Jules（curl 000）、developers.openai.com/codex（403）、Devin/Cursor/Windsurf/CodeRabbit/Greptile/Antigravity（闭源，仅自述页）、SWE-bench 具体分数（JSON 截断）、copilot-cli 与 coding agent 关系

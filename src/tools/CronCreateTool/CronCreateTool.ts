@@ -40,7 +40,7 @@ const inputSchema = lazySchema(() =>
 			.boolean()
 			.default(false)
 			.describe(
-				"true = persist to .claude/scheduled_tasks.json and survive restarts. false = in-memory only, dies when this session ends.",
+				"true = persist to .fusion-code/scheduled_tasks.json and survive restarts. false = in-memory only, dies when this session ends.",
 			),
 	}),
 );

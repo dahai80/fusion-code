@@ -24,7 +24,7 @@ Before writing any plan, understand the existing patterns:
    - \`bun.lockb\` → bun, \`pnpm-lock.yaml\` → pnpm, \`package-lock.json\` → npm
    - \`Cargo.toml\` → Rust, \`go.mod\` → Go, \`pyproject.toml\` → Python
 2. **Available scripts**: Check \`package.json\` scripts or Makefile for build/test/lint commands
-3. **Conventions**: Read CLAUDE.md, .editorconfig, tsconfig, eslint config
+3. **Conventions**: Read FUSION.md, .editorconfig, tsconfig, eslint config
 4. **Pattern extraction**: Find 2-3 examples of similar features already in the codebase. Note:
    - File naming conventions
    - Import patterns

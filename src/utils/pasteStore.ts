@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { logForDebugging } from "./debug.js";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { isENOENT } from "./errors.js";
 
 const PASTE_STORE_DIR = "paste-cache";
@@ -18,7 +18,7 @@ const PASTE_STORE_DIR = "paste-cache";
  * Get the paste store directory (persistent across sessions).
  */
 function getPasteStoreDir(): string {
-	return join(getClaudeConfigHomeDir(), PASTE_STORE_DIR);
+	return join(getFusionConfigHomeDir(), PASTE_STORE_DIR);
 }
 
 /**

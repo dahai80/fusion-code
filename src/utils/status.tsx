@@ -4,12 +4,12 @@ import type * as React from "react";
 import { color, Text } from "../ink.js";
 import type { MCPServerConnection } from "../services/mcp/index.js";
 import { isInternalBuild } from "../utils/buildConstants.js";
-import { getAccountInformation, isClaudeAISubscriber } from "./auth.js";
+import { getAccountInformation, isFusionAISubscriber } from "./auth.js";
 import {
 	getLargeMemoryFiles,
 	getMemoryFiles,
 	MAX_MEMORY_CHARACTER_COUNT,
-} from "./claudemd.js";
+} from "./projectMd.js";
 import { getDoctorDiagnostic } from "./doctorDiagnostic.js";
 import { isEnvTruthy } from "./envUtils.js";
 import { getDisplayPath } from "./file.js";
@@ -21,7 +21,7 @@ import {
 	toIDEDisplayName,
 } from "./ide.js";
 import {
-	getClaudeAiUserDefaultModelDescription,
+	getFusionAiUserDefaultModelDescription,
 	modelDisplayString,
 } from "./model/model.js";
 import { getAPIProvider } from "./model/providers.js";
@@ -375,8 +375,8 @@ export function buildAPIProviderProperties(): Property[] {
 }
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
 	let modelLabel = modelDisplayString(mainLoopModel);
-	if (mainLoopModel === null && isClaudeAISubscriber()) {
-		const description = getClaudeAiUserDefaultModelDescription();
+	if (mainLoopModel === null && isFusionAISubscriber()) {
+		const description = getFusionAiUserDefaultModelDescription();
 		modelLabel = `${chalk.bold("Default")} ${description}`;
 	}
 	return modelLabel;

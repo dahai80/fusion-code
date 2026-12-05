@@ -211,7 +211,7 @@ All notable changes to fusion-code are documented here.
 
 ## 0.8.38 - 2026-11-28
 
-- **Feat (#366)**: `/checkpoint` file-level snapshot + restore — `create` tars the worktree (minus `.git`/`node_modules`/checkpoint store) to `.claude/checkpoints/<name>.tar` so snapshots work outside git repos; `restore` overlays files from the snapshot, keeps post-checkpoint files on disk, and writes a `pre-restore` backup first so the rollback is itself undoable. Works on non-git worktrees (issue #360 follow-up). Recipe docs for hooks gates added (`docs/hooks-recipes.md`). 5 new tests.
+- **Feat (#366)**: `/checkpoint` file-level snapshot + restore — `create` tars the worktree (minus `.git`/`node_modules`/checkpoint store) to `.fusion-code/checkpoints/<name>.tar` so snapshots work outside git repos; `restore` overlays files from the snapshot, keeps post-checkpoint files on disk, and writes a `pre-restore` backup first so the rollback is itself undoable. Works on non-git worktrees (issue #360 follow-up). Recipe docs for hooks gates added (`docs/hooks-recipes.md`). 5 new tests.
 - **Fix (#369)**: bench runner recorded 0/0 tokens for timed-out tasks — the timeout timer resolved the promise before the `child.exited` handler finished transcript finalization; token accounting now awaits exit finalization (`await exitFinalized`).
 - **Fix (#367)**: held-out verify specs used wrong field names (`expect`/`path`/`all` instead of `stdout`/`test`/`specs`) and were never exercised — new test resolves each H01-H05 spec against a canned correct solution and asserts failure on the untouched fixture.
 - **Docs (#368)**: bench progress report #6 — cost anchoring (`tokensIn`/`tokensOut` per task) and honest scoring methodology.
@@ -285,7 +285,7 @@ All notable changes to fusion-code are documented here.
 
 ## 0.8.21 - 2026-11-24
 
-- **Tests (#323)**: streaming-path coverage for the degraded-emission recovery (#321) — `transformMLXStreamToAnthropic` runs the same `extractToolCallsFromText` pass after the SSE loop, so a `call_<hex>{...}` slip split across two content chunks must recover identically. SSE-simulation test asserts the emitted `tool_use` block and `input_json_delta` payload. Tests only — no source change.
+- **Tests (#323)**: streaming-path coverage for the degraded-emission recovery (#321) — `transformMLXStreamToMessages` runs the same `extractToolCallsFromText` pass after the SSE loop, so a `call_<hex>{...}` slip split across two content chunks must recover identically. SSE-simulation test asserts the emitted `tool_use` block and `input_json_delta` payload. Tests only — no source change.
 - **Bench docs (#324)**: research progress report #3 (2026-11-20 → 11-24) — 27B baseline 17/20 reproduced across two independent runs; #1694 slip anatomy (name-less `call_<hex>{args-only}`, timing simultaneous with concurrent Kimi parse failures); T05 latency root cause (episodic 3x throughput decay, thermal-throttle signature, isolated via engine logs); next: 8B transcript re-run, #1694 server-side capture.
 
 ## 0.8.20 - 2026-11-24
@@ -350,7 +350,7 @@ All notable changes to fusion-code are documented here.
 ## 0.8.6 - 2026-11-20
 
 - **Install one-liner (#276)**: `curl | sh` install script (`install.sh`) with download resume on truncated transfers (#277) and correct `fusion-code-<os>-<arch>` inner-tarball name handling (#278).
-- **Docs (#279)**: CLAUDE.md synced with the shipped v0.6.0-v0.8.5 evolution phases (AGENTS.md context, Seatbelt e2e, OTel GenAI traces, async task sessions, reviewer-agent + routines, web review workbench, spec gate, ACP server, tool tier spec, `fusion team`, release distribution) — stale frontmatter refreshed, docs index extended.
+- **Docs (#279)**: FUSION.md synced with the shipped v0.6.0-v0.8.5 evolution phases (AGENTS.md context, Seatbelt e2e, OTel GenAI traces, async task sessions, reviewer-agent + routines, web review workbench, spec gate, ACP server, tool tier spec, `fusion team`, release distribution) — stale frontmatter refreshed, docs index extended.
 - **Research baseline (#280)**: frozen competitive baseline (`docs/research/benchmark-landscape-2026-11.md`) — three-tier benchmark set, metric definitions, twice-weekly research cadence.
 - **Research report #1 (#281)**: competitor snapshot pinned with evidence (8 products: Claude Code, Codex CLI, Gemini CLI, Amp, opencode, Aider, Goose, Crush); C1-C9 gap x metric matrix; token/tool efficiency baseline script (`benchmarks/token-efficiency-baseline.ts`) over 2,365 real sessions (49,642 turns, 22,431 tool calls, 10.57% tool-error rate; `cache_read_input_tokens = 0` anomaly flagged for investigation).
 
@@ -399,7 +399,7 @@ Phase 1 of the evolution plan (docs/evolution-plan-2026-11.md) — capability ca
 
 ### Added
 
-- AGENTS.md first-class context file support (P1.1, #245): loads in place of CLAUDE.md per directory (first existing wins, never both); `/init` now directs fresh projects to AGENTS.md and offers migration for CLAUDE.md projects.
+- AGENTS.md first-class context file support (P1.1, #245): loads in place of FUSION.md per directory (first existing wins, never both); `/init` now directs fresh projects to AGENTS.md and offers migration for FUSION.md projects.
 - macOS Seatbelt end-to-end verification (P1.2, #246): real `sandbox-exec` probes proving workspace-outside writes are denied and `customConfig.filesystem.allowWrite` scopes work on darwin.
 - OTel GenAI trace chain (P1.3, #247): minimal OTLP/JSON exporter with zero new dependencies — `fusion.turn` / `gen_ai.tool` / `gen_ai.llm` / `fusion.budget.check` spans sharing one `fusion.turn.id`, with token-usage attributes. Default-off via `FUSION_CODE_OTEL_ENDPOINT` (localhost-only); off = byte-identical.
 
@@ -408,7 +408,7 @@ Phase 1 of the evolution plan (docs/evolution-plan-2026-11.md) — capability ca
 ### Fixed
 
 - Repo hygiene after the docs-system adoption (#243): removed `kimi-analysis.md` and `self-improve.md` (deliberately deleted in 0252da36, resurrected by the docs pass) and untracked `ACC_R3.md` (owner working note, stays untracked).
-- `ci/validate_docs.py` default `--skip-dirs` now matches the CI workflow list (adds `logs`, `.ruff_cache`, `.fusion`, `.remember`, `.claude`, `web`, `benchmarks`) so a bare local run reports the same result as CI.
+- `ci/validate_docs.py` default `--skip-dirs` now matches the CI workflow list (adds `logs`, `.ruff_cache`, `.fusion`, `.remember`, `.fusion-code`, `web`, `benchmarks`) so a bare local run reports the same result as CI.
 
 ### Docs
 

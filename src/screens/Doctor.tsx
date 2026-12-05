@@ -5,7 +5,7 @@ import { c as _c } from "react/compiler-runtime";
 import { KeybindingWarnings } from "src/components/KeybindingWarnings.js";
 import { McpParsingWarnings } from "src/components/mcp/McpParsingWarnings.js";
 import { getModelMaxOutputTokens } from "src/utils/context.js";
-import { getClaudeConfigHomeDir } from "src/utils/envUtils.js";
+import { getFusionConfigHomeDir } from "src/utils/envUtils.js";
 import type { SettingSource } from "src/utils/settings/constants.js";
 import { getOriginalCwd } from "../bootstrap/state.js";
 import type { CommandResultDisplay } from "../commands.js";
@@ -122,8 +122,8 @@ export function Doctor(t0) {
 		t5 = () => {
 			getDoctorDiagnostic().then(setDiagnostic);
 			(async () => {
-				const userAgentsDir = join(getClaudeConfigHomeDir(), "agents");
-				const projectAgentsDir = join(getOriginalCwd(), ".claude", "agents");
+				const userAgentsDir = join(getFusionConfigHomeDir(), "agents");
+				const projectAgentsDir = join(getOriginalCwd(), ".fusion-code", "agents");
 				const { activeAgents, allAgents, failedFiles } = agentDefinitions;
 				const [userDirExists, projectDirExists] = await Promise.all([
 					pathExists(userAgentsDir),
@@ -519,21 +519,21 @@ export function Doctor(t0) {
 	let t39;
 	if ($[73] !== contextWarnings) {
 		t39 = contextWarnings &&
-			(contextWarnings.claudeMdWarning ||
+			(contextWarnings.fusionMdWarning ||
 				contextWarnings.agentWarning ||
 				contextWarnings.mcpWarning) && (
 				<Box flexDirection="column">
 					<Text bold={true}>Context Usage Warnings</Text>
-					{contextWarnings.claudeMdWarning && (
+					{contextWarnings.fusionMdWarning && (
 						<>
 							<Text>
 								└{" "}
 								<Text color="warning">
-									{figures.warning} {contextWarnings.claudeMdWarning.message}
+									{figures.warning} {contextWarnings.fusionMdWarning.message}
 								</Text>
 							</Text>
 							<Text>{"  "}└ Files:</Text>
-							{contextWarnings.claudeMdWarning.details.map(_temp16)}
+							{contextWarnings.fusionMdWarning.details.map(_temp16)}
 						</>
 					)}
 					{contextWarnings.agentWarning && (

@@ -24,10 +24,10 @@ type ShellInfo = {
 function detectShell(): ShellInfo | null {
 	const shell = process.env.SHELL || "";
 	const home = homedir();
-	const claudeDir = join(home, ".fusion-code");
+	const fusionDir = join(home, ".fusion-code");
 
 	if (shell.endsWith("/zsh") || shell.endsWith("/zsh.exe")) {
-		const cacheFile = join(claudeDir, "completion.zsh");
+		const cacheFile = join(fusionDir, "completion.zsh");
 		return {
 			name: "zsh",
 			rcFile: join(home, ".zshrc"),
@@ -37,7 +37,7 @@ function detectShell(): ShellInfo | null {
 		};
 	}
 	if (shell.endsWith("/bash") || shell.endsWith("/bash.exe")) {
-		const cacheFile = join(claudeDir, "completion.bash");
+		const cacheFile = join(fusionDir, "completion.bash");
 		return {
 			name: "bash",
 			rcFile: join(home, ".bashrc"),
@@ -48,7 +48,7 @@ function detectShell(): ShellInfo | null {
 	}
 	if (shell.endsWith("/fish") || shell.endsWith("/fish.exe")) {
 		const xdg = process.env.XDG_CONFIG_HOME || join(home, ".config");
-		const cacheFile = join(claudeDir, "completion.fish");
+		const cacheFile = join(fusionDir, "completion.fish");
 		return {
 			name: "fish",
 			rcFile: join(xdg, "fish", "config.fish"),
@@ -134,7 +134,7 @@ export async function setupShellCompletion(theme: ThemeName): Promise<string> {
 }
 
 /**
- * Regenerate cached shell completion scripts in ~/.claude/.
+ * Regenerate cached shell completion scripts in ~/.fusion-code/.
  * Called after `claude update` so completions stay in sync with the new binary.
  */
 export async function regenerateCompletionCache(): Promise<void> {

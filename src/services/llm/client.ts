@@ -100,7 +100,7 @@ export interface LlmClient {
 	): Promise<BetaMessageLike>;
 	// Non-streaming raw response: POST /v1/messages (stream:false), returns
 	// Response + request_id.
-	// For reading rate-limit headers (claudeAiLimits' asResponse() path).
+	// For reading rate-limit headers (fusionAiLimits' asResponse() path).
 	createMessageRaw(
 		params: Record<string, unknown>,
 		opts: MessageRequestOpts,

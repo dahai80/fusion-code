@@ -265,7 +265,7 @@ async function readMLXChunkWithIdleTimeout(
  * Transforms the fusion-mlx SSE stream into Anthropic-format streaming events.
  * Returns an AsyncGenerator yielding AnthropicStreamEvent.
  */
-export async function* transformMLXStreamToAnthropic(
+export async function* transformMLXStreamToMessages(
 	response: Response,
 	model: string,
 	inputTokens?: number,
@@ -847,7 +847,7 @@ export interface AnthropicNonStreamingResponse {
 /**
  * Transforms a fusion-mlx non-streaming response into Anthropic Messages API format.
  */
-export function transformMLXResponseToAnthropic(mlxResponse: {
+export function transformMLXResponseToMessages(mlxResponse: {
 	id: string;
 	model: string;
 	choices: Array<{
@@ -1379,7 +1379,7 @@ function repairToolCallJson(raw: string): string {
 /**
  * Encode AnthropicStreamEvent AsyncGenerator to SSE stream Response.
  */
-export async function encodeStreamToAnthropicSSE(
+export async function encodeStreamToMessagesSSE(
 	stream: AsyncGenerator<AnthropicStreamEvent>,
 	originalResponse: Response,
 ): Promise<Response> {

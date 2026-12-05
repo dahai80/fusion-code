@@ -343,9 +343,9 @@ export const FileWriteTool = buildTool({
 			limit: undefined,
 		});
 
-		// Log when writing to CLAUDE.md
-		if (fullFilePath.endsWith(`${sep}CLAUDE.md`)) {
-			logEvent("fusion_write_claudemd", {});
+		// Log when writing to FUSION.md
+		if (fullFilePath.endsWith(`${sep}FUSION.md`)) {
+			logEvent("fusion_write_fusionmd", {});
 		}
 
 		let gitDiff: ToolUseDiff | undefined;

@@ -541,8 +541,8 @@ export const FileEditTool = buildTool({
 		});
 
 		// 7. Log events
-		if (absoluteFilePath.endsWith(`${sep}CLAUDE.md`)) {
-			logEvent("fusion_write_claudemd", {});
+		if (absoluteFilePath.endsWith(`${sep}FUSION.md`)) {
+			logEvent("fusion_write_fusionmd", {});
 		}
 		countLinesChanged(patch);
 

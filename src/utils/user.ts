@@ -86,9 +86,9 @@ export const getCoreUserData = memoize(
 		if (includeAnalyticsMetadata) {
 			subscriptionType = getSubscriptionType() ?? undefined;
 			rateLimitTier = getRateLimitTier() ?? undefined;
-			if (subscriptionType && config.claudeCodeFirstTokenDate) {
+			if (subscriptionType && config.fusionCodeFirstTokenDate) {
 				const configFirstTokenTime = new Date(
-					config.claudeCodeFirstTokenDate,
+					config.fusionCodeFirstTokenDate,
 				).getTime();
 				if (!Number.isNaN(configFirstTokenTime)) {
 					firstTokenTime = configFirstTokenTime;

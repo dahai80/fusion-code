@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import { userInfo } from "node:os";
 import { fileSuffixForOauthConfig } from "src/constants/oauth.js";
-import { getClaudeConfigHomeDir } from "../envUtils.js";
+import { getFusionConfigHomeDir } from "../envUtils.js";
 import type { SecureStorageData } from "./types.js";
 
 // Suffix distinguishing the OAuth credentials keychain entry from the legacy
@@ -29,10 +29,10 @@ export const CREDENTIALS_SERVICE_SUFFIX = "-credentials";
 export function getMacOsKeychainStorageServiceName(
 	serviceSuffix: string = "",
 ): string {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	// Default when neither the fusion env nor the legacy upstream env is set.
 	const isDefaultDir =
-		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.CLAUDE_CONFIG_DIR;
+		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.FUSION_CONFIG_DIR;
 
 	// Use a hash of the config dir path to create a unique but stable suffix
 	// Only add suffix for non-default directories to maintain backwards compatibility

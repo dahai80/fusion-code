@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-	type ClaudeAILimits,
+	type FusionAILimits,
 	currentLimits,
 	statusListeners,
-} from "../services/claudeAiLimits.js";
+} from "../services/fusionAiLimits.js";
 
-export function useClaudeAiLimits(): ClaudeAILimits {
-	const [limits, setLimits] = useState<ClaudeAILimits>({ ...currentLimits });
+export function useFusionAiLimits(): FusionAILimits {
+	const [limits, setLimits] = useState<FusionAILimits>({ ...currentLimits });
 
 	useEffect(() => {
-		const listener = (newLimits: ClaudeAILimits) => {
+		const listener = (newLimits: FusionAILimits) => {
 			setLimits({ ...newLimits });
 		};
 		statusListeners.add(listener);

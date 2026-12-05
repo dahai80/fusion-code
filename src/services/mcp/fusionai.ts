@@ -7,16 +7,16 @@ import type { ScopedMcpServerConfig } from "./types.js";
 // useManageMCPConnections and mcp/config.ts stays and no-ops against {}.
 // Local MCP servers (.mcp.json, settings, plugins, --mcp-config) unaffected.
 
-export const fetchClaudeAIMcpConfigsIfEligible = memoize(
+export const fetchFusionAIMcpConfigsIfEligible = memoize(
 	async (): Promise<Record<string, ScopedMcpServerConfig>> => ({}),
 );
 
-export function clearClaudeAIMcpConfigsCache(): void {
-	fetchClaudeAIMcpConfigsIfEligible.cache.clear?.();
+export function clearFusionAIMcpConfigsCache(): void {
+	fetchFusionAIMcpConfigsIfEligible.cache.clear?.();
 }
 
 export function markClaudeAiMcpConnected(_name: string): void {}
 
-export function hasClaudeAiMcpEverConnected(_name: string): boolean {
+export function hasFusionAiMcpEverConnected(_name: string): boolean {
 	return false;
 }

@@ -182,7 +182,7 @@ export async function mcpListHandler(): Promise<void> {
 	const { servers: configs } = await getAllMcpConfigs();
 	if (Object.keys(configs).length === 0) {
 		console.log(
-			"No MCP servers configured. Use `claude mcp add` to add a server.",
+			"No MCP servers configured. Use `fusion-code mcp add` to add a server.",
 		);
 	} else {
 		console.log("Checking MCP server health...\n");

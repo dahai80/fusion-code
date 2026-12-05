@@ -131,7 +131,7 @@ export type AttributionState = {
  * Summary of the assistant's contribution for a commit.
  */
 export type AttributionSummary = {
-	claudePercent: number;
+	fusionPercent: number;
 	assistantChars: number;
 	humanChars: number;
 	surfaces: string[];
@@ -493,7 +493,7 @@ export async function calculateCommitAttribution(
 	const surfaces = new Set<string>();
 	const surfaceCounts: Record<string, number> = {};
 
-	let totalClaudeChars = 0;
+	let totalFusionChars = 0;
 	let totalHumanChars = 0;
 
 	// Merge file states from all sessions
@@ -642,16 +642,16 @@ export async function calculateCommitAttribution(
 			surface: result.surface,
 		};
 
-		totalClaudeChars += result.assistantChars;
+		totalFusionChars += result.assistantChars;
 		totalHumanChars += result.humanChars;
 
 		surfaceCounts[result.surface] =
 			(surfaceCounts[result.surface] ?? 0) + result.assistantChars;
 	}
 
-	const totalChars = totalClaudeChars + totalHumanChars;
-	const claudePercent =
-		totalChars > 0 ? Math.round((totalClaudeChars / totalChars) * 100) : 0;
+	const totalChars = totalFusionChars + totalHumanChars;
+	const fusionPercent =
+		totalChars > 0 ? Math.round((totalFusionChars / totalChars) * 100) : 0;
 
 	// Calculate surface breakdown (percentage of total content per surface)
 	const surfaceBreakdown: Record<
@@ -667,8 +667,8 @@ export async function calculateCommitAttribution(
 	return {
 		version: 1,
 		summary: {
-			claudePercent,
-			assistantChars: totalClaudeChars,
+			fusionPercent,
+			assistantChars: totalFusionChars,
 			humanChars: totalHumanChars,
 			surfaces: Array.from(surfaces),
 		},

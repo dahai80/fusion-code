@@ -62,7 +62,7 @@ export FUSION_MLX_BASE_URL="http://192.168.1.10:11432"
 
 **操作被限流**:写操作 50 次/分、执行 50 次/分;API 服务 120 req/min/IP(429)。等待窗口或拆分任务。
 
-**FUSION.rules 没生效**:优先级为 全局 `~/.fusion-code/FUSION.rules` → 项目 `FUSION.rules` → `CLAUDE.md` → `.fusion-code/rules/*.md` → `CLAUDE.local.md`;确认文件位置与 frontmatter(`denied_tools`、`default_template`)写法(见 `FUSION.rules.example`)。
+**FUSION.rules 没生效**:优先级为 全局 `~/.fusion-code/FUSION.rules` → 项目 `FUSION.rules` → `FUSION.md` → `.fusion-code/rules/*.md` → `FUSION.local.md`;确认文件位置与 frontmatter(`denied_tools`、`default_template`)写法(见 `FUSION.rules.example`)。
 
 ## Web 工作台(11482)与服务模式(11441)
 

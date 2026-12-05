@@ -119,7 +119,7 @@ export function getProjectPathForScope(scope: PluginScope): string | undefined {
 }
 
 /**
- * Is this plugin enabled (value === true) in .claude/settings.json?
+ * Is this plugin enabled (value === true) in .fusion-code/settings.json?
  *
  * Distinct from V2 installed_plugins.json scope: that file tracks where a
  * plugin was *installed from*, but the same plugin can also be enabled at
@@ -489,12 +489,12 @@ export async function uninstallPluginOp(
 		// Try to find where the plugin is actually installed to provide a helpful error
 		const { scope: actualScope } = getPluginInstallationFromV2(pluginId);
 		if (actualScope !== scope && installations && installations.length > 0) {
-			// Project scope is special: .claude/settings.json is shared with the team.
+			// Project scope is special: .fusion-code/settings.json is shared with the team.
 			// Point users at the local-override escape hatch instead of --scope project.
 			if (actualScope === "project") {
 				return {
 					success: false,
-					message: `Plugin "${plugin}" is enabled at project scope (.claude/settings.json, shared with your team). To disable just for you: claude plugin disable ${plugin} --scope local`,
+					message: `Plugin "${plugin}" is enabled at project scope (.fusion-code/settings.json, shared with your team). To disable just for you: claude plugin disable ${plugin} --scope local`,
 				};
 			}
 			return {
@@ -673,7 +673,7 @@ export async function setPluginEnabledOp(
 	// different scope, guide the user to the right --scope — UNLESS they're
 	// writing to a higher-precedence scope to override a lower one
 	// (e.g. `disable --scope local` to override a project-enabled plugin
-	// without touching the shared .claude/settings.json).
+	// without touching the shared .fusion-code/settings.json).
 	const SCOPE_PRECEDENCE: Record<InstallableScope, number> = {
 		user: 0,
 		project: 1,
@@ -995,7 +995,7 @@ async function performPluginUpdate({
 
 		// Try to load manifest from plugin directory (for version info)
 		let pluginManifest: PluginManifest | undefined;
-		const manifestPath = join(sourcePath, ".claude-plugin", "plugin.json");
+		const manifestPath = join(sourcePath, ".fusion-plugin", "plugin.json");
 		try {
 			pluginManifest = await loadPluginManifest(
 				manifestPath,

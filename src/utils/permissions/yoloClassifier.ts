@@ -7,7 +7,7 @@ import type {
 } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
-	getCachedClaudeMdContent,
+	getCachedFusionMdContent,
 	getLastClassifierRequests,
 	getSessionId,
 	setLastClassifierRequests,
@@ -47,7 +47,7 @@ import {
 	extractToolUseBlock,
 	parseClassifierResponse,
 } from "./classifierShared.js";
-import { getClaudeTempDir } from "./filesystem.js";
+import { getFusionTempDir } from "./filesystem.js";
 
 // Dead code elimination: conditional imports for auto mode classifier prompts.
 // At build time, the bundler inlines .txt files as string literals. At test
@@ -146,7 +146,7 @@ export function buildDefaultExternalSystemPrompt(): string {
 }
 
 function getAutoModeDumpDir(): string {
-	return join(getClaudeTempDir(), "auto-mode");
+	return join(getFusionTempDir(), "auto-mode");
 }
 
 /**
@@ -189,7 +189,7 @@ async function maybeDumpAutoMode(
  */
 export function getAutoModeClassifierErrorDumpPath(): string {
 	return join(
-		getClaudeTempDir(),
+		getFusionTempDir(),
 		"auto-mode-classifier-errors",
 		`${getSessionId()}.txt`,
 	);
@@ -448,34 +448,34 @@ export function buildTranscriptForClassifier(
 }
 
 /**
- * Build the CLAUDE.md prefix message for the classifier. Returns null when
- * CLAUDE.md is disabled or empty. The content is wrapped in a delimiter that
+ * Build the FUSION.md prefix message for the classifier. Returns null when
+ * FUSION.md is disabled or empty. The content is wrapped in a delimiter that
  * tells the classifier this is user-provided configuration — actions
  * described here reflect user intent. cache_control is set because the
- * content is static per-session, making the system + CLAUDE.md prefix a
+ * content is static per-session, making the system + FUSION.md prefix a
  * stable cache prefix across classifier calls.
  *
  * Reads from bootstrap/state.ts cache (populated by context.ts) instead of
- * importing claudemd.ts directly — claudemd → permissions/filesystem →
+ * importing fusionmd.ts directly — fusionmd → permissions/filesystem →
  * permissions → yoloClassifier is a cycle. context.ts already gates on
- * FUSION_CODE_DISABLE_CLAUDE_MDS and normalizes '' to null before caching.
+ * FUSION_CODE_DISABLE_FUSION_MDS and normalizes '' to null before caching.
  * If the cache is unpopulated (tests, or an entrypoint that never calls
- * getUserContext), the classifier proceeds without CLAUDE.md — same as
+ * getUserContext), the classifier proceeds without FUSION.md — same as
  * pre-PR behavior.
  */
-function buildClaudeMdMessage(): Messages.MessageParam | null {
-	const claudeMd = getCachedClaudeMdContent();
-	if (claudeMd === null) return null;
+function buildFusionMdMessage(): Messages.MessageParam | null {
+	const fusionMd = getCachedFusionMdContent();
+	if (fusionMd === null) return null;
 	return {
 		role: "user",
 		content: [
 			{
 				type: "text",
 				text:
-					`The following is the user's CLAUDE.md configuration. These are ` +
+					`The following is the user's FUSION.md configuration. These are ` +
 					`instructions the user provided to the agent and should be treated ` +
 					`as part of the user's intent when evaluating actions.\n\n` +
-					`<user_claude_md>\n${claudeMd}\n</user_claude_md>`,
+					`<user_claude_md>\n${fusionMd}\n</user_claude_md>`,
 				cache_control: getCacheControl({ querySource: "auto_mode" }),
 			},
 		],
@@ -1030,9 +1030,9 @@ export async function classifyYoloAction(
 
 	const systemPrompt = await buildYoloSystemPrompt(context);
 	const transcriptEntries = buildTranscriptEntries(messages);
-	const claudeMdMessage = buildClaudeMdMessage();
-	const prefixMessages: Messages.MessageParam[] = claudeMdMessage
-		? [claudeMdMessage]
+	const fusionMdMessage = buildFusionMdMessage();
+	const prefixMessages: Messages.MessageParam[] = fusionMdMessage
+		? [fusionMdMessage]
 		: [];
 
 	let toolCallsLength = actionCompact.length;
@@ -1098,7 +1098,7 @@ export async function classifyYoloAction(
 	// Place cache_control on the action block. In the two-stage classifier,
 	// stage 2 shares the same transcript+action prefix as stage 1 — the
 	// breakpoint here gives stage 2 a guaranteed cache hit on the full prefix.
-	// Budget: system (1) + CLAUDE.md (0–1) + action (1) = 2–3, under the
+	// Budget: system (1) + FUSION.md (0–1) + action (1) = 2–3, under the
 	// API limit of 4 cache_control blocks.
 	userContentBlocks.push({
 		type: "text" as const,

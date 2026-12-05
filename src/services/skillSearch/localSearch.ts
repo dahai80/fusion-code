@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 export interface SkillIndex {
 	name: string;
@@ -31,7 +31,7 @@ const SKILL_DIRS = ["skills", "bundled-skills"];
  * Get the list of skill directories to search.
  */
 function getSkillDirectories(): string[] {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	return SKILL_DIRS.map((dir) => join(configDir, dir)).filter((d) =>
 		existsSync(d),
 	);

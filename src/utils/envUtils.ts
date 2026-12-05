@@ -6,7 +6,7 @@ import { join } from "node:path";
 // FUSION_CODE_CONFIG_DIR — cli.tsx set that env at startup, but this function never read it,
 // so all consumers like history/keybindings/fileHistory/memory landed in ~/.fusion-code,
 // and the env override had no effect on the main runtime. Now resolves env > default, consistent with projectApiServer.
-export function getClaudeConfigHomeDir(): string {
+export function getFusionConfigHomeDir(): string {
 	const override = process.env.FUSION_CODE_CONFIG_DIR;
 	const dir =
 		override && override.length > 0
@@ -16,7 +16,7 @@ export function getClaudeConfigHomeDir(): string {
 }
 
 export function getTeamsDir(): string {
-	return join(getClaudeConfigHomeDir(), "teams");
+	return join(getFusionConfigHomeDir(), "teams");
 }
 
 /**

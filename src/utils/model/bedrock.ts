@@ -16,7 +16,7 @@ export function getBedrockConfig(): {
 	const modelId =
 		process.env.FUSION_MODEL ||
 		process.env.AWS_BEDROCK_MODEL ||
-		"anthropic.claude-sonnet-4-20250514";
+		"anthropic.fusion-code-sonnet-4-20250514";
 	const profile = process.env.AWS_PROFILE;
 	logForDebugging(
 		`[Bedrock] region=${region}, modelId=${modelId}, profile=${profile || "(default)"}`,

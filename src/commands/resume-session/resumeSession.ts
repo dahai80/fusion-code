@@ -5,10 +5,10 @@ import type {
 	LocalCommandResult,
 } from "../../types/command.js";
 import type { SessionBookmark } from "../../types/sessionBookmark.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 async function loadBookmarks(): Promise<SessionBookmark[]> {
-	const path = join(getClaudeConfigHomeDir(), "session-bookmarks.json");
+	const path = join(getFusionConfigHomeDir(), "session-bookmarks.json");
 	try {
 		const data = await readFile(path, "utf-8");
 		return JSON.parse(data);

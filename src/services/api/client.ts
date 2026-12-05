@@ -3,8 +3,8 @@ import type { ClientOptions, SdkFetch } from "src/types/messages-protocol.js";
 import {
 	getAnthropicApiKey,
 	getApiKeyFromApiKeyHelper,
-	getClaudeAIOAuthTokens,
-	isClaudeAISubscriber,
+	getFusionAIOAuthTokens,
+	isFusionAISubscriber,
 } from "src/utils/auth.js";
 import {
 	computeCch,
@@ -186,21 +186,21 @@ export async function getAnthropicClient({
 	logForDebugging("[API:auth] OAuth token check starting");
 	logForDebugging("[API:auth] OAuth token check complete");
 
-	if (!isClaudeAISubscriber()) {
+	if (!isFusionAISubscriber()) {
 		await configureApiKeyHeaders(defaultHeaders, getIsNonInteractiveSession());
 	}
 
 	// firstParty: createSeamClient uses resolveSeamEndpoint to resolve baseUrl/apiKey;
 	// OAuth/API key auth headers are injected by the seam's httpClient.buildHeaders (apiKey/authToken).
 	// OAuth subscribers' accessToken is passed through to the seam separately (buildHeaders only recognizes x-api-key/authorization).
-	const oauthTokens = isClaudeAISubscriber()
-		? getClaudeAIOAuthTokens()
+	const oauthTokens = isFusionAISubscriber()
+		? getFusionAIOAuthTokens()
 		: undefined;
 	if (oauthTokens?.accessToken) {
 		defaultHeaders.Authorization = `Bearer ${oauthTokens.accessToken}`;
 	}
 	// Explicit apiKey (non-subscriber) is passed to the seam as an x-api-key fallback.
-	const seamApiKey = isClaudeAISubscriber()
+	const seamApiKey = isFusionAISubscriber()
 		? undefined
 		: apiKey || getAnthropicApiKey();
 	if (seamApiKey) {

@@ -53,8 +53,8 @@ export function detectDeployPlatform(projectDir: string): DeployConfig {
 				buildCommand = "npm run build";
 			}
 
-			if (typeof pkg.claude === "object" && pkg.claude.env) {
-				envVars.push(...Object.keys(pkg.claude.env));
+			if (typeof pkg.fusion === "object" && pkg.fusion.env) {
+				envVars.push(...Object.keys(pkg.fusion.env));
 			}
 		} catch {
 			// skip

@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 import type { ModelUsage } from "../entrypoints/agentSdkTypes.js";
 import { logForDebugging } from "./debug.js";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { errorMessage } from "./errors.js";
 import { getFsImplementation } from "./fsOperations.js";
 import { logError } from "./log.js";
@@ -75,7 +75,7 @@ export type PersistedStatsCache = {
 };
 
 export function getStatsCachePath(): string {
-	return join(getClaudeConfigHomeDir(), STATS_CACHE_FILENAME);
+	return join(getFusionConfigHomeDir(), STATS_CACHE_FILENAME);
 }
 
 function getEmptyCache(): PersistedStatsCache {
@@ -220,7 +220,7 @@ export async function saveStatsCache(
 
 	try {
 		// Ensure the directory exists
-		const configDir = getClaudeConfigHomeDir();
+		const configDir = getFusionConfigHomeDir();
 		try {
 			await fs.mkdir(configDir);
 		} catch {

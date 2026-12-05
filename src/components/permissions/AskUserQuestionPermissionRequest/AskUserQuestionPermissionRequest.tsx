@@ -360,7 +360,7 @@ function AskUserQuestionPermissionRequestBody(t0) {
 
     Questions asked:\n${questionsWithAnswers}`;
 			if (metadataSource) {
-				logEvent("fusion_ask_user_question_respond_to_claude", {
+				logEvent("fusion_ask_user_question_respond_to_fusion", {
 					source:
 						metadataSource as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 					questionCount: questions.length,
@@ -387,7 +387,7 @@ function AskUserQuestionPermissionRequestBody(t0) {
 	} else {
 		t13 = $[39];
 	}
-	const handleRespondToClaude = t13;
+	const handleRespondToFusion = t13;
 	let t14;
 	if (
 		$[40] !== allImageAttachments ||
@@ -692,7 +692,7 @@ Questions asked and answers provided:\n${questionsWithAnswers_0}`;
 			$[90] !== handleCancel ||
 			$[91] !== handleFinishPlanInterview ||
 			$[92] !== handleQuestionAnswer ||
-			$[93] !== handleRespondToClaude ||
+			$[93] !== handleRespondToFusion ||
 			$[94] !== handleTabNext ||
 			$[95] !== handleTabPrev ||
 			$[96] !== hideSubmitTab ||
@@ -725,7 +725,7 @@ Questions asked and answers provided:\n${questionsWithAnswers_0}`;
 						onSubmit={nextQuestion}
 						onTabPrev={handleTabPrev}
 						onTabNext={handleTabNext}
-						onRespondToClaude={handleRespondToClaude}
+						onRespondToFusion={handleRespondToFusion}
 						onFinishPlanInterview={handleFinishPlanInterview}
 						onImagePaste={t23}
 						pastedContents={t24}
@@ -741,7 +741,7 @@ Questions asked and answers provided:\n${questionsWithAnswers_0}`;
 			$[90] = handleCancel;
 			$[91] = handleFinishPlanInterview;
 			$[92] = handleQuestionAnswer;
-			$[93] = handleRespondToClaude;
+			$[93] = handleRespondToFusion;
 			$[94] = handleTabNext;
 			$[95] = handleTabPrev;
 			$[96] = hideSubmitTab;

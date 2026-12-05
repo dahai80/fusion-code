@@ -1,7 +1,7 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import { getInitialMainLoopModel } from "../../bootstrap/state.js";
 import {
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isCodexSubscriber,
 	isMaxSubscriber,
 	isTeamPremiumSubscriber,
@@ -20,7 +20,7 @@ import { getAntModels } from "./antModels.js";
 import { isModelAllowed } from "./modelAllowlist.js";
 import {
 	getCanonicalName,
-	getClaudeAiUserDefaultModelDescription,
+	getFusionAiUserDefaultModelDescription,
 	getDefaultSonnetModel,
 	getDefaultOpusModel,
 	getDefaultHaikuModel,
@@ -58,11 +58,11 @@ export function getDefaultOptionForUser(fastMode = false): ModelOption {
 	}
 
 	// Subscribers
-	if (isClaudeAISubscriber()) {
+	if (isFusionAISubscriber()) {
 		return {
 			value: null,
 			label: "Default (recommended)",
-			description: getClaudeAiUserDefaultModelDescription(fastMode),
+			description: getFusionAiUserDefaultModelDescription(fastMode),
 		};
 	}
 
@@ -251,7 +251,7 @@ function getMaxOpusOption(fastMode = false): ModelOption {
 
 export function getMaxSonnet46_1MOption(): ModelOption {
 	const is3P = getAPIProvider() !== "firstParty";
-	const billingInfo = isClaudeAISubscriber() ? " · Billed as extra usage" : "";
+	const billingInfo = isFusionAISubscriber() ? " · Billed as extra usage" : "";
 	return {
 		value: "sonnet[1m]",
 		label: "Sonnet (1M context)",
@@ -260,7 +260,7 @@ export function getMaxSonnet46_1MOption(): ModelOption {
 }
 
 export function getMaxOpus46_1MOption(fastMode = false): ModelOption {
-	const billingInfo = isClaudeAISubscriber() ? " · Billed as extra usage" : "";
+	const billingInfo = isFusionAISubscriber() ? " · Billed as extra usage" : "";
 	return {
 		value: "opus[1m]",
 		label: "Opus (1M context)",
@@ -431,7 +431,7 @@ function getModelOptionsBase(fastMode = false): ModelOption[] {
 		];
 	}
 
-	if (isClaudeAISubscriber()) {
+	if (isFusionAISubscriber()) {
 		if (isMaxSubscriber() || isTeamPremiumSubscriber()) {
 			// Max and Team Premium users: Opus is default, show Sonnet as alternative
 			const premiumOptions = [getDefaultOptionForUser(fastMode)];

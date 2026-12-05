@@ -17,7 +17,7 @@ When spawning teammates via the Agent tool, choose the \`subagent_type\` based o
 
 - **Read-only agents** (e.g., Explore, Plan) cannot edit or write files. Only assign them research, search, or planning tasks.
 - **Full-capability agents** (e.g., general-purpose) have access to all tools including file editing, writing, and bash. Use these for tasks that require making changes.
-- **Custom agents** defined in \`.claude/agents/\` may have their own tool restrictions.
+- **Custom agents** defined in \`.fusion-code/agents/\` may have their own tool restrictions.
 
 Create a new team to coordinate multiple agents working on a project. Teams have a 1:1 correspondence with task lists (Team = TaskList).
 
@@ -29,8 +29,8 @@ Create a new team to coordinate multiple agents working on a project. Teams have
 \`\`\`
 
 This creates:
-- A team file at \`~/.claude/teams/{team-name}/config.json\`
-- A corresponding task list directory at \`~/.claude/tasks/{team-name}/\`
+- A team file at \`~/.fusion-code/teams/{team-name}/config.json\`
+- A corresponding task list directory at \`~/.fusion-code/tasks/{team-name}/\`
 
 ## Team Workflow
 
@@ -59,13 +59,13 @@ Teammates go idle after every turn—this is normal and expected.
 ## Discovering Team Members
 
 Teammates can read the team config file to discover other team members:
-- **Team config location**: \`~/.claude/teams/{team-name}/config.json\`
+- **Team config location**: \`~/.fusion-code/teams/{team-name}/config.json\`
 
 Always refer to teammates by their NAME for messaging and task assignment.
 
 ## Task List Coordination
 
-Teams share a task list at \`~/.claude/tasks/{team-name}/\`.
+Teams share a task list at \`~/.fusion-code/tasks/{team-name}/\`.
 
 Teammates should:
 1. Check TaskList periodically, especially after completing each task

@@ -13,7 +13,7 @@
 
 export const PREAPPROVED_HOSTS = new Set([
 	// Anthropic
-	"platform.claude.com",
+	"platform.fusion-code.com",
 	"code.fusion-mlx.com",
 	"modelcontextprotocol.io",
 	"github.com/anthropics",

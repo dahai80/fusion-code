@@ -5,7 +5,7 @@ import type {
 	LocalCommandCall,
 	LocalCommandResult,
 } from "../../types/command.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 interface TranscriptHit {
 	sessionId: string;
@@ -54,7 +54,7 @@ export const call: LocalCommandCall = async (args, _context) => {
 
 	console.log(`[history-search] searching transcripts for: "${query}"`);
 	const allHits: TranscriptHit[] = [];
-	const projectsDir = join(getClaudeConfigHomeDir(), "projects");
+	const projectsDir = join(getFusionConfigHomeDir(), "projects");
 
 	if (!existsSync(projectsDir)) {
 		return {

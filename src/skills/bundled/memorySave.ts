@@ -22,10 +22,10 @@ Scan the conversation for extractable patterns. Identify the most valuable/reusa
 
 Ask: "Would this pattern be useful in a different project?"
 
-- **Global** (\`~/.claude/projects/<project>/memory/\`): Generic patterns usable across 2+ projects
+- **Global** (\`~/.fusion-code/projects/<project>/memory/\`): Generic patterns usable across 2+ projects
   - Bash compatibility, LLM API behavior, debugging techniques
   - General tool combinations, cross-platform issues
-- **Project** (\`.claude/memory/\` in current project): Project-specific knowledge
+- **Project** (\`.fusion-code/memory/\` in current project): Project-specific knowledge
   - Quirks of a particular config file, project-specific architecture decisions
   - Internal API patterns, build system specifics
 
@@ -74,7 +74,7 @@ Tell the user what was saved and where.
 - Code structure (readable from the repo)
 - Git history (available via git log)
 - Temporary debugging state
-- Things already in CLAUDE.md or project docs
+- Things already in FUSION.md or project docs
 - Speculation or unverified hypotheses
 
 ## Anti-Patterns

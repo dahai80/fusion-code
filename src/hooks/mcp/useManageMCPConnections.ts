@@ -43,10 +43,10 @@ import {
 	logEvent,
 } from "src/services/analytics/index.js";
 import {
-	dedupClaudeAiMcpServers,
+	dedupFusionAiMcpServers,
 	doesEnterpriseMcpConfigExist,
 	filterMcpServersByPolicy,
-	getClaudeCodeMcpConfigs,
+	getFusionCodeMcpConfigs,
 	isMcpServerDisabled,
 	setMcpServerEnabled,
 } from "src/services/mcp/index.js";
@@ -60,11 +60,11 @@ import {
 	ChannelMessageNotificationSchema,
 	type ChannelPermissionCallbacks,
 	ChannelPermissionNotificationSchema,
-	clearClaudeAIMcpConfigsCache,
+	clearFusionAIMcpConfigsCache,
 	commandBelongsToServer,
 	createChannelPermissionCallbacks,
 	excludeStalePluginClients,
-	fetchClaudeAIMcpConfigsIfEligible,
+	fetchFusionAIMcpConfigsIfEligible,
 	filterMcpToolsByConfig,
 	findChannelEntry,
 	gateChannelServer,
@@ -146,7 +146,7 @@ export function useManageMCPConnections(
 	const store = useAppStateStore();
 	const _authVersion = useAppState((s) => s.authVersion);
 	// Incremented by /reload-plugins (refreshActivePlugins) to pick up newly
-	// enabled plugin MCP servers. getClaudeCodeMcpConfigs() reads loadAllPlugins()
+	// enabled plugin MCP servers. getFusionCodeMcpConfigs() reads loadAllPlugins()
 	// which has been cleared by refreshActivePlugins, so the effects below see
 	// fresh plugin data on re-run.
 	const _pluginReconnectKey = useAppState((s) => s.mcp.pluginReconnectKey);
@@ -483,7 +483,7 @@ export function useManageMCPConnections(
 						}
 					};
 
-					// Channel push: notifications/claude/channel → enqueue().
+					// Channel push: notifications/fusion/channel → enqueue().
 					// Gate decides whether to register the handler; connection stays
 					// up either way (allowedMcpServers controls that).
 					if (feature("KAIROS") || feature("KAIROS_CHANNELS")) {
@@ -526,7 +526,7 @@ export function useManageMCPConnections(
 										const { content, meta } = notification.params;
 										logMCPDebug(
 											client.name,
-											`notifications/claude/channel: ${content.slice(0, 80)}`,
+											`notifications/fusion/channel: ${content.slice(0, 80)}`,
 										);
 										logEvent("fusion_mcp_channel_message", {
 											content_length: content.length,
@@ -548,13 +548,13 @@ export function useManageMCPConnections(
 								);
 								// Permission-reply handler — separate event, separate
 								// capability. Only registers if the server declares
-								// claude/channel/permission (same opt-in check as the send
+								// fusion/channel/permission (same opt-in check as the send
 								// path in interactiveHandler.ts). Server parses the user's
 								// reply and emits {request_id, behavior}; no regex on our
 								// side, text in the general channel can't accidentally match.
 								if (
 									client.capabilities?.experimental?.[
-										"claude/channel/permission"
+										"fusion/channel/permission"
 									] !== undefined
 								) {
 									client.client.setNotificationHandler(
@@ -569,7 +569,7 @@ export function useManageMCPConnections(
 												) ?? false;
 											logMCPDebug(
 												client.name,
-												`notifications/claude/channel/permission: ${request_id} → ${behavior} (${resolved ? "matched pending" : "no pending entry — stale or unknown ID"})`,
+												`notifications/fusion/channel/permission: ${request_id} → ${behavior} (${resolved ? "matched pending" : "no pending entry — stale or unknown ID"})`,
 											);
 										},
 									);
@@ -582,7 +582,7 @@ export function useManageMCPConnections(
 								// the gate says skip but the earlier handler keeps enqueuing.
 								// Map.delete — safe when never registered.
 								client.client.removeNotificationHandler(
-									"notifications/claude/channel",
+									"notifications/fusion/channel",
 								);
 								client.client.removeNotificationHandler(
 									CHANNEL_PERMISSION_METHOD,
@@ -791,7 +791,7 @@ export function useManageMCPConnections(
 		async function initializeServersAsPending() {
 			const { servers: existingConfigs, errors: mcpErrors } = isStrictMcpConfig
 				? { servers: {}, errors: [] }
-				: await getClaudeCodeMcpConfigs(dynamicMcpConfig);
+				: await getFusionCodeMcpConfigs(dynamicMcpConfig);
 			const configs = { ...existingConfigs, ...dynamicMcpConfig };
 
 			// Add MCP errors to plugin errors for UI visibility (deduplicated)
@@ -874,29 +874,29 @@ export function useManageMCPConnections(
 			// Clear claude.ai MCP cache so we fetch fresh configs with current auth
 			// state. This is important when authVersion changes (e.g., after login/
 			// logout). Kick off the fetch now so it overlaps with loadAllPlugins()
-			// inside getClaudeCodeMcpConfigs; it's awaited only at the dedup step.
+			// inside getFusionCodeMcpConfigs; it's awaited only at the dedup step.
 			// Phase 2 below awaits the same promise — no second network call.
-			let claudeaiPromise: Promise<Record<string, ScopedMcpServerConfig>>;
+			let fusionaiPromise: Promise<Record<string, ScopedMcpServerConfig>>;
 			if (isStrictMcpConfig || doesEnterpriseMcpConfigExist()) {
-				claudeaiPromise = Promise.resolve({});
+				fusionaiPromise = Promise.resolve({});
 			} else {
-				clearClaudeAIMcpConfigsCache();
-				claudeaiPromise = fetchClaudeAIMcpConfigsIfEligible();
+				clearFusionAIMcpConfigsCache();
+				fusionaiPromise = fetchFusionAIMcpConfigsIfEligible();
 			}
 
 			// Phase 1: Load Fusion-Code configs. Plugin MCP servers that duplicate a
 			// --mcp-config entry or a claude.ai connector are suppressed here so they
 			// don't connect alongside the connector in Phase 2.
-			const { servers: claudeCodeConfigs, errors: mcpErrors } =
+			const { servers: fusionCodeConfigs, errors: mcpErrors } =
 				isStrictMcpConfig
 					? { servers: {}, errors: [] }
-					: await getClaudeCodeMcpConfigs(dynamicMcpConfig, claudeaiPromise);
+					: await getFusionCodeMcpConfigs(dynamicMcpConfig, fusionaiPromise);
 			if (cancelled) return;
 
 			// Add MCP errors to plugin errors for UI visibility (deduplicated)
 			addErrorsToAppState(setAppState, mcpErrors);
 
-			const configs = { ...claudeCodeConfigs, ...dynamicMcpConfig };
+			const configs = { ...fusionCodeConfigs, ...dynamicMcpConfig };
 
 			// Start connecting to Fusion-Code servers (don't wait - runs concurrently with Phase 2)
 			// Filter out disabled servers to avoid unnecessary connection attempts
@@ -914,31 +914,31 @@ export function useManageMCPConnections(
 			});
 
 			// Phase 2: Await claude.ai configs (started above; memoized — no second fetch)
-			let claudeaiConfigs: Record<string, ScopedMcpServerConfig> = {};
+			let fusionaiConfigs: Record<string, ScopedMcpServerConfig> = {};
 			if (!isStrictMcpConfig) {
-				claudeaiConfigs = filterMcpServersByPolicy(
-					await claudeaiPromise,
+				fusionaiConfigs = filterMcpServersByPolicy(
+					await fusionaiPromise,
 				).allowed;
 				if (cancelled) return;
 
 				// Suppress claude.ai connectors that duplicate an enabled manual server.
 				// Keys never collide (`slack` vs `claude.ai Slack`) so the merge below
 				// won't catch this — need content-based dedup by URL signature.
-				if (Object.keys(claudeaiConfigs).length > 0) {
-					const { servers: dedupedClaudeAi } = dedupClaudeAiMcpServers(
-						claudeaiConfigs,
+				if (Object.keys(fusionaiConfigs).length > 0) {
+					const { servers: dedupedFusionAi } = dedupFusionAiMcpServers(
+						fusionaiConfigs,
 						configs,
 					);
-					claudeaiConfigs = dedupedClaudeAi;
+					fusionaiConfigs = dedupedFusionAi;
 				}
 
-				if (Object.keys(claudeaiConfigs).length > 0) {
+				if (Object.keys(fusionaiConfigs).length > 0) {
 					// Add claude.ai servers as pending immediately so they show up in UI
 					setAppState((prevState) => {
 						const existingServerNames = new Set(
 							prevState.mcp.clients.map((c) => c.name),
 						);
-						const newClients = Object.entries(claudeaiConfigs)
+						const newClients = Object.entries(fusionaiConfigs)
 							.filter(([name]) => !existingServerNames.has(name))
 							.map(([name, config]) => ({
 								name,
@@ -958,14 +958,14 @@ export function useManageMCPConnections(
 					});
 
 					// Now start connecting (only enabled servers)
-					const enabledClaudeaiConfigs = Object.fromEntries(
-						Object.entries(claudeaiConfigs).filter(
+					const enabledFusionaiConfigs = Object.fromEntries(
+						Object.entries(fusionaiConfigs).filter(
 							([name]) => !isMcpServerDisabled(name),
 						),
 					);
 					getMcpToolsCommandsAndResources(
 						onConnectionAttempt,
-						enabledClaudeaiConfigs,
+						enabledFusionaiConfigs,
 					).catch((error) => {
 						logMCPError(
 							"useManageMcpConnections",
@@ -976,14 +976,14 @@ export function useManageMCPConnections(
 			}
 
 			// Log server counts after both phases complete
-			const allConfigs = { ...configs, ...claudeaiConfigs };
+			const allConfigs = { ...configs, ...fusionaiConfigs };
 			const counts = {
 				enterprise: 0,
 				global: 0,
 				project: 0,
 				user: 0,
 				plugin: 0,
-				claudeai: 0,
+				fusionai: 0,
 			};
 			// Ant-only: collect stdio command basenames to correlate with RSS/FPS
 			// metrics. Stdio servers like rust-analyzer can be heavy and we want to
@@ -995,7 +995,7 @@ export function useManageMCPConnections(
 				else if (serverConfig.scope === "project") counts.project++;
 				else if (serverConfig.scope === "local") counts.user++;
 				else if (serverConfig.scope === "dynamic") counts.plugin++;
-				else if (serverConfig.scope === "claudeai") counts.claudeai++;
+				else if (serverConfig.scope === "fusionai") counts.fusionai++;
 
 				if (
 					process.env.USER_TYPE === "ant" &&

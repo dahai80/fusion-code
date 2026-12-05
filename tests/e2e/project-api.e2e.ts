@@ -92,7 +92,7 @@ async function wsCollect(
 test.beforeAll(async () => {
 	await mkdir(TEST_CWD, { recursive: true });
 	await writeFile(
-		`${TEST_CWD}/CLAUDE.md`,
+		`${TEST_CWD}/FUSION.md`,
 		"---\ndescription: E2E project\n---\n\nE2E instructions",
 	);
 });
@@ -123,10 +123,10 @@ test("GET /api/project/context returns project files", async ({ request }) => {
 	const data = await res.json();
 	expect(data.cwd).toBe(TEST_CWD);
 	expect(Array.isArray(data.files)).toBe(true);
-	const claudeMd = data.files.find(
-		(f: { path: string }) => f.path === `${TEST_CWD}/CLAUDE.md`,
+	const fusionMd = data.files.find(
+		(f: { path: string }) => f.path === `${TEST_CWD}/FUSION.md`,
 	);
-	expect(claudeMd?.type).toBe("Project");
+	expect(fusionMd?.type).toBe("Project");
 });
 
 test("GET /api/projects returns list", async ({ request }) => {

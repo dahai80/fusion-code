@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getSessionId } from "../bootstrap/state.js";
 import { logForDebugging } from "./debug.js";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { errorMessage, getErrnoCode } from "./errors.js";
 import { getPlatform } from "./platform.js";
 
@@ -14,7 +14,7 @@ let sessionEnvScript: string | null | undefined;
 
 export async function getSessionEnvDirPath(): Promise<string> {
 	const sessionEnvDir = join(
-		getClaudeConfigHomeDir(),
+		getFusionConfigHomeDir(),
 		"session-env",
 		getSessionId(),
 	);
