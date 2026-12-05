@@ -105,6 +105,21 @@ class FusionCodeExternal(BaseAgent):
         # (model, adapter) derived instance when an adapter is configured.
         adapter_path = os.environ.get("FUSION_CODE_TB2_ADAPTER")
         if adapter_path:
+            # Fail fast on model/adapter mismatch: the adapter's training
+            # base is the parent directory name of the adapter path
+            # (adapters/<BASE>/adapt-*), and FUSION_CODE_TB2_MODEL must be
+            # that base. A mismatch (e.g. 8B LoRA + default 27B) produces
+            # a shape-mismatch engine error and an OPEN circuit breaker
+            # that voids every trial in the run (observed 2026-12-05).
+            expected_model = Path(adapter_path).resolve().parent.name
+            actual_model = env["FUSION_MODEL"]
+            if actual_model != expected_model:
+                raise SystemExit(
+                    f"model/adapter mismatch: FUSION_CODE_TB2_MODEL="
+                    f"{actual_model!r} but adapter {adapter_path!r} was "
+                    f"trained on base {expected_model!r}; pass "
+                    f"MODEL={expected_model}"
+                )
             env["FUSION_CODE_ADAPTERS"] = adapter_path
             logger.info("adapter arm: FUSION_CODE_ADAPTERS=%s", adapter_path)
         # #472 guidelines gate arm: inject mined procedural guidelines into
