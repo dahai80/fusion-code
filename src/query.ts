@@ -1484,7 +1484,7 @@ async function* queryLoop(
 			// error → hook blocking → retry → error → …
 			if (lastMessage?.isApiErrorMessage) {
 				void executeStopFailureHooks(lastMessage, toolUseContext);
-				return { reason: "completed" };
+				return { reason: "api_error" };
 			}
 
 			// Tool-call-as-text recovery (small local models): Qwen-class models
