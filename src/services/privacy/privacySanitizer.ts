@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 const PRIVACY_CONFIG_FILE = "privacy.json";
 
@@ -26,7 +26,7 @@ const DEFAULT_CONFIG: PrivacyConfig = {
 };
 
 function getConfigPath(): string {
-	return join(getClaudeConfigHomeDir(), PRIVACY_CONFIG_FILE);
+	return join(getFusionConfigHomeDir(), PRIVACY_CONFIG_FILE);
 }
 
 export function loadPrivacyConfig(): PrivacyConfig {

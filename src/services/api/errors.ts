@@ -16,9 +16,9 @@ import type {
 } from "src/types/message.js";
 import {
 	getAnthropicApiKeyWithSource,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	getOauthAccountInfo,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 } from "src/utils/auth.js";
 import {
 	createAssistantAPIErrorMessage,
@@ -44,10 +44,10 @@ import {
 	logEvent,
 } from "../analytics/index.js";
 import {
-	type ClaudeAILimits,
+	type FusionAILimits,
 	getRateLimitErrorMessage,
 	type OverageDisabledReason,
-} from "../claudeAiLimits.js";
+} from "../fusionAiLimits.js";
 import {
 	isApiErrorLike,
 	isConnectionErrorLike,
@@ -473,7 +473,7 @@ export function getAssistantMessageFromError(
 	if (
 		isApiErrorLike(error) &&
 		error.status === 429 &&
-		shouldProcessRateLimits(isClaudeAISubscriber())
+		shouldProcessRateLimits(isFusionAISubscriber())
 	) {
 		// Check if this is the new API with multiple rate limit headers
 		const rateLimitType = error.headers?.get?.(
@@ -487,7 +487,7 @@ export function getAssistantMessageFromError(
 		// If we have the new headers, use the new message generation
 		if (rateLimitType || overageStatus) {
 			// Build limits object from error headers to determine the appropriate message
-			const limits: ClaudeAILimits = {
+			const limits: FusionAILimits = {
 				status: "rejected",
 				unifiedRateLimitFallbackAvailable: false,
 				isUsingOverage: false,
@@ -749,7 +749,7 @@ export function getAssistantMessageFromError(
 
 	// Check for invalid model name error for subscription users trying to use Opus
 	if (
-		isClaudeAISubscriber() &&
+		isFusionAISubscriber() &&
 		isApiErrorLike(error) &&
 		error.status === 400 &&
 		error.message.toLowerCase().includes("invalid model name") &&
@@ -810,9 +810,9 @@ export function getAssistantMessageFromError(
 		if (
 			source === "FUSION_CLIENT_KEY" &&
 			process.env.FUSION_CLIENT_KEY &&
-			!isClaudeAISubscriber()
+			!isFusionAISubscriber()
 		) {
-			const hasStoredOAuth = getClaudeAIOAuthTokens()?.accessToken != null;
+			const hasStoredOAuth = getFusionAIOAuthTokens()?.accessToken != null;
 			// Not 'authentication_failed' — that triggers VS Code's showLogin(), but
 			// login can't fix this (approved env var keeps overriding OAuth). The fix
 			// is configuration-based (unset the var), so invalid_request is correct.

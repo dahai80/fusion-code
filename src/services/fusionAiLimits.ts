@@ -1,5 +1,5 @@
 import isEqual from "lodash-es/isEqual.js";
-import { isClaudeAISubscriber } from "../utils/auth.js";
+import { isFusionAISubscriber } from "../utils/auth.js";
 import { getGlobalConfig, saveGlobalConfig } from "../utils/config.js";
 import { logError } from "../utils/log.js";
 import type { AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from "./analytics/index.js";
@@ -108,7 +108,7 @@ export type OverageDisabledReason =
 	| "no_limits_configured" // No overage limits configured for account
 	| "unknown"; // Unknown reason, should not happen
 
-export type ClaudeAILimits = {
+export type FusionAILimits = {
 	status: QuotaStatus;
 	// unifiedRateLimitFallbackAvailable is currently used to warn users that set
 	// their model to Opus whenever they are about to run out of quota. It does
@@ -125,7 +125,7 @@ export type ClaudeAILimits = {
 };
 
 // Exported for testing only
-export let currentLimits: ClaudeAILimits = {
+export let currentLimits: FusionAILimits = {
 	status: "allowed",
 	unifiedRateLimitFallbackAvailable: false,
 	isUsingOverage: false,
@@ -167,10 +167,10 @@ function extractRawUtilization(headers: globalThis.Headers): RawUtilization {
 	return result;
 }
 
-type StatusChangeListener = (limits: ClaudeAILimits) => void;
+type StatusChangeListener = (limits: FusionAILimits) => void;
 export const statusListeners: Set<StatusChangeListener> = new Set();
 
-export function emitStatusChange(limits: ClaudeAILimits) {
+export function emitStatusChange(limits: FusionAILimits) {
 	currentLimits = limits;
 	statusListeners.forEach((listener) => {
 		listener(limits);
@@ -179,7 +179,7 @@ export function emitStatusChange(limits: ClaudeAILimits) {
 		(limits.resetsAt ? limits.resetsAt - Date.now() / 1000 : 0) / (60 * 60),
 	);
 
-	logEvent("fusion_claudeai_limits_status_changed", {
+	logEvent("fusion_fusionai_limits_status_changed", {
 		status:
 			limits.status as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		unifiedRateLimitFallbackAvailable: limits.unifiedRateLimitFallbackAvailable,
@@ -189,12 +189,12 @@ export function emitStatusChange(limits: ClaudeAILimits) {
 
 /**
  * Check if early warning should be triggered based on surpassed-threshold header.
- * Returns ClaudeAILimits if a threshold was surpassed, null otherwise.
+ * Returns FusionAILimits if a threshold was surpassed, null otherwise.
  */
 function getHeaderBasedEarlyWarning(
 	headers: globalThis.Headers,
 	unifiedRateLimitFallbackAvailable: boolean,
-): ClaudeAILimits | null {
+): FusionAILimits | null {
 	// Check each claim type for surpassed threshold header
 	for (const [claimAbbrev, rateLimitType] of Object.entries(
 		EARLY_WARNING_CLAIM_MAP,
@@ -235,13 +235,13 @@ function getHeaderBasedEarlyWarning(
 /**
  * Check if time-relative early warning should be triggered for a rate limit type.
  * Fallback when server doesn't send surpassed-threshold header.
- * Returns ClaudeAILimits if thresholds are exceeded, null otherwise.
+ * Returns FusionAILimits if thresholds are exceeded, null otherwise.
  */
 function getTimeRelativeEarlyWarning(
 	headers: globalThis.Headers,
 	config: EarlyWarningConfig,
 	unifiedRateLimitFallbackAvailable: boolean,
-): ClaudeAILimits | null {
+): FusionAILimits | null {
 	const { rateLimitType, claimAbbrev, windowSeconds, thresholds } = config;
 
 	const utilizationHeader = headers.get(
@@ -286,7 +286,7 @@ function getTimeRelativeEarlyWarning(
 function getEarlyWarningFromHeaders(
 	headers: globalThis.Headers,
 	unifiedRateLimitFallbackAvailable: boolean,
-): ClaudeAILimits | null {
+): FusionAILimits | null {
 	// Try header-based detection first (preferred when API sends the header)
 	const headerBasedWarning = getHeaderBasedEarlyWarning(
 		headers,
@@ -314,7 +314,7 @@ function getEarlyWarningFromHeaders(
 
 function computeNewLimitsFromHeaders(
 	headers: globalThis.Headers,
-): ClaudeAILimits {
+): FusionAILimits {
 	const status =
 		(headers.get("anthropic-ratelimit-unified-status") as QuotaStatus) ||
 		"allowed";
@@ -394,13 +394,13 @@ export function extractQuotaStatusFromHeaders(
 	headers: globalThis.Headers,
 ): void {
 	// Check if we need to process rate limits
-	const isSubscriber = isClaudeAISubscriber();
+	const isSubscriber = isFusionAISubscriber();
 
 	if (!shouldProcessRateLimits(isSubscriber)) {
 		// If we have any rate limit state, clear it
 		rawUtilization = {};
 		if (currentLimits.status !== "allowed" || currentLimits.resetsAt) {
-			const defaultLimits: ClaudeAILimits = {
+			const defaultLimits: FusionAILimits = {
 				status: "allowed",
 				unifiedRateLimitFallbackAvailable: false,
 				isUsingOverage: false,

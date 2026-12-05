@@ -47,7 +47,7 @@ import {
 // real memdir loaded in an isolated test entry (different init order than the
 // production entry) throws a TDZ. But the builder imports getUnameSR from
 // prompts.ts, whose own import graph is huge (src/commands.js, exploreAgent,
-// claudemd...) and statically binds memdir's OTHER exports (buildMemoryPrompt,
+// fusionmd...) and statically binds memdir's OTHER exports (buildMemoryPrompt,
 // buildMemoryLines, ...). bun validates mock-module bindings at link time, so a
 // partial mock throws "Export named 'buildMemoryPrompt' not found". Providing
 // the full surface keeps the link satisfied while short-circuiting the TDZ +
@@ -56,9 +56,9 @@ import {
 let mockMemoryPrompt = "";
 // Mock the 7 tool-const modules the builder imports. The builder uses ONLY the
 // *_TOOL_NAME string consts from these, but FileReadTool/prompt.ts transitively
-// pulls pdfUtils -> model -> auth -> ... -> builtInAgents -> claudeCodeGuideAgent,
+// pulls pdfUtils -> model -> auth -> ... -> builtInAgents -> fusionCodeGuideAgent,
 // which closes a cycle back to FileReadTool/prompt mid-init (TDZ at
-// claudeCodeGuideAgent.ts:113). The production entry resolves this via cli.tsx
+// fusionCodeGuideAgent.ts:113). The production entry resolves this via cli.tsx
 // load order; no practical subset of app-graph mocks severs it. Stubbing the
 // tool-const modules at the source cuts the chain — the builder gets its const
 // values, the heavy graph never loads. Full export surfaces are stubbed to
@@ -80,8 +80,8 @@ mock.module("../../tools/FileWriteTool/prompt.js", () => ({
 }));
 mock.module("../../tools/FileEditTool/constants.js", () => ({
 	FILE_EDIT_TOOL_NAME: "Edit",
-	CLAUDE_FOLDER_PERMISSION_PATTERN: "/.claude/**",
-	GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN: "~/.claude/**",
+	CLAUDE_FOLDER_PERMISSION_PATTERN: "/.fusion-code/**",
+	GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN: "~/.fusion-code/**",
 	FILE_UNEXPECTEDLY_MODIFIED_ERROR: "",
 }));
 mock.module("../../tools/GlobTool/prompt.js", () => ({
@@ -142,9 +142,9 @@ mock.module("../../memdir/memdir.js", () => ({
 }));
 
 // Mock prompts.ts to a stub getUnameSR. prompts.ts is a giant hub (imports
-// src/commands.js, exploreAgent, claudeCodeGuideAgent, the full tool registry)
+// src/commands.js, exploreAgent, fusionCodeGuideAgent, the full tool registry)
 // whose load order TDZs the tool-const cycle (FILE_READ_TOOL_NAME referenced
-// before init in claudeCodeGuideAgent.ts:113). The production entry resolves
+// before init in fusionCodeGuideAgent.ts:113). The production entry resolves
 // that cycle early via cli.tsx; an isolated test entry that first imports the
 // builder resolves it in a different order and crashes. Stubbing prompts.ts
 // means its whole graph never loads -> no TDZ. The builder only needs

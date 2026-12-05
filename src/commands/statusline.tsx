@@ -13,7 +13,7 @@ const statusline = {
 	allowedTools: [
 		AGENT_TOOL_NAME,
 		"Read(~/**)",
-		"Edit(~/.claude/settings.json)",
+		"Edit(~/.fusion-code/settings.json)",
 	],
 	source: "builtin",
 	disableNonInteractive: true,

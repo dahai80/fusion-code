@@ -8,7 +8,7 @@
 import { getMainLoopModelOverride } from "../../bootstrap/state.js";
 import {
 	getSubscriptionType,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isMaxSubscriber,
 	isProSubscriber,
 	isTeamPremiumSubscriber,
@@ -230,7 +230,7 @@ export function getDefaultMainLoopModel(): ModelName {
 /**
  * Pure string-match that strips date/provider suffixes from a first-party model
  * name. Input must already be a 1P-format ID (e.g. 'claude-3-7-sonnet-20250219',
- * 'us.anthropic.claude-opus-4-6-v1:0'). Does not touch settings, so safe at
+ * 'us.anthropic.fusion-code-opus-4-6-v1:0'). Does not touch settings, so safe at
  * module top-level (see MODEL_COSTS in modelCost.ts).
  */
 export function firstPartyNameToCanonical(name: ModelName): ModelShortName {
@@ -300,7 +300,7 @@ export function firstPartyNameToCanonical(name: ModelName): ModelShortName {
 
 /**
  * Maps a full model string to a shorter canonical version that's unified across 1P and 3P providers.
- * For example, 'claude-3-5-haiku-20241022' and 'us.anthropic.claude-3-5-haiku-20241022-v1:0'
+ * For example, 'claude-3-5-haiku-20241022' and 'us.anthropic.fusion-code-3-5-haiku-20241022-v1:0'
  * would both be mapped to 'claude-3-5-haiku'.
  * @param fullModelName The full model name (e.g., 'claude-3-5-haiku-20241022')
  * @returns The short name (e.g., 'claude-3-5-haiku') if found, or the original name if no mapping exists
@@ -312,7 +312,7 @@ export function getCanonicalName(fullModelName: ModelName): ModelShortName {
 }
 
 // @[MODEL LAUNCH]: Update the default model description strings shown to users.
-export function getClaudeAiUserDefaultModelDescription(
+export function getFusionAiUserDefaultModelDescription(
 	fastMode = false,
 ): string {
 	if (isCodexSubscriber()) {
@@ -357,7 +357,7 @@ export function isOpus1mMergeEnabled(): boolean {
 	// isProSubscriber() returns false for such users and the merge leaks
 	// opus[1m] into the model dropdown — the API then rejects it with a
 	// misleading "rate limit reached" error.
-	if (isClaudeAISubscriber() && getSubscriptionType() === null) {
+	if (isFusionAISubscriber() && getSubscriptionType() === null) {
 		return false;
 	}
 	return true;
@@ -606,8 +606,8 @@ export function modelDisplayString(model: ModelSetting): string {
 	if (model === null) {
 		if (process.env.USER_TYPE === "ant") {
 			return `Default for Ants (${renderDefaultModelSetting(getDefaultMainLoopModelSetting())})`;
-		} else if (isClaudeAISubscriber()) {
-			return `Default (${getClaudeAiUserDefaultModelDescription()})`;
+		} else if (isFusionAISubscriber()) {
+			return `Default (${getFusionAiUserDefaultModelDescription()})`;
 		}
 		return `Default (${getDefaultMainLoopModel()})`;
 	}

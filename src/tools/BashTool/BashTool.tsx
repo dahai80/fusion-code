@@ -53,7 +53,7 @@ import {
 } from "../../utils/fileHistory.js";
 import { truncate } from "../../utils/format.js";
 import { getFsImplementation } from "../../utils/fsOperations.js";
-import { extractClaudeCodeHints } from "../../utils/fusionCodeHints.js";
+import { extractFusionCodeHints } from "../../utils/fusionCodeHints.js";
 import { lazySchema } from "../../utils/lazySchema.js";
 import { expandPath } from "../../utils/path.js";
 import type { PermissionResult } from "../../utils/permissions/PermissionResult.js";
@@ -1122,11 +1122,11 @@ export const BashTool = buildTool({
 
 		// Fusion-Code hints protocol: CLIs/SDKs gated on CLAUDECODE=1 emit a
 		// `<claude-code-hint />` tag to stderr (merged into stdout here). Scan,
-		// record for useClaudeCodeHintRecommendation to surface, then strip
+		// record for useFusionCodeHintRecommendation to surface, then strip
 		// so the model never sees the tag — a zero-token side channel.
 		// Stripping runs unconditionally (subagent output must stay clean too);
 		// only the dialog recording is main-thread-only.
-		const extracted = extractClaudeCodeHints(strippedStdout, input.command);
+		const extracted = extractFusionCodeHints(strippedStdout, input.command);
 		strippedStdout = extracted.stripped;
 		if (isMainThread && extracted.hints.length > 0) {
 			for (const hint of extracted.hints) maybeRecordPluginHint(hint);

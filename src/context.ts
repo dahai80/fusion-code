@@ -1,16 +1,16 @@
 import { feature } from "bun:bundle";
 import memoize from "lodash-es/memoize.js";
 import {
-	getAdditionalDirectoriesForClaudeMd,
-	setCachedClaudeMdContent,
+	getAdditionalDirectoriesForFusionMd,
+	setCachedFusionMdContent,
 } from "./bootstrap/state.js";
 import { getLocalISODate } from "./constants/common.js";
 import { asyncMemoize } from "./utils/asyncMemoize.js";
 import {
 	filterInjectedMemoryFiles,
-	getClaudeMds,
+	getFusionMds,
 	getMemoryFiles,
-} from "./utils/claudemd.js";
+} from "./utils/projectMd.js";
 import { logForDiagnosticsNoPII } from "./utils/diagLogs.js";
 import { isBareMode, isEnvTruthy } from "./utils/envUtils.js";
 import { execFileNoThrow } from "./utils/execFileNoThrow.js";
@@ -160,30 +160,30 @@ export const getUserContext = memoize(
 		const startTime = Date.now();
 		logForDiagnosticsNoPII("info", "user_context_started");
 
-		// FUSION_CODE_DISABLE_CLAUDE_MDS: hard off, always.
+		// FUSION_CODE_DISABLE_FUSION_MDS: hard off, always.
 		// --bare: skip auto-discovery (cwd walk), BUT honor explicit --add-dir.
 		// --bare means "skip what I didn't ask for", not "ignore what I asked for".
-		const shouldDisableClaudeMd =
-			isEnvTruthy(process.env.FUSION_CODE_DISABLE_CLAUDE_MDS) ||
-			(isBareMode() && getAdditionalDirectoriesForClaudeMd().length === 0);
+		const shouldDisableFusionMd =
+			isEnvTruthy(process.env.FUSION_CODE_DISABLE_FUSION_MDS) ||
+			(isBareMode() && getAdditionalDirectoriesForFusionMd().length === 0);
 		// Await the async I/O (readFile/readdir directory walk) so the event
 		// loop yields naturally at the first fs.readFile.
-		const claudeMd = shouldDisableClaudeMd
+		const fusionMd = shouldDisableFusionMd
 			? null
-			: getClaudeMds(filterInjectedMemoryFiles(await getMemoryFiles()));
+			: getFusionMds(filterInjectedMemoryFiles(await getMemoryFiles()));
 		// Cache for the auto-mode classifier (yoloClassifier.ts reads this
-		// instead of importing claudemd.ts directly, which would create a
+		// instead of importing fusionmd.ts directly, which would create a
 		// cycle through permissions/filesystem → permissions → yoloClassifier).
-		setCachedClaudeMdContent(claudeMd || null);
+		setCachedFusionMdContent(fusionMd || null);
 
 		logForDiagnosticsNoPII("info", "user_context_completed", {
 			duration_ms: Date.now() - startTime,
-			claudemd_length: claudeMd?.length ?? 0,
-			claudemd_disabled: Boolean(shouldDisableClaudeMd),
+			fusionmd_length: fusionMd?.length ?? 0,
+			fusionmd_disabled: Boolean(shouldDisableFusionMd),
 		});
 
 		return {
-			...(claudeMd && { claudeMd }),
+			...(fusionMd && { fusionMd }),
 			currentDate: `Today's date is ${getLocalISODate()}.`,
 		};
 	},

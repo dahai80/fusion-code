@@ -5,17 +5,17 @@ import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { BundledSkillDefinition } from "../../skills/bundledSkills.js";
 import type { ToolUseContext } from "../../Tool.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { registerBuiltinPlugin } from "../builtinPlugins.js";
 
 const UIPRO_SKILL_DIR = join(
-	getClaudeConfigHomeDir(),
+	getFusionConfigHomeDir(),
 	"skills",
 	"ui-ux-pro-max",
 );
 const UIPRO_CLAUDE_DIR = join(
 	process.env.HOME || "",
-	".claude",
+	".fusion-code",
 	"skills",
 	"ui-ux-pro-max",
 );
@@ -29,7 +29,7 @@ export function isUiproInstalled(): boolean {
 	);
 }
 
-function installFromClaudeDir(): boolean {
+function installFromFusionDir(): boolean {
 	if (!existsSync(join(UIPRO_CLAUDE_DIR, "SKILL.md"))) return false;
 	try {
 		mkdirSync(UIPRO_SKILL_DIR, { recursive: true });
@@ -40,7 +40,7 @@ function installFromClaudeDir(): boolean {
 		return true;
 	} catch (e) {
 		logForDebugging(
-			`[Plugin:uipro] copy from .claude failed: ${e instanceof Error ? e.message : String(e)}`,
+			`[Plugin:uipro] copy from .fusion-code failed: ${e instanceof Error ? e.message : String(e)}`,
 		);
 		return false;
 	}
@@ -73,7 +73,7 @@ function ensureUiproInstalled(): boolean {
 	if (isUiproInstalled()) return true;
 	logForDebugging("[Plugin:uipro] skill not found, attempting auto-install...");
 
-	if (installFromClaudeDir()) return true;
+	if (installFromFusionDir()) return true;
 
 	if (installFromNpm()) return true;
 

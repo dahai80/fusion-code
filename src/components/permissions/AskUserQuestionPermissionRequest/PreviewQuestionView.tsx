@@ -44,7 +44,7 @@ type Props = {
 	onCancel: () => void;
 	onTabPrev?: () => void;
 	onTabNext?: () => void;
-	onRespondToClaude: () => void;
+	onRespondToFusion: () => void;
 	onFinishPlanInterview: () => void;
 };
 
@@ -67,7 +67,7 @@ export function PreviewQuestionView({
 	onCancel,
 	onTabPrev,
 	onTabNext,
-	onRespondToClaude,
+	onRespondToFusion,
 	onFinishPlanInterview,
 }: Props): React.ReactNode {
 	const isInPlanMode =
@@ -215,7 +215,7 @@ export function PreviewQuestionView({
 				if (e.key === "return") {
 					e.preventDefault();
 					if (footerIndex === 0) {
-						onRespondToClaude();
+						onRespondToFusion();
 					} else {
 						onFinishPlanInterview();
 					}
@@ -281,7 +281,7 @@ export function PreviewQuestionView({
 			handleNavigate,
 			handleSelectOption,
 			handleNotesExit,
-			onRespondToClaude,
+			onRespondToFusion,
 			onFinishPlanInterview,
 			onCancel,
 			onTextInputFocus,

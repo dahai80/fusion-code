@@ -1,5 +1,5 @@
 /**
- * @fusion-code/project-md-parser — standalone project context (CLAUDE.md/AGENTS.md) parsing library.
+ * @fusion-code/project-md-parser — standalone project context (FUSION.md/AGENTS.md) parsing library.
  *
  * Re-exports portable parsing functions for external consumers
  * (e.g., Fusion Studio) without pulling in CLI dependencies.
@@ -34,7 +34,7 @@ export {
 	getProjectContextPortable,
 	type PortableMemoryFileInfo,
 	type PortableProjectContext,
-} from "../../utils/claudemdPortable.js";
+} from "../../utils/projectMdPortable.js";
 // Frontmatter parsing
 export {
 	coerceDescriptionToString,

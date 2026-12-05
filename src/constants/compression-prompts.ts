@@ -76,7 +76,7 @@ export function getContextWindowSection(): string {
  - Large models (32B+): Can handle 16K+ tokens, include broader project context
 
 ## Memory vs context
- - Use project memory (CLAUDE.md, .claude/) for persistent knowledge
+ - Use project memory (FUSION.md, .fusion-code/) for persistent knowledge
  - Use conversation context for active task state
  - After completing a task, save important discoveries to memory
  - Before starting a task, check memory for relevant past context`;

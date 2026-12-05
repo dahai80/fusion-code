@@ -14,13 +14,13 @@ Scan the project root for signals:
 - Package managers: \`package.json\`, \`bun.lockb\`, \`pnpm-lock.yaml\`, \`yarn.lock\`, \`package-lock.json\`
 - Language manifests: \`pyproject.toml\`, \`requirements.txt\`, \`go.mod\`, \`Cargo.toml\`, \`pom.xml\`, \`build.gradle\`
 - Framework files: \`next.config.*\`, \`vite.config.*\`, \`tailwind.config.*\`, \`Dockerfile\`, \`docker-compose.yml\`
-- Existing config: \`CLAUDE.md\`, \`.claude/settings.local.json\`, \`.cursor/\`, \`.codex/\`
+- Existing config: \`FUSION.md\`, \`.fusion-code/settings.local.json\`, \`.cursor/\`, \`.codex/\`
 
 ## Step 2: Generate Plan
 
 Based on detected stack, propose:
 
-1. **CLAUDE.md content** — project-specific guidance (commands, architecture, conventions)
+1. **FUSION.md content** — project-specific guidance (commands, architecture, conventions)
 2. **Settings** — allowed tools, permissions, MCP servers appropriate for the stack
 3. **Hooks** (if applicable) — lint-on-save, format-on-write, test-on-commit
 4. **Skills** — recommended bundled or custom skills for this stack

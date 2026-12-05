@@ -273,7 +273,7 @@ messages.ts queryModel()
 |----------------|----------------|------|
 | `streamMessages(params, {signal,headers})` | `anthropic.beta.messages.create({stream:true})` | 主流式（messages.ts 主循环） |
 | `createMessage(params, {signal,timeoutMs})` | `anthropic.beta.messages.create(...)` | 非流式（verifyApiKey / 非流式 fallback / sideQuery / tokenEstimation）；注入 `_request_id` |
-| `createMessageRaw(params, opts)` | `anthropic.beta.messages.create(...).asResponse()` | 原始 Response（claudeAiLimits 读限流头） |
+| `createMessageRaw(params, opts)` | `anthropic.beta.messages.create(...).asResponse()` | 原始 Response（fusionAiLimits 读限流头） |
 | `countTokens(params, opts?)` | `anthropic.beta.messages.countTokens(...)` | 计数（tokenEstimation） |
 | `listModels({betas,signal}?)` | `anthropic.models.list({betas})` | 模型列表（modelCapabilities） |
 
@@ -342,8 +342,8 @@ enhance-0819.md P1.2 动机："MLX 极重 KV-cache 复用；当前 hardCompact �
 
 **Step 3 — KV-cache 前缀边界协商：服务端已交付，客户端显式 breakpoint 冗余。**
 - fusion-mlx `/v1/messages` handler **已 honor `cache_control`**：`anthropic_routes.py:198` `_extract_prefix_cache_boundary` 从 system blocks 的 `cache_control` 提前缀边界，`anthropic_adapter.py:107-121` 算 boundary char 数。上游 issue #196（honor cache_control）/#241（prompt caching）/#289+#386（会话级 KV 复用，Fork 前缀）**全 CLOSED**。`memory_cache.py:721` = **自动前缀匹配**（exact + prefix + supersequence + longest-common-prefix）— KV 复用**无需显式 breakpoint**，命中即复用。
-- fusion-code MLX 路径 `createFusionMlxFetch`（`fusion-mlx-adapter.ts:1424`）拦截 `/v1/messages`（`:1567`）→ 翻译到 `/v1/chat/completions`（`:1688`），`anthropicToMlxMessages`（`:876`）**曾把 system 数组塌成单 string 丢 `cache_control`**。`getPromptCachingEnabled`(`messages.ts:331`) 无 MLX gate，system blocks 带 `cache_control` 标记，但曾全被翻译层丢 → 长会话每轮重 tokenize + 重算 KV，O(n²) 成本（审计 §1.3.1 CRITICAL）。
-- **决策（已落地，审计 §1.3.1 fix）**：翻译层**保留** `cache_control` 而非绕过。`anthropicToMlxMessages` system 数组分支逐块追踪 `cache_control`（last-block-wins，匹配 Anthropic 边界约定），emit 到唯一 system 消息的 message-level `cache_control`（fusion-mlx `_detect_prefix_cache_boundary` 仅扫 `role=="system"` 取边界）；content-block 分支 text part 同样保留 part-level marker（round-trip fidelity）。条件 spread (`...(cc ? {cache_control} : {})`) 保证无 marker 时 byte-identical。无需直连 `/v1/messages`、无需大重构、无需 env gate（bugfix 非增量能力；marker 缺席则不 emit 该字段 = 与今日字段对字段一致）。`fusion-mlx-types.ts` `MLXChatMessage`/`MLXTextContent` 加 `cache_control?: Record<string,string>`（镜像 fusion-mlx `dict[str,str]`）。单测 `src/__tests__/llm/mlxCacheControl.test.ts` 7 case（含 byte-identical-when-no-markers diff proof + end-to-end body shape）。**无跨仓 issue**：fusion-gateway 0 `cache_control` Go 引用 → 透传 chat-completions body verbatim，不 strip。
+- fusion-code MLX 路径 `createFusionMlxFetch`（`fusion-mlx-adapter.ts:1424`）拦截 `/v1/messages`（`:1567`）→ 翻译到 `/v1/chat/completions`（`:1688`），`messagesToMlxMessages`（`:876`）**曾把 system 数组塌成单 string 丢 `cache_control`**。`getPromptCachingEnabled`(`messages.ts:331`) 无 MLX gate，system blocks 带 `cache_control` 标记，但曾全被翻译层丢 → 长会话每轮重 tokenize + 重算 KV，O(n²) 成本（审计 §1.3.1 CRITICAL）。
+- **决策（已落地，审计 §1.3.1 fix）**：翻译层**保留** `cache_control` 而非绕过。`messagesToMlxMessages` system 数组分支逐块追踪 `cache_control`（last-block-wins，匹配 Anthropic 边界约定），emit 到唯一 system 消息的 message-level `cache_control`（fusion-mlx `_detect_prefix_cache_boundary` 仅扫 `role=="system"` 取边界）；content-block 分支 text part 同样保留 part-level marker（round-trip fidelity）。条件 spread (`...(cc ? {cache_control} : {})`) 保证无 marker 时 byte-identical。无需直连 `/v1/messages`、无需大重构、无需 env gate（bugfix 非增量能力；marker 缺席则不 emit 该字段 = 与今日字段对字段一致）。`fusion-mlx-types.ts` `MLXChatMessage`/`MLXTextContent` 加 `cache_control?: Record<string,string>`（镜像 fusion-mlx `dict[str,str]`）。单测 `src/__tests__/llm/mlxCacheControl.test.ts` 7 case（含 byte-identical-when-no-markers diff proof + end-to-end body shape）。**无跨仓 issue**：fusion-gateway 0 `cache_control` Go 引用 → 透传 chat-completions body verbatim，不 strip。
 
 **Step 1+2 — 影子价裁剪：net-new，触碰活压缩路径，引用频次信号部分存在。**
 - 影子价 = 0 匹配（`shadowPrice`/`tool-result-pruner` net-new）。当前 `hardCompact.ts:42` `truncateString(s, headChars=200, tailChars=100)` = 固定 head/tail per-string 截断（`truncateToolResultContent`/`truncateAssistantText`），**不按代价模型**。
@@ -450,15 +450,15 @@ fusion-gateway 服务端可恢复 SSE 已落地（cross-repo gw#123，merged 202
 ### cursor 丢失 3 处（MLX 翻译层）
 
 fusion-code MLX 路径不发 `/v1/messages`，`createFusionMlxFetch` 拦截改写为 `POST /v1/chat/completions`。gateway 回 OpenAI SSE 带 `X-Fusion-Stream-ID` + `id:` 行，翻译层在 3 处毁游标：
-1. `transformMLXStreamToAnthropic` 只解析 `data:` 行 → 逐帧 `id:` 被剥离。
-2. `encodeStreamToAnthropicSSE` spread 原响应头 → `X-Fusion-Stream-ID` 透传（无需改）。
+1. `transformMLXStreamToMessages` 只解析 `data:` 行 → 逐帧 `id:` 被剥离。
+2. `encodeStreamToMessagesSSE` spread 原响应头 → `X-Fusion-Stream-ID` 透传（无需改）。
 3. `streamViaSeam` `sseToChunk` 丢弃 `evt.id`。
 
 ### 方案
 
 **cursor 捕获 — teeCursor 侧信道（option B）。** `teeCursor(rawResponseBody)` 在 transform 前包原始 body，拆 SSE 帧，提取 `id: <sid>:<seq>` 到 mutable `CursorRef`，帧原样透传（transform 字节不变）。`sid` 从 `X-Fusion-Stream-ID` 头读。surgical：一个 helper + 一个 hook + catch 读 ref，不动 transform 上游签名。
 
-**合并 — STATE-CONTINUATION（关键）。** 在 resumed 帧上跑 FRESH transform 会重合成 `message_start` + FRESH `content_block` 索引（0,1,...），与 `messages.ts` 掉线前 `contentBlocks` 索引错位（→ `RangeError`）且丢 mid-tool args（`id`/`name` 游标后不再到达）。修复：用掉线前 `StreamState` 的**深克隆**种子续传 `transformMLXStreamToAnthropic`（`contentIndex`/`textBuffer`/`emittedTextLen`/`textBlockOpen`/`thinkingBlockOpen`/`currentToolCall`）。transform 直接续传——正确索引、只发新文本（`slice` from `emittedTextLen`）、mid-tool args 追加同块、抑制 spurious `content_block_start`（open-block flag 已 true）。merge generator 唯一过滤：丢弃 resumed 流启动无条件 `message_start`。
+**合并 — STATE-CONTINUATION（关键）。** 在 resumed 帧上跑 FRESH transform 会重合成 `message_start` + FRESH `content_block` 索引（0,1,...），与 `messages.ts` 掉线前 `contentBlocks` 索引错位（→ `RangeError`）且丢 mid-tool args（`id`/`name` 游标后不再到达）。修复：用掉线前 `StreamState` 的**深克隆**种子续传 `transformMLXStreamToMessages`（`contentIndex`/`textBuffer`/`emittedTextLen`/`textBlockOpen`/`thinkingBlockOpen`/`currentToolCall`）。transform 直接续传——正确索引、只发新文本（`slice` from `emittedTextLen`）、mid-tool args 追加同块、抑制 spurious `content_block_start`（open-block flag 已 true）。merge generator 唯一过滤：丢弃 resumed 流启动无条件 `message_start`。
 
 **drop 判定（messages.ts catch）。** resume-eligible = 仅 timeout 类（`isTimeoutErrorLike` / `streamIdleAborted`）——管道已排空 lag=0、cursor+state 一致安全。硬传输 reset 排除（管 lag → cursor 超前消费 → replay 丢帧 → 腐败）。`APIError` 4xx 与用户中断照旧 re-throw。
 
@@ -471,7 +471,7 @@ fusion-code MLX 路径不发 `/v1/messages`，`createFusionMlxFetch` 拦截改�
 ### 落地
 
 - **NEW** `src/services/llm/streamResume.ts` — `teeCursor`（cursor 侧信道）、`resumeStreamFetch`（真实 global fetch，绕过 adapter 拦截器）、`mergeResumedStream`（种子续传合并）、`isResumeEligibleError`、门控 helper、`ResumeRefs` WeakMap。
-- **MOD** `src/services/api/fusion-mlx-stream.ts` — `transformMLXStreamToAnthropic` 加可选 `seedState?` + `stateRef?` 参数（undefined = byte-identical）；export `StreamState`。
+- **MOD** `src/services/api/fusion-mlx-stream.ts` — `transformMLXStreamToMessages` 加可选 `seedState?` + `stateRef?` 参数（undefined = byte-identical）；export `StreamState`。
 - **MOD** `src/services/api/fusion-mlx-adapter.ts` — streaming 分支：body 包 `teeCursor`、建 `stateRef`、WeakMap 挂 refs（off → 不变）。
 - **MOD** `src/services/api/messages.ts` — while-loop 包 for-await，catch 内 resume-eligible 分支（off → 原路径 verbatim）。
 - **NEW** `src/__tests__/llm/streamResume.test.ts` — 34 测：teeCursor、seedState 续传、mergeResumedStream、resumeStreamFetch（mock fetch）、isResumeEligibleError、门控、ResumeRefs、端到端 state-continuation 合并。
@@ -519,7 +519,7 @@ spec P5.2："`agent.fusion.yml` checked-in 声明项目代理工具/沙箱/审�
 审计现状 — **~90% 已满足**：
 - **项目代理声明**：`getAgentDefinitionsWithOverrides`（`src/main.tsx:3144`）从文件加载 agent 定义（含 per-agent `tools`/`disallowedTools`/`effort` 等）。等价 spec `agent.fusion.yml` 的"声明项目代理"。
 - **工具/审批策略**：`FUSION.rules` `denied_tools`（`src/utils/fusionRules.ts:49` + `toolExecution.ts:758` gate）— 项目级工具拒绝清单，等价 spec "工具/审批策略"。
-- **scope 链 global→project→local**：`src/utils/settings/` 三级 settings cascade（local > project > global）+ `~/.fusion-code/FUSION.rules`（global）> `<project>/FUSION.rules`（project）优先级链（见 CLAUDE.md "FUSION.rules 优先级"）。
+- **scope 链 global→project→local**：`src/utils/settings/` 三级 settings cascade（local > project > global）+ `~/.fusion-code/FUSION.rules`（global）> `<project>/FUSION.rules`（project）优先级链（见 FUSION.md "FUSION.rules 优先级"）。
 
 **缺口（~10%）**：(a) 单一 `agent.fusion.yml` 统一文件格式（现分散于 agent 定义文件 + FUSION.rules + settings）；(b) `agent_preset` 简写（spec 意图一行声明 preset 复用）。
 

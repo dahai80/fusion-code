@@ -110,7 +110,7 @@ import {
 } from "./utils/plugins/loadPluginCommands.js";
 import memoize from "lodash-es/memoize.js";
 import { asyncMemoize } from "./utils/asyncMemoize.js";
-import { isUsing3PServices, isClaudeAISubscriber } from "./utils/auth.js";
+import { isUsing3PServices, isFusionAISubscriber } from "./utils/auth.js";
 import { isFusionMlxProvider } from "./utils/model/providers.js";
 import { isFirstPartyAnthropicBaseUrl } from "./utils/model/providers.js";
 import env from "./commands/env/index.js";
@@ -356,11 +356,11 @@ export function meetsAvailabilityRequirement(cmd: Command): boolean {
 	for (const a of cmd.availability) {
 		switch (a) {
 			case "claude-ai":
-				if (isClaudeAISubscriber()) return true;
+				if (isFusionAISubscriber()) return true;
 				break;
 			case "console":
 				if (
-					!isClaudeAISubscriber() &&
+					!isFusionAISubscriber() &&
 					!isUsing3PServices() &&
 					isFirstPartyAnthropicBaseUrl()
 				)

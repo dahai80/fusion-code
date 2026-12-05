@@ -4,7 +4,7 @@ export const PRODUCT_URL = "https://github.com/dahai80/fusion-code";
 // Fusion-Code Remote session URLs
 // #220: upstream claude.ai / internal staging domains deleted — remote sessions only exist in
 // the upstream internal deployment and fusion builds never reach it; base URL points to this repo.
-export const CLAUDE_AI_BASE_URL = PRODUCT_URL;
+export const FUSION_AI_BASE_URL = PRODUCT_URL;
 export const CLAUDE_AI_LOCAL_BASE_URL = "http://localhost:4000";
 
 /**
@@ -24,14 +24,14 @@ export function isRemoteSessionLocal(
 /**
  * Get the base URL for the assistant backend based on environment.
  */
-export function getClaudeAiBaseUrl(
+export function getFusionAiBaseUrl(
 	sessionId?: string,
 	ingressUrl?: string,
 ): string {
 	if (isRemoteSessionLocal(sessionId, ingressUrl)) {
 		return CLAUDE_AI_LOCAL_BASE_URL;
 	}
-	return CLAUDE_AI_BASE_URL;
+	return FUSION_AI_BASE_URL;
 }
 
 /**
@@ -56,6 +56,6 @@ export function getRemoteSessionUrl(
 		require("../bridge/sessionIdCompat.js") as typeof import("../bridge/sessionIdCompat.js");
 	/* eslint-enable @typescript-eslint/no-require-imports */
 	const compatId = toCompatSessionId(sessionId);
-	const baseUrl = getClaudeAiBaseUrl(compatId, ingressUrl);
+	const baseUrl = getFusionAiBaseUrl(compatId, ingressUrl);
 	return `${baseUrl}/code/${compatId}`;
 }

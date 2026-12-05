@@ -5,7 +5,7 @@ import type { AgentId, SessionId } from "src/types/ids.js";
 import type { LogOption } from "src/types/logs.js";
 import { getPlanSlugCache, getSessionId } from "../bootstrap/state.js";
 import { getCwd } from "./cwd.js";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { isENOENT } from "./errors.js";
 import { getFsImplementation } from "./fsOperations.js";
 import { logError } from "./log.js";
@@ -81,13 +81,13 @@ export const getPlansDirectory = memoize(function getPlansDirectory(): string {
 			logError(
 				new Error(`plansDirectory must be within project root: ${settingsDir}`),
 			);
-			plansPath = join(getClaudeConfigHomeDir(), "plans");
+			plansPath = join(getFusionConfigHomeDir(), "plans");
 		} else {
 			plansPath = resolved;
 		}
 	} else {
 		// Default
-		plansPath = join(getClaudeConfigHomeDir(), "plans");
+		plansPath = join(getFusionConfigHomeDir(), "plans");
 	}
 
 	// Ensure directory exists (mkdirSync with recursive: true is a no-op if it exists)

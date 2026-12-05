@@ -436,7 +436,7 @@ bun run dev                            # 从源码运行
 工作流可以用 YAML 或 JavaScript 定义。YAML 工作流在运行时自动转换为 JS 脚本：
 
 ```yaml
-# .claude/workflows/review.yaml
+# .fusion-code/workflows/review.yaml
 name: review-changes
 description: Review changed files across dimensions
 phases:
@@ -511,13 +511,13 @@ JS 工作流直接使用 `agent()`、`phase()`、`pipeline()` 和 `parallel()`�
 
 在 REPL 中用 `/plugin` 切换。
 
-### 项目指令（CLAUDE.md）
+### 项目指令（FUSION.md）
 
-在项目根目录放置 `CLAUDE.md` 文件，为 fusion-code 提供项目特定指令 — 编码规范、架构说明、首选库。启动时自动加载，提交到版本控制使整个团队共享相同的 AI 行为。
+在项目根目录放置 `FUSION.md` 文件，为 fusion-code 提供项目特定指令 — 编码规范、架构说明、首选库。启动时自动加载，提交到版本控制使整个团队共享相同的 AI 行为。
 
 ### 增强规则（FUSION.rules）
 
-FUSION.rules 是优先级**高于 CLAUDE.md** 的增强规则文件。支持 frontmatter 字段用于项目级约束，AI 必须无条件遵守：
+FUSION.rules 是优先级**高于 FUSION.md** 的增强规则文件。支持 frontmatter 字段用于项目级约束，AI 必须无条件遵守：
 
 ```yaml
 ---
@@ -535,7 +535,7 @@ default_template: bug-fix
 - 全局：`~/.fusion-code/FUSION.rules`
 - 项目：`<project-root>/FUSION.rules`
 
-**优先级（最高 → 最低）：** 全局 FUSION.rules → 项目 FUSION.rules → CLAUDE.md → `.fusion-code/rules/*.md` → `CLAUDE.local.md`
+**优先级（最高 → 最低）：** 全局 FUSION.rules → 项目 FUSION.rules → FUSION.md → `.fusion-code/rules/*.md` → `FUSION.local.md`
 
 ### 多语言会话标题
 
@@ -678,7 +678,7 @@ src/
 | **v0.3.5** | 修复 SessionEnd 钩子空指针崩溃 |
 | **v0.3.6** | 添加回归测试覆盖（22 通过） |
 | **v0.3.7** | 修复 fusion-mlx-adapter 测试 mock 绕过问题（297 通过） |
-| **v0.4.0** | 项目级 API 服务器、便携式 CLAUDE.md 解析器（312 通过） |
+| **v0.4.0** | 项目级 API 服务器、便携式 FUSION.md 解析器（312 通过） |
 | **v0.4.4** | FUSION.rules 规则系统、MultiEdit 工具、审计日志、敏感文件保护、频率限制、新命令 |
 
 ## 开发者文档

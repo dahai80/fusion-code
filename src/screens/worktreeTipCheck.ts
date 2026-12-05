@@ -29,7 +29,7 @@ export function maybeShowWorktreeTip(ctx: WorktreeTipCheckCtx): void {
 	ctx.setMessages((prev) => [
 		...prev,
 		createSystemMessage(
-			`Worktree creation took ${secs}s. For large repos, set \`worktree.sparsePaths\` in .claude/settings.json to check out only the directories you need — e.g. \`{"worktree": {"sparsePaths": ["src", "packages/foo"]}}\`.`,
+			`Worktree creation took ${secs}s. For large repos, set \`worktree.sparsePaths\` in .fusion-code/settings.json to check out only the directories you need — e.g. \`{"worktree": {"sparsePaths": ["src", "packages/foo"]}}\`.`,
 			"info",
 		),
 	]);

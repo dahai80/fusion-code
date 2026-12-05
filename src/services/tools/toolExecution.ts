@@ -287,7 +287,7 @@ export type McpServerType =
 	| "sdk"
 	| "sse-ide"
 	| "ws-ide"
-	| "claudeai-proxy"
+	| "fusionai-proxy"
 	| undefined;
 
 function findMcpServerConnection(

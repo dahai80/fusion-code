@@ -24,8 +24,8 @@ describe("checkpoint command", () => {
 
     test("create writes a restorable snapshot outside git repos", async () => {
         const res = await call(`create base`, { cwd });
-        expect(res.display).toContain("snapshot: .claude/checkpoints/base.tar");
-        expect(existsSync(join(cwd, ".claude/checkpoints/base.tar"))).toBe(true);
+        expect(res.display).toContain("snapshot: .fusion-code/checkpoints/base.tar");
+        expect(existsSync(join(cwd, ".fusion-code/checkpoints/base.tar"))).toBe(true);
     });
 
     test("restore rolls the tree back to the snapshot state", async () => {
@@ -44,7 +44,7 @@ describe("checkpoint command", () => {
         expect(res.display).toContain("pre-restore backup");
         expect(res.display).toContain("remain on disk");
         expect(readFileSync(join(cwd, "new.txt"), "utf8")).toBe("added later\n");
-        expect(existsSync(join(cwd, ".claude/checkpoints/base-pre-restore.tar"))).toBe(true);
+        expect(existsSync(join(cwd, ".fusion-code/checkpoints/base-pre-restore.tar"))).toBe(true);
         // undo path works
         writeFileSync(join(cwd, "app.txt"), "v3\n");
         await call(`restore base-pre-restore`, { cwd });

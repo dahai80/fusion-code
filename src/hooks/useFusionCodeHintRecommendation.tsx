@@ -35,11 +35,11 @@ import {
 	usePluginRecommendationBase,
 } from "./usePluginRecommendationBase.js";
 
-type UseClaudeCodeHintRecommendationResult = {
+type UseFusionCodeHintRecommendationResult = {
 	recommendation: PluginHintRecommendation | null;
 	handleResponse: (response: "yes" | "no" | "disable") => void;
 };
-export function useClaudeCodeHintRecommendation() {
+export function useFusionCodeHintRecommendation() {
 	const $ = _c(11);
 	const pendingHint = React.useSyncExternalStore(
 		subscribeToPendingHint,
@@ -59,7 +59,7 @@ export function useClaudeCodeHintRecommendation() {
 				const resolved = await resolvePluginHint(pendingHint);
 				if (resolved) {
 					logForDebugging(
-						`[useClaudeCodeHintRecommendation] surfacing ${resolved.pluginId} from ${resolved.sourceCommand}`,
+						`[useFusionCodeHintRecommendation] surfacing ${resolved.pluginId} from ${resolved.sourceCommand}`,
 					);
 					markShownThisSession();
 				}

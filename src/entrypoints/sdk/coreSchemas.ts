@@ -150,7 +150,7 @@ export const McpServerConfigForProcessTransportSchema = lazySchema(() =>
 	]),
 );
 
-// Broader config type for status responses (includes claudeai-proxy which is output-only)
+// Broader config type for status responses (includes fusionai-proxy which is output-only)
 export const McpServerStatusConfigSchema = lazySchema(() =>
 	z.union([McpServerConfigForProcessTransportSchema()]),
 );
@@ -180,7 +180,7 @@ export const McpServerStatusSchema = lazySchema(() =>
 				.string()
 				.optional()
 				.describe(
-					"Configuration scope (e.g., project, user, local, claudeai, managed)",
+					"Configuration scope (e.g., project, user, local, fusionai, managed)",
 				),
 			tools: z
 				.array(
@@ -204,7 +204,7 @@ export const McpServerStatusSchema = lazySchema(() =>
 				})
 				.optional()
 				.describe(
-					"@internal Server capabilities (available when connected). experimental['claude/channel'] is only present if the server's plugin is on the approved channels allowlist — use its presence to decide whether to show an Enable-channel prompt.",
+					"@internal Server capabilities (available when connected). experimental['fusion/channel'] is only present if the server's plugin is on the approved channels allowlist — use its presence to decide whether to show an Enable-channel prompt.",
 				),
 		})
 		.describe("Status information for an MCP server connection."),
@@ -1173,7 +1173,7 @@ export const AgentDefinitionSchema = lazySchema(() =>
 				.enum(["user", "project", "local"])
 				.optional()
 				.describe(
-					"Scope for auto-loading agent memory files. 'user' - ~/.claude/agent-memory/<agentType>/, 'project' - .claude/agent-memory/<agentType>/, 'local' - .claude/agent-memory-local/<agentType>/",
+					"Scope for auto-loading agent memory files. 'user' - ~/.fusion-code/agent-memory/<agentType>/, 'project' - .fusion-code/agent-memory/<agentType>/, 'local' - .fusion-code/agent-memory-local/<agentType>/",
 				),
 			effort: z
 				.union([z.enum(["low", "medium", "high", "max"]), z.number().int()])
@@ -1201,9 +1201,9 @@ export const SettingSourceSchema = lazySchema(() =>
 		.enum(["user", "project", "local"])
 		.describe(
 			"Source for loading filesystem-based settings. " +
-				"'user' - Global user settings (~/.claude/settings.json). " +
-				"'project' - Project settings (.claude/settings.json). " +
-				"'local' - Local settings (.claude/settings.local.json).",
+				"'user' - Global user settings (~/.fusion-code/settings.json). " +
+				"'project' - Project settings (.fusion-code/settings.json). " +
+				"'local' - Local settings (.fusion-code/settings.local.json).",
 		),
 );
 
@@ -1473,7 +1473,7 @@ export const SDKSystemMessageSchema = lazySchema(() =>
 		agents: z.array(z.string()).optional(),
 		apiKeySource: ApiKeySourceSchema(),
 		betas: z.array(z.string()).optional(),
-		claude_code_version: z.string(),
+		fusion_code_version: z.string(),
 		cwd: z.string(),
 		tools: z.array(z.string()),
 		mcp_servers: z.array(

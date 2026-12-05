@@ -28,7 +28,7 @@ export type SecureStorageData = {
 	// log: fix TS2339
 	primaryApiKey?: string;
 	// log: fix TS2339
-	claudeAiOauth?: OAuthTokens;
+	fusionAiOauth?: OAuthTokens;
 	// log: fix TS2339
 	[key: string]: unknown;
 };

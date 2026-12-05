@@ -7,7 +7,7 @@ import type {
 	McpStdioServerConfig,
 } from "../../services/mcp/index.js";
 import {
-	ClaudeAuthProvider,
+	FusionAIAuthProvider,
 	extractAgentMcpServers,
 	filterToolsByServer,
 } from "../../services/mcp/index.js";
@@ -82,7 +82,7 @@ export function MCPSettings(t0) {
 						const isHTTP = client_0.config.type === "http";
 						let isAuthenticated = undefined;
 						if (isSSE || isHTTP) {
-							const authProvider = new ClaudeAuthProvider(
+							const authProvider = new FusionAIAuthProvider(
 								client_0.name,
 								client_0.config as McpSSEServerConfig | McpHTTPServerConfig,
 							);

@@ -3,7 +3,7 @@
  *
  * 覆盖范围：
  * 1. CLI 入口点初始化（cli.tsx）
- * 2. 环境变量设置（FORCE_COLOR、CLAUDE_CONFIG_DIR）
+ * 2. 环境变量设置（FORCE_COLOR、FUSION_CONFIG_DIR）
  * 3. Fusion-MLX 适配器初始化
  * 4. 模型配置和 provider 检测
  * 5. 启动序列（hooks、plugins、MCP）
@@ -40,7 +40,7 @@ describe("CLI 启动环境变量", () => {
 		delete process.env.FUSION_BASE_URL;
 		delete process.env.FUSION_CLIENT_KEY;
 		delete process.env.FORCE_COLOR;
-		delete process.env.CLAUDE_CONFIG_DIR;
+		delete process.env.FUSION_CONFIG_DIR;
 		delete process.env.ANTHROPIC_API_KEY;
 		delete process.env.ANTHROPIC_BASE_URL;
 	});
@@ -249,8 +249,8 @@ describe("流式响应处理", () => {
 	it("应正确初始化流状态", async () => {
 		const mod = await import("../../src/services/api/fusion-mlx-stream.js");
 		// createInitialState 是内部函数，测试其导出
-		expect(typeof mod.transformMLXStreamToAnthropic).toBe("function");
-		expect(typeof mod.transformMLXResponseToAnthropic).toBe("function");
+		expect(typeof mod.transformMLXStreamToMessages).toBe("function");
+		expect(typeof mod.transformMLXResponseToMessages).toBe("function");
 	});
 });
 
@@ -267,7 +267,7 @@ describe("工具调用流式处理", () => {
 		// 这个测试验证之前修复的 bug：第一个 chunk 的 arguments 未发出 input_json_delta
 		const mod = await import("../../src/services/api/fusion-mlx-stream.js");
 		// 验证工具调用转换函数存在
-		expect(typeof mod.transformMLXStreamToAnthropic).toBe("function");
+		expect(typeof mod.transformMLXStreamToMessages).toBe("function");
 	});
 });
 

@@ -11,11 +11,11 @@ import {
 	logEvent,
 } from "src/services/analytics/index.js";
 import {
-	getExternalClaudeMdIncludes,
+	getExternalFusionMdIncludes,
 	getMemoryFiles,
-	hasExternalClaudeMdIncludes,
+	hasExternalFusionMdIncludes,
 	type MemoryFileInfo,
-} from "src/utils/claudemd.js";
+} from "src/utils/projectMd.js";
 import { isEnvTruthy, isRunningOnHomespace } from "src/utils/envUtils.js";
 import { getUserMsgOptIn, setUserMsgOptIn } from "../../bootstrap/state.js";
 import type {
@@ -103,7 +103,7 @@ import {
 	type ChannelDowngradeChoice,
 	ChannelDowngradeDialog,
 } from "../ChannelDowngradeDialog.js";
-import { ClaudeMdExternalIncludesDialog } from "../ClaudeMdExternalIncludesDialog.js";
+import { FusionMdExternalIncludesDialog } from "../FusionMdExternalIncludesDialog.js";
 import { ConfigurableShortcutHint } from "../ConfigurableShortcutHint.js";
 import { Select } from "../CustomSelect/index.js";
 import { Byline } from "../design-system/Byline.js";
@@ -301,7 +301,7 @@ export function Config({
 	);
 	const memoryFiles = React.use(getMemoryFiles(true)) as MemoryFileInfo[];
 	const shouldShowExternalIncludesToggle =
-		hasExternalClaudeMdIncludes(memoryFiles);
+		hasExternalFusionMdIncludes(memoryFiles);
 	const autoUpdaterDisabledReason = getAutoUpdaterDisabledReason();
 	function onChangeMainModelConfig(value: string | null): void {
 		const previousModel = mainLoopModel;
@@ -1157,10 +1157,10 @@ export function Config({
 			? [
 					{
 						id: "showExternalIncludesDialog",
-						label: "External CLAUDE.md includes",
+						label: "External FUSION.md includes",
 						value: (() => {
 							const projectConfig = getCurrentProjectConfig();
-							if (projectConfig.hasClaudeMdExternalIncludesApproved) {
+							if (projectConfig.hasFusionMdExternalIncludesApproved) {
 								return "true";
 							} else {
 								return "false";
@@ -1947,12 +1947,12 @@ export function Config({
 				</>
 			) : showSubmenu === "ExternalIncludes" ? (
 				<>
-					<ClaudeMdExternalIncludesDialog
+					<FusionMdExternalIncludesDialog
 						onDone={() => {
 							setShowSubmenu(null);
 							setTabsHidden(false);
 						}}
-						externalIncludes={getExternalClaudeMdIncludes(memoryFiles)}
+						externalIncludes={getExternalFusionMdIncludes(memoryFiles)}
 					/>
 					<Text dimColor>
 						<Byline>

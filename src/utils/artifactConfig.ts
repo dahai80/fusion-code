@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { parseYaml } from "./yaml.js";
 
 let cachedURL: string | null = null;
@@ -15,7 +15,7 @@ export function getArtifactEngineURL(): string {
 
 	const configPath =
 		process.env.FUSION_ARTIFACTS_CONFIG ||
-		join(getClaudeConfigHomeDir(), "artifacts", "config.yaml");
+		join(getFusionConfigHomeDir(), "artifacts", "config.yaml");
 
 	try {
 		if (existsSync(configPath)) {

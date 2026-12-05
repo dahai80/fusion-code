@@ -61,7 +61,7 @@ import { ReadMcpResourceTool } from "../../tools/ReadMcpResourceTool/ReadMcpReso
 import { createAbortController } from "../../utils/abortController.js";
 import { count } from "../../utils/array.js";
 import {
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	handleOAuth401Error,
 } from "../../utils/auth.js";
 import { quote } from "../../utils/bash/shellQuote.js";
@@ -132,7 +132,7 @@ import { classifyMcpToolForCollapse } from "../../tools/MCPTool/classifyForColla
 import { clearKeychainCache } from "../../utils/secureStorage/macOsKeychainHelpers.js";
 import { sleep } from "../../utils/sleep.js";
 import {
-	ClaudeAuthProvider,
+	FusionAIAuthProvider,
 	hasMcpDiscoveryButNoToken,
 	wrapFetchWithStepUpDetection,
 } from "./auth.js";
@@ -384,7 +384,7 @@ const isComputerUseMCPServer = feature("CHICAGO_MCP")
 
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { jsonParse, jsonStringify } from "../../utils/slowOperations.js";
 
@@ -393,7 +393,7 @@ const MCP_AUTH_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min
 type McpAuthCacheData = Record<string, { timestamp: number }>;
 
 function getMcpAuthCachePath(): string {
-	return join(getClaudeConfigHomeDir(), "mcp-needs-auth-cache.json");
+	return join(getFusionConfigHomeDir(), "mcp-needs-auth-cache.json");
 }
 
 // Memoized so N concurrent isMcpAuthCached() calls during batched connection
@@ -467,14 +467,14 @@ function mcpBaseUrlAnalytics(serverRef: ScopedMcpServerConfig): {
 }
 
 /**
- * Shared handler for sse/http/claudeai-proxy auth failures during connect:
+ * Shared handler for sse/http/fusionai-proxy auth failures during connect:
  * emits fusion_mcp_server_needs_auth, caches the needs-auth entry, and returns
  * the needs-auth connection result.
  */
 function handleRemoteAuthFailure(
 	name: string,
 	serverRef: ScopedMcpServerConfig,
-	transportType: "sse" | "http" | "claudeai-proxy",
+	transportType: "sse" | "http" | "fusionai-proxy",
 ): MCPServerConnection {
 	logEvent("fusion_mcp_server_needs_auth", {
 		transportType:
@@ -484,7 +484,7 @@ function handleRemoteAuthFailure(
 	const label: Record<typeof transportType, string> = {
 		sse: "SSE",
 		http: "HTTP",
-		"claudeai-proxy": "claude.ai proxy",
+		"fusionai-proxy": "claude.ai proxy",
 	};
 	logMCPDebug(
 		name,
@@ -503,10 +503,10 @@ function handleRemoteAuthFailure(
  * stale token mass-401s every claude.ai connector and sticks them all in the
  * 15-min needs-auth cache.
  */
-export function createClaudeAiProxyFetch(innerFetch: FetchLike): FetchLike {
+export function createFusionAiProxyFetch(innerFetch: FetchLike): FetchLike {
 	return async (url, init) => {
 		const doRequest = async () => {
-			const currentTokens = getClaudeAIOAuthTokens();
+			const currentTokens = getFusionAIOAuthTokens();
 			if (!currentTokens) {
 				throw new Error("No claude.ai OAuth token available");
 			}
@@ -514,7 +514,7 @@ export function createClaudeAiProxyFetch(innerFetch: FetchLike): FetchLike {
 			const headers = new Headers(init?.headers);
 			headers.set("Authorization", `Bearer ${currentTokens.accessToken}`);
 			const response = await innerFetch(url, { ...init, headers });
-			// Return the exact token that was sent. Reading getClaudeAIOAuthTokens()
+			// Return the exact token that was sent. Reading getFusionAIOAuthTokens()
 			// again after the request is wrong under concurrent 401s: another
 			// connector's handleOAuth401Error clears the memoize cache, so we'd read
 			// the NEW token from keychain, pass it to handleOAuth401Error, which
@@ -535,13 +535,13 @@ export function createClaudeAiProxyFetch(innerFetch: FetchLike): FetchLike {
 		const tokenChanged = await handleOAuth401Error(sentToken).catch(
 			() => false,
 		);
-		logEvent("fusion_mcp_claudeai_proxy_401", {
+		logEvent("fusion_mcp_fusionai_proxy_401", {
 			tokenChanged:
 				tokenChanged as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		});
 		if (!tokenChanged) {
 			// ELOCKED contention: another connector may have won the lockfile and refreshed — check if token changed underneath us
-			const now = getClaudeAIOAuthTokens()?.accessToken;
+			const now = getFusionAIOAuthTokens()?.accessToken;
 			if (!now || now === sentToken) {
 				return response;
 			}
@@ -749,7 +749,7 @@ export const connectToServer = memoize(
 
 			if (serverRef.type === "sse") {
 				// Create an auth provider for this server
-				const authProvider = new ClaudeAuthProvider(name, serverRef);
+				const authProvider = new FusionAIAuthProvider(name, serverRef);
 
 				// Get combined headers (static + dynamic)
 				const combinedHeaders = await getMcpServerHeaders(name, serverRef);
@@ -926,7 +926,7 @@ export const connectToServer = memoize(
 				);
 
 				// Create an auth provider for this server
-				const authProvider = new ClaudeAuthProvider(name, serverRef);
+				const authProvider = new FusionAIAuthProvider(name, serverRef);
 
 				// Get combined headers (static + dynamic)
 				const combinedHeaders = await getMcpServerHeaders(name, serverRef);

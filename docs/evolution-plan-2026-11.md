@@ -45,7 +45,7 @@ What is missing falls into two buckets:
 
 | # | Gap | Severity | Verified anchor |
 |---|---|---|---|
-| C1 | AGENTS.md not read/written | 🔴 | 0 hits in `src/utils/claudemd.ts` |
+| C1 | AGENTS.md not read/written | 🔴 | 0 hits in `src/utils/projectMd.ts` |
 | C2 | No async/cloud session, no "task→PR" loop | 🔴 | local CLI + project API server only |
 | C3 | web GUI lacks diff/review parity | 🟡 | `web/` has palette+export (#241), no review page |
 | C4 | No scheduled tasks / routines | 🟡 | no routines surface |
@@ -62,20 +62,20 @@ What is missing falls into two buckets:
 The context-file war is over (60k+ projects, 20+ adopters, Claude Code reads
 AGENTS.md in place). fusion-code must join the standard, not fork it.
 
-- Read path: `getMemoryFiles()` (`src/utils/claudemd.ts`) gains AGENTS.md in
-  the load chain — precedence `FUSION.rules > AGENTS.md > CLAUDE.md` per
+- Read path: `getMemoryFiles()` (`src/utils/projectMd.ts`) gains AGENTS.md in
+  the load chain — precedence `FUSION.rules > AGENTS.md > FUSION.md` per
   directory level; first existing file per level wins (no double-merge of
-  AGENTS.md + CLAUDE.md in the same dir).
+  AGENTS.md + FUSION.md in the same dir).
 - Write path: `/init` (project onboarding) generates `AGENTS.md` when the
-  project has none; if `CLAUDE.md` exists, offer migration (rename +
+  project has none; if `FUSION.md` exists, offer migration (rename +
   one-line pointer back for tool compat).
-- `claudemdPortable.ts` (API-server context) gets the same chain — both
+- `fusionmdPortable.ts` (API-server context) gets the same chain — both
   entrypoints must resolve identically; covered by a shared helper, not copy.
 - Contract tests: precedence matrix per dir level; parity with the web
-  server context path (`claudemdPortable`).
+  server context path (`fusionmdPortable`).
 - Acceptance: session in a repo with only AGENTS.md picks it up (both REPL
   and `-p`); `/init` in an empty repo writes AGENTS.md; zero behavior change
-  for repos that only have CLAUDE.md.
+  for repos that only have FUSION.md.
 
 ### P1.2 macOS Seatbelt sandbox profile (C6) — P0
 

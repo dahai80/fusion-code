@@ -33,10 +33,10 @@ import { onChangeAppState } from "./state/onChangeAppState.js";
 import { normalizeApiKeyForConfig } from "./utils/authPortable.js";
 import { isTestEnv } from "./utils/buildConstants.js";
 import {
-	getExternalClaudeMdIncludes,
+	getExternalFusionMdIncludes,
 	getMemoryFiles,
-	shouldShowClaudeMdExternalIncludesWarning,
-} from "./utils/claudemd.js";
+	shouldShowFusionMdExternalIncludesWarning,
+} from "./utils/projectMd.js";
 import {
 	checkHasTrustDialogAccepted,
 	getCustomApiKeyStatus,
@@ -186,7 +186,7 @@ export async function showSetupScreens(
 
 	// Always show the trust dialog in interactive sessions, regardless of permission mode.
 	// The trust dialog is the workspace trust boundary — it warns about untrusted repos
-	// and checks CLAUDE.md external includes. bypassPermissions mode
+	// and checks FUSION.md external includes. bypassPermissions mode
 	// only affects tool execution permissions, not workspace trust.
 	// Note: non-interactive sessions (CI/CD with -p) never reach showSetupScreens at all.
 	// Skip permission checks in claubbit
@@ -223,15 +223,15 @@ export async function showSetupScreens(
 		}
 
 		// Check for claude.md includes that need approval
-		if (await shouldShowClaudeMdExternalIncludesWarning()) {
-			const externalIncludes = getExternalClaudeMdIncludes(
+		if (await shouldShowFusionMdExternalIncludesWarning()) {
+			const externalIncludes = getExternalFusionMdIncludes(
 				await getMemoryFiles(true),
 			);
-			const { ClaudeMdExternalIncludesDialog } = await import(
-				"./components/ClaudeMdExternalIncludesDialog.js"
+			const { FusionMdExternalIncludesDialog } = await import(
+				"./components/FusionMdExternalIncludesDialog.js"
 			);
 			await showSetupDialog(root, (done) => (
-				<ClaudeMdExternalIncludesDialog
+				<FusionMdExternalIncludesDialog
 					onDone={done}
 					isStandaloneDialog
 					externalIncludes={externalIncludes}
@@ -325,7 +325,7 @@ export async function showSetupScreens(
 			await checkGate_CACHED_OR_BLOCKING("fusion_harbor");
 		}
 		if (devChannels && devChannels.length > 0) {
-			const [{ isChannelsEnabled }, { getClaudeAIOAuthTokens }] =
+			const [{ isChannelsEnabled }, { getFusionAIOAuthTokens }] =
 				await Promise.all([
 					import("./services/mcp/index.js"),
 					import("./utils/auth.js"),
@@ -337,7 +337,7 @@ export async function showSetupScreens(
 			// named. dev:true here is for the flag label in ChannelsNotice
 			// (hasNonDev check); the allowlist bypass it also grants is moot
 			// since the gate blocks upstream.
-			if (!isChannelsEnabled() || !getClaudeAIOAuthTokens()?.accessToken) {
+			if (!isChannelsEnabled() || !getFusionAIOAuthTokens()?.accessToken) {
 				setAllowedChannels([
 					...getAllowedChannels(),
 					...devChannels.map((c) => ({

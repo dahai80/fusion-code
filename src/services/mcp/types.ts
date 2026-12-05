@@ -14,7 +14,7 @@ export const ConfigScopeSchema = lazySchema(() =>
 		"project",
 		"dynamic",
 		"enterprise",
-		"claudeai",
+		"fusionai",
 		"managed",
 	]),
 );

@@ -17,8 +17,8 @@ import {
 import { useAppState } from "../../state/AppState.js";
 import { getAgentMemoryDir } from "../../tools/AgentTool/agentMemory.js";
 import { openPath } from "../../utils/browser.js";
-import { getMemoryFiles, type MemoryFileInfo } from "../../utils/claudemd.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getMemoryFiles, type MemoryFileInfo } from "../../utils/projectMd.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { getDisplayPath } from "../../utils/file.js";
 import { formatRelativeTimeAgo } from "../../utils/format.js";
 import { projectIsInGitRepo } from "../../utils/memory/versions.js";
@@ -48,8 +48,8 @@ export function MemoryFileSelector(t0) {
 	const $ = _c(58);
 	const { onSelect, onCancel } = t0;
 	const existingMemoryFiles = use(getMemoryFiles()) as MemoryFileInfo[];
-	const userMemoryPath = join(getClaudeConfigHomeDir(), "CLAUDE.md");
-	const projectMemoryPath = join(getOriginalCwd(), "CLAUDE.md");
+	const userMemoryPath = join(getFusionConfigHomeDir(), "FUSION.md");
+	const projectMemoryPath = join(getOriginalCwd(), "FUSION.md");
 	const hasUserMemory = existingMemoryFiles.some(
 		(f) => f.path === userMemoryPath,
 	);
@@ -111,14 +111,14 @@ export function MemoryFileSelector(t0) {
 		let description;
 		const isGit = projectIsInGitRepo(getOriginalCwd());
 		if (file.type === "User" && !file.isNested) {
-			description = "Saved in ~/.claude/CLAUDE.md";
+			description = "Saved in ~/.fusion-code/FUSION.md";
 		} else {
 			if (
 				file.type === "Project" &&
 				!file.isNested &&
 				file.path === projectMemoryPath
 			) {
-				description = `${isGit ? "Checked in at" : "Saved in"} ./CLAUDE.md`;
+				description = `${isGit ? "Checked in at" : "Saved in"} ./FUSION.md`;
 			} else {
 				if (file.parent) {
 					description = "@-imported";

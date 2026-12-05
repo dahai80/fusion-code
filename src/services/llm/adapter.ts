@@ -38,13 +38,13 @@ function toAnthropicMessages(
 		if (typeof m.content === "string") {
 			return { role: m.role, content: m.content };
 		}
-		const blocks = m.content.map(toAnthropicBlock);
+		const blocks = m.content.map(toMessagesBlock);
 		return { role: m.role, content: blocks };
 	});
 }
 
 // Single NeutralContentBlock -> Anthropic content block.
-function toAnthropicBlock(b: NeutralContentBlock): Record<string, unknown> {
+function toMessagesBlock(b: NeutralContentBlock): Record<string, unknown> {
 	switch (b.type) {
 		case "text":
 			return { type: "text", text: b.text };

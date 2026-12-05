@@ -45,7 +45,7 @@ its own scorer, run through the Harbor framework.
 ## 2. Why fusion-code fits `BaseInstalledAgent`
 
 fusion-code ships as a single Bun binary with a headless mode. The adapter
-mirrors `src/harbor/agents/installed/claude_code.py`:
+mirrors `src/harbor/agents/installed/fusion_code.py`:
 
 1. `install()`: place the `fusion` binary (prebuilt artifact or
    `bun run build` output) into the task environment.

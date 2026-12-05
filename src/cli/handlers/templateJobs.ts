@@ -17,7 +17,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 export interface TemplateJob {
 	id: string;
@@ -29,7 +29,7 @@ export interface TemplateJob {
 }
 
 function getJobsDir(): string {
-	return join(getClaudeConfigHomeDir(), "jobs");
+	return join(getFusionConfigHomeDir(), "jobs");
 }
 
 function ensureJobsDir(): void {

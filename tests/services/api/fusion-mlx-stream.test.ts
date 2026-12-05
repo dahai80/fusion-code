@@ -2,26 +2,26 @@
  * fusion-mlx-stream 测试
  *
  * 验证：
- * 1. transformMLXResponseToAnthropic — 非流式响应转换
- * 2. transformMLXStreamToAnthropic — 流式响应转换
- * 3. encodeStreamToAnthropicSSE — SSE 编码
+ * 1. transformMLXResponseToMessages — 非流式响应转换
+ * 2. transformMLXStreamToMessages — 流式响应转换
+ * 3. encodeStreamToMessagesSSE — SSE 编码
  * 4. mapFinishReason — 完成原因映射
  */
 import { describe, it, expect } from 'bun:test'
 
 // Re-import the internal mapFinishReason by testing its public surface
-// via transformMLXResponseToAnthropic
+// via transformMLXResponseToMessages
 import {
-  transformMLXResponseToAnthropic,
+  transformMLXResponseToMessages,
   type AnthropicNonStreamingResponse,
   type AnthropicStreamEvent,
-  encodeStreamToAnthropicSSE,
+  encodeStreamToMessagesSSE,
   withSilentStreamRetry,
 } from '../../../src/services/api/fusion-mlx-stream.js'
 
-// ─── transformMLXResponseToAnthropic ──────────────────────────
+// ─── transformMLXResponseToMessages ──────────────────────────
 
-describe('transformMLXResponseToAnthropic', () => {
+describe('transformMLXResponseToMessages', () => {
   it('should convert text-only response', () => {
     const mlxRes = {
       id: 'chatcmpl-123',
@@ -35,7 +35,7 @@ describe('transformMLXResponseToAnthropic', () => {
       usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.id).toBe('chatcmpl-123')
     expect(result.type).toBe('message')
     expect(result.role).toBe('assistant')
@@ -64,7 +64,7 @@ describe('transformMLXResponseToAnthropic', () => {
       },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.usage.cache_read_input_tokens).toBe(64)
   })
 
@@ -86,7 +86,7 @@ describe('transformMLXResponseToAnthropic', () => {
       },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect('cache_read_input_tokens' in result.usage).toBe(false)
   })
 
@@ -109,7 +109,7 @@ describe('transformMLXResponseToAnthropic', () => {
       usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.content).toHaveLength(1)
     expect(result.content[0]).toHaveProperty('type', 'tool_use')
     const tc = result.content[0] as { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
@@ -137,7 +137,7 @@ describe('transformMLXResponseToAnthropic', () => {
       usage: { prompt_tokens: 15, completion_tokens: 8, total_tokens: 23 },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.content).toHaveLength(2)
     expect(result.content[0]).toEqual({ type: 'text', text: 'Let me check' })
     const tc = result.content[1] as { type: 'tool_use'; name: string }
@@ -163,7 +163,7 @@ describe('transformMLXResponseToAnthropic', () => {
       usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.content[0]).toHaveProperty('type', 'tool_use')
     expect((result.content[0] as Record<string, unknown>).input).toEqual({})
   })
@@ -181,7 +181,7 @@ describe('transformMLXResponseToAnthropic', () => {
       usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     }
 
-    const result = transformMLXResponseToAnthropic(mlxRes)
+    const result = transformMLXResponseToMessages(mlxRes)
     expect(result.content).toHaveLength(0)
     expect(result.stop_reason).toBeNull()
   })
@@ -196,7 +196,7 @@ describe('transformMLXResponseToAnthropic', () => {
     ]
 
     for (const { input, expected } of cases) {
-      const result = transformMLXResponseToAnthropic({
+      const result = transformMLXResponseToMessages({
         id: 'test',
         model: 'test',
         choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: input }],
@@ -207,7 +207,7 @@ describe('transformMLXResponseToAnthropic', () => {
   })
 
   it('recovers a degraded call_<hex>{...} emission by argument signature (Read)', () => {
-    const result = transformMLXResponseToAnthropic({
+    const result = transformMLXResponseToMessages({
       id: 'chatcmpl-slip1',
       model: 'test',
       choices: [
@@ -233,7 +233,7 @@ describe('transformMLXResponseToAnthropic', () => {
 
   it('recovers a degraded Bash emission whose args contain braces in strings', () => {
     const command = "if [ -f a.py ]; then echo '{ }'; fi"
-    const result = transformMLXResponseToAnthropic({
+    const result = transformMLXResponseToMessages({
       id: 'chatcmpl-slip2',
       model: 'test',
       choices: [
@@ -255,7 +255,7 @@ describe('transformMLXResponseToAnthropic', () => {
   })
 
   it('leaves a degraded emission with unknown signature as plain text', () => {
-    const result = transformMLXResponseToAnthropic({
+    const result = transformMLXResponseToMessages({
       id: 'chatcmpl-slip3',
       model: 'test',
       choices: [
@@ -278,9 +278,9 @@ describe('transformMLXResponseToAnthropic', () => {
   })
 })
 
-// ─── transformMLXStreamToAnthropic (via SSE simulation) ───────
+// ─── transformMLXStreamToMessages (via SSE simulation) ───────
 
-describe('transformMLXStreamToAnthropic', () => {
+describe('transformMLXStreamToMessages', () => {
   /**
    * Helper: create a mock ReadableStream from SSE data lines.
    */
@@ -300,15 +300,15 @@ describe('transformMLXStreamToAnthropic', () => {
   }
 
   /**
-   * Helper: collect all events from a transformMLXStreamToAnthropic call.
+   * Helper: collect all events from a transformMLXStreamToMessages call.
    */
   async function collectEvents(response: Response): Promise<AnthropicStreamEvent[]> {
     const events: AnthropicStreamEvent[] = []
     // Dynamic import since it's an async generator
-    const { transformMLXStreamToAnthropic } = await import(
+    const { transformMLXStreamToMessages } = await import(
       '../../../src/services/api/fusion-mlx-stream.js'
     )
-    for await (const event of transformMLXStreamToAnthropic(response, 'test-model')) {
+    for await (const event of transformMLXStreamToMessages(response, 'test-model')) {
       events.push(event)
     }
     return events
@@ -468,12 +468,12 @@ describe('transformMLXStreamToAnthropic', () => {
   it('should throw on missing body', async () => {
     // A Response with null body (not a ReadableStream)
     const response = new Response(null)
-    const { transformMLXStreamToAnthropic } = await import(
+    const { transformMLXStreamToMessages } = await import(
       '../../../src/services/api/fusion-mlx-stream.js'
     )
 
     try {
-      for await (const _event of transformMLXStreamToAnthropic(response, 'test')) {
+      for await (const _event of transformMLXStreamToMessages(response, 'test')) {
         // Should not reach here
       }
       // If we get here without error, the test should fail
@@ -484,9 +484,9 @@ describe('transformMLXStreamToAnthropic', () => {
   })
 })
 
-// ─── encodeStreamToAnthropicSSE ───────────────────────────────
+// ─── encodeStreamToMessagesSSE ───────────────────────────────
 
-describe('encodeStreamToAnthropicSSE', () => {
+describe('encodeStreamToMessagesSSE', () => {
   async function* createTestStream(events: AnthropicStreamEvent[]): AsyncGenerator<AnthropicStreamEvent> {
     for (const event of events) {
       yield event
@@ -502,7 +502,7 @@ describe('encodeStreamToAnthropicSSE', () => {
     // P1 安全修复后仅白名单头透传 (SAFE_FORWARD_HEADERS): x-request-id /
     // x-fusion-stream-id / retry-after; content-length/content-encoding 等被有意丢弃
     const originalResponse = new Response(null, { headers: { 'x-request-id': 'req_test_123' } })
-    const result = await encodeStreamToAnthropicSSE(createTestStream(events), originalResponse)
+    const result = await encodeStreamToMessagesSSE(createTestStream(events), originalResponse)
 
     expect(result.status).toBe(200)
     expect(result.headers.get('content-type')).toBe('text/event-stream')
@@ -521,7 +521,7 @@ describe('encodeStreamToAnthropicSSE', () => {
     }
 
     const originalResponse = new Response(null)
-    const result = await encodeStreamToAnthropicSSE(errorStream(), originalResponse)
+    const result = await encodeStreamToMessagesSSE(errorStream(), originalResponse)
 
     const text = await result.text()
     expect(text).toContain('event: error')
@@ -535,7 +535,7 @@ describe('encodeStreamToAnthropicSSE', () => {
     }
 
     const originalResponse = new Response(null)
-    const result = await encodeStreamToAnthropicSSE(pingStream(), originalResponse)
+    const result = await encodeStreamToMessagesSSE(pingStream(), originalResponse)
     const text = await result.text()
     expect(text).toContain('event: ping')
   })

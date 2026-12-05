@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { userInfo } from "node:os";
 import { execaSync } from "execa";
 import { logForDebugging } from "../debug.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "../envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "../envUtils.js";
 import { getErrnoCode } from "../errors.js";
 import { jsonParse, jsonStringify } from "../slowOperations.js";
 import type { SecureStorage, SecureStorageData } from "./types.js";
@@ -13,10 +13,10 @@ import type { SecureStorage, SecureStorageData } from "./types.js";
 const LIBSECRET_LABEL_PREFIX = "Fusion-Code-credentials";
 
 function getLibsecretLabel(): string {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	// Default when neither the fusion env nor the legacy upstream env is set.
 	const isDefaultDir =
-		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.CLAUDE_CONFIG_DIR;
+		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.FUSION_CONFIG_DIR;
 	const dirHash = isDefaultDir
 		? ""
 		: `-${createHash("sha256").update(configDir).digest("hex").substring(0, 8)}`;

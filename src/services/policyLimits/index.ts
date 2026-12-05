@@ -23,11 +23,11 @@ import {
 } from "../../constants/oauth.js";
 import {
 	getAnthropicApiKeyWithSource,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 } from "../../utils/auth.js";
 import { registerCleanup } from "../../utils/cleanupRegistry.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { classifyAxiosError } from "../../utils/errors.js";
 import { safeParseJSON } from "../../utils/json.js";
 import {
@@ -115,7 +115,7 @@ export function initializePolicyLimitsLoadingPromise(): void {
  * Get the path to the policy limits cache file
  */
 function getCachePath(): string {
-	return join(getClaudeConfigHomeDir(), CACHE_FILENAME);
+	return join(getFusionConfigHomeDir(), CACHE_FILENAME);
 }
 
 /**
@@ -189,7 +189,7 @@ export function isPolicyLimitsEligible(): boolean {
 	}
 
 	// For OAuth users, check if they have Claude.ai tokens
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (!tokens?.accessToken) {
 		return false;
 	}
@@ -246,7 +246,7 @@ function getAuthHeaders(): {
 	}
 
 	// Fall back to OAuth tokens (for Claude.ai users)
-	const oauthTokens = getClaudeAIOAuthTokens();
+	const oauthTokens = getFusionAIOAuthTokens();
 	if (oauthTokens?.accessToken) {
 		return {
 			headers: {

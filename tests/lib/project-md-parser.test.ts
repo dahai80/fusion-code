@@ -65,13 +65,13 @@ describe("project-md-parser module", () => {
 	it("getMemoryFilesPortable walks project directory", async () => {
 		await mkdir(TEST_DIR, { recursive: true });
 		await writeFile(
-			join(TEST_DIR, "CLAUDE.md"),
+			join(TEST_DIR, "FUSION.md"),
 			"---\ndescription: Parser test\n---\n\nParser test content",
 		);
 		try {
 			const files = await getMemoryFilesPortable(TEST_DIR);
 			const projectFile = files.find(
-				(f) => f.path === join(TEST_DIR, "CLAUDE.md"),
+				(f) => f.path === join(TEST_DIR, "FUSION.md"),
 			);
 			expect(projectFile).toBeDefined();
 			expect(projectFile?.type).toBe("Project");
@@ -84,7 +84,7 @@ describe("project-md-parser module", () => {
 	it("getProjectContextPortable returns combined content", async () => {
 		await mkdir(TEST_DIR, { recursive: true });
 		await writeFile(
-			join(TEST_DIR, "CLAUDE.md"),
+			join(TEST_DIR, "FUSION.md"),
 			"---\ndescription: Context test\n---\n\nContext instructions",
 		);
 		try {

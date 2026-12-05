@@ -4,8 +4,8 @@ import type React from "react";
 import { useEffect } from "react";
 import { c as _c } from "react/compiler-runtime";
 import {
-	getAdditionalDirectoriesForClaudeMd,
-	setAdditionalDirectoriesForClaudeMd,
+	getAdditionalDirectoriesForFusionMd,
+	setAdditionalDirectoriesForFusionMd,
 } from "../../bootstrap/state.js";
 import type { LocalJSXCommandContext } from "../../commands.js";
 import { MessageResponse } from "../../components/MessageResponse.js";
@@ -117,9 +117,9 @@ export async function call(
 		// Bootstrap state is the source of truth for session-only dirs; persisted
 		// dirs are picked up via the settings subscription, but we refresh
 		// eagerly here to avoid a race when the user acts immediately.
-		const currentDirs = getAdditionalDirectoriesForClaudeMd();
+		const currentDirs = getAdditionalDirectoriesForFusionMd();
 		if (!currentDirs.includes(path)) {
-			setAdditionalDirectoriesForClaudeMd([...currentDirs, path]);
+			setAdditionalDirectoriesForFusionMd([...currentDirs, path]);
 		}
 		SandboxManager.refreshConfig();
 		void executeDirectoryAddedHooks(path, "repl_add_dir").catch((error) => {
