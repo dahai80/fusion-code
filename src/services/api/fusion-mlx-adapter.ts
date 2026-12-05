@@ -1343,10 +1343,21 @@ export async function queryFusionMlx(
 
 	const inferenceParams = getModelInferenceParams(options.model);
 
+	// Clamp max_tokens to the engine-declared output budget. The engine
+	// rejects requests whose prompt + max_tokens exceed its context window
+	// (400 context_length_exceeded), so an unclamped harness default of
+	// 64000 hard-fails every request on small-context models. When the
+	// engine is unreachable, caps fall back to size heuristics.
+	const caps = await getMlxModelCapabilities(options.model);
+	const effectiveMaxTokens = Math.min(
+		options.max_tokens || 8192,
+		caps.maxOutputTokens,
+	);
+
 	const requestBody: MLXChatCompletionRequest = {
 		model: toMlxModelName(options.model),
 		messages: mlxMessages,
-		max_tokens: options.max_tokens || 8192,
+		max_tokens: effectiveMaxTokens,
 		temperature: options.temperature ?? inferenceParams.temperature,
 		top_p: inferenceParams.top_p,
 		...(inferenceParams.repetition_penalty
@@ -1409,10 +1420,17 @@ export async function* streamFusionMlx(
 
 	const inferenceParams = getModelInferenceParams(options.model);
 
+	// Clamp max_tokens to the engine-declared output budget (see queryFusionMlx).
+	const caps = await getMlxModelCapabilities(options.model);
+	const effectiveMaxTokens = Math.min(
+		options.max_tokens || 8192,
+		caps.maxOutputTokens,
+	);
+
 	const requestBody: MLXChatCompletionRequest = {
 		model: toMlxModelName(options.model),
 		messages: mlxMessages,
-		max_tokens: options.max_tokens || 8192,
+		max_tokens: effectiveMaxTokens,
 		temperature: options.temperature ?? inferenceParams.temperature,
 		top_p: inferenceParams.top_p,
 		...(inferenceParams.repetition_penalty
@@ -1813,9 +1831,13 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					: inferenceParams.enable_thinking !== undefined
 						? { enable_thinking: inferenceParams.enable_thinking }
 						: {}),
-				// max_tokens: use the value from the caller, default 8192
-				// No artificial cap — let the model and context window decide
-				max_tokens: (body.max_tokens as number) || 8192, // log: cast unknown to number
+				// max_tokens: caller value clamped to the engine-declared output
+				// budget — the engine 400s (context_length_exceeded) when
+				// prompt + max_tokens overflow its context window.
+				max_tokens: Math.min(
+					(body.max_tokens as number) || 8192,
+					caps.maxOutputTokens,
+				),
 				// Structured output: auto-injected or caller-provided
 				...((body.response_format as MLXChatCompletionRequest["response_format"])
 					? {
@@ -1981,17 +2003,14 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					const makeStreamAttempt = async function* () {
 						let resp = mlxResponse;
 						if (!reusedFirstResponse) {
-							resp = await mlxFetchWithRetry(
-								`${baseUrl}/v1/chat/completions`,
-								{
-									method: "POST",
-									headers: { "Content-Type": "application/json" },
-									body: JSON.stringify(mlxBody),
-									signal:
-										init?.signal ||
-										AbortSignal.timeout(getMlxTimeout(mlxBody.stream)),
-								},
-							);
+							resp = await mlxFetchWithRetry(`${baseUrl}/v1/chat/completions`, {
+								method: "POST",
+								headers: { "Content-Type": "application/json" },
+								body: JSON.stringify(mlxBody),
+								signal:
+									init?.signal ||
+									AbortSignal.timeout(getMlxTimeout(mlxBody.stream)),
+							});
 							if (!resp.ok) {
 								const errorText = await resp.text();
 								throw new Error(
