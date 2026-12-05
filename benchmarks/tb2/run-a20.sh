@@ -132,6 +132,12 @@ PY
     export FUSION_CODE_TB2_ENGINE_URL="$ENGINE_URL"
     export FUSION_CODE_TB2_ENGINE_KEY="$KEY"
     export FUSION_CODE_TB2_MODEL="$MODEL"
+    # Eval-gate arm (#389): set FUSION_CODE_TB2_ADAPTER to a LoRA adapter
+    # dir to route chat requests through the engine's (model, adapter)
+    # instance. Unset = base model (default arm, unchanged behavior).
+    if [ -n "${FUSION_CODE_TB2_ADAPTER:-}" ]; then
+        export FUSION_CODE_TB2_ADAPTER
+    fi
     export FUSION_CODE_TB2_HOST_BINARY="$HOME/.local/bin/fusion-code"
     export PYTHONPATH="$REPO/benchmarks/tb2"
     MOUNTS=$(python3 -c "
