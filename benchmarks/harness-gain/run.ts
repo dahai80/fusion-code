@@ -598,6 +598,28 @@ async function main(): Promise<void> {
 	// state) is the binding constraint, so BENCH_RESUME_TIMEOUT_S overrides
 	// the per-task cap for resumed tasks only, in seconds. Unset = same cap.
 	const resumeTimeoutS = Number(process.env.BENCH_RESUME_TIMEOUT_S) || timeoutS;
+	// Branch retry (#472 item 2, Tree-of-Code): BENCH_BRANCH_RETRY=1 retries
+	// a failed task once from its failed tree, with the failing branch
+	// annotated in the preamble as a hard negative. Per-task annotations
+	// come from BENCH_BRANCH_NOTES (jsonl: {"task_id","avoid"}); without a
+	// note the preamble still states that verification failed. The failed
+	// tree is kept as <task>.branch-fail.tar for hard-negative mining.
+	const branchRetryEnabled = process.env.BENCH_BRANCH_RETRY === "1";
+	const branchNotes: Record<string, string> = {};
+	if (process.env.BENCH_BRANCH_NOTES) {
+		try {
+			for (const line of readFileSync(
+				process.env.BENCH_BRANCH_NOTES,
+				"utf8",
+			).split("\n")) {
+				if (!line.trim()) continue;
+				const rec = JSON.parse(line) as { task_id?: string; avoid?: string };
+				if (rec.task_id && rec.avoid) branchNotes[rec.task_id] = rec.avoid;
+			}
+		} catch (e) {
+			logger.warn(`branch notes unreadable (${e}); retrying without annotations`);
+		}
+	}
 	const outDir =
 		argValue("--out") ??
 		join(
@@ -684,12 +706,34 @@ async function main(): Promise<void> {
 					);
 				}
 			}
-			const v = verify(task.verify, workdir);
+			let v = verify(task.verify, workdir);
 			// Timeout snapshot (issue #360): keep the tree at kill time so a
 			// later BENCH_RESUME_DIR run can restart from it instead of a
 			// fresh fixture. Skipped for resumed tasks (same snapshot again).
 			if (run.timedOut && !resuming) {
 				snapshotWorkdir(workdir, join(outDir, `${task.id}.timeout.tar`));
+			}
+			// Branch retry (#472 item 2): one in-run retry from the failed
+			// tree with the failed branch annotated as a hard negative.
+			// Independent of the cross-run resume path above; skipped when
+			// this task already resumed (it is itself a retry).
+			let branchRetried = false;
+			if (branchRetryEnabled && !v.resolved && !resuming) {
+				snapshotWorkdir(workdir, join(outDir, `${task.id}.branch-fail.tar`));
+				const avoid = branchNotes[task.id];
+				const retryPrompt = `${task.prompt}\n\nThis is a branch retry: a previous attempt on this task failed verification.${avoid ? ` The failed approach, which you must not repeat: ${avoid}` : " Inspect the current state to see where it stopped."} The failed attempt's work is present in the working tree. Either repair it or take a different approach.`;
+				logger.info(
+					`${task.id} branch retry (${avoid ? "annotated" : "unannotated"})`,
+				);
+				run = await runHarness(
+					harness,
+					retryPrompt,
+					workdir,
+					resumeTimeoutS,
+					join(outDir, `${task.id}.branch-retry.log`),
+				);
+				v = verify(task.verify, workdir);
+				branchRetried = true;
 			}
 			const row = {
 				id: task.id,
@@ -699,6 +743,7 @@ async function main(): Promise<void> {
 				verifyDetail: v.detail,
 				timedOut: run.timedOut,
 				resumed: resuming,
+				branchRetried,
 				wallSeconds: Math.round(run.seconds * 10) / 10,
 				textEmissions: run.textEmissions,
 				silentRetries: run.silentRetries,
