@@ -138,6 +138,14 @@ class FusionCodeExternal(BaseAgent):
             if value:
                 env[knob] = value
                 logger.info("inference knob: %s=%s", knob, value)
+        # Large-teacher arms (32B via mitm): a foreign-evicted 32B reload can
+        # stall the SSE stream past the 90s idle default, so the timeout
+        # knobs must be forwardable too. Unset = adapter defaults.
+        for knob in ("FUSION_MLX_TIMEOUT_MS", "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS"):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("timeout knob: %s=%s", knob, value)
         # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
         # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
         # tools, so long tool chains batch through one script call and only
