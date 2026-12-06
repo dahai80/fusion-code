@@ -1680,6 +1680,27 @@ async function* queryLoop(
 				continue;
 			}
 
+			// The verify-before-report nudge was already spent (attempt cap of
+			// 1) yet the model still reports completion with edits pending
+			// verification or a failed test run. Surface an honest terminal
+			// instead of "completed" so callers can distinguish verified
+			// completion from an unverifiable claim.
+			if (
+				isLocalMlx &&
+				!toolUseContext.abortController.signal.aborted &&
+				lastText &&
+				verifyAttempts >= 1 &&
+				toolNames.includes("Bash") &&
+				(editsPendingVerification || lastTestFailed)
+			) {
+				logEvent("fusion_unverified_terminal", {
+					turnCount,
+					editsPendingVerification,
+					lastTestFailed,
+				});
+				return { reason: "unverified" };
+			}
+
 			if (feature("TOKEN_BUDGET")) {
 				// When budgetTracker is absent, skip the token budget check and pass through
 				if (budgetTracker === undefined) {
