@@ -1384,34 +1384,47 @@ export async function encodeStreamToMessagesSSE(
 	originalResponse: Response,
 ): Promise<Response> {
 	const encoder = new TextEncoder();
-	const STREAM_TIMEOUT_MS = 300_000;
+	// Env-overridable whole-stream budget. Under engine contention
+	// (co-tenant benchmarks on one MLX engine) first token can exceed 5min;
+	// raise via FUSION_CODE_MLX_STREAM_TIMEOUT_MS. 0 disables the watchdog.
+	const parsedTimeout = parseInt(
+		process.env.FUSION_CODE_MLX_STREAM_TIMEOUT_MS ?? "300000",
+		10,
+	);
+	const streamTimeoutMs =
+		Number.isNaN(parsedTimeout) || parsedTimeout < 0
+			? 300_000
+			: parsedTimeout;
 
 	const streamBody = new ReadableStream({
 		async start(controller) {
-			const timeoutHandle = setTimeout(() => {
-				try {
-					const errorEvent = {
-						type: "error",
-						error: {
-							type: "timeout_error",
-							message: "Stream timed out after 5 minutes",
-						},
-					};
-					controller.enqueue(
-						encoder.encode(
-							`event: error\ndata: ${JSON.stringify(errorEvent)}\n\n`,
-						),
-					);
-				} catch {
-					// controller may already be closed
-				} finally {
-					try {
-						controller.close();
-					} catch {
-						/* ignore */
-					}
-				}
-			}, STREAM_TIMEOUT_MS);
+			const timeoutHandle =
+				streamTimeoutMs > 0
+					? setTimeout(() => {
+						try {
+							const errorEvent = {
+								type: "error",
+								error: {
+									type: "timeout_error",
+									message: `Stream timed out after ${streamTimeoutMs}ms`,
+								},
+							};
+							controller.enqueue(
+								encoder.encode(
+									`event: error\ndata: ${JSON.stringify(errorEvent)}\n\n`,
+								),
+							);
+						} catch {
+							// controller may already be closed
+						} finally {
+							try {
+								controller.close();
+							} catch {
+								/* ignore */
+							}
+						}
+					}, streamTimeoutMs)
+				: null;
 
 			try {
 				for await (const event of stream) {
@@ -1436,7 +1449,9 @@ export async function encodeStreamToMessagesSSE(
 					// controller may already be closed
 				}
 			} finally {
-				clearTimeout(timeoutHandle);
+				if (timeoutHandle) {
+					clearTimeout(timeoutHandle);
+				}
 				try {
 					controller.close();
 				} catch {
