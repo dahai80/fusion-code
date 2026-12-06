@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.85
+version: 0.8.86
 updated: 2026-12-06
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.86 - 2026-12-07
+
+- **Fix (#504, closes #503)**: `encodeStreamToMessagesSSE` stream timeout env-overridable — `FUSION_CODE_MLX_STREAM_TIMEOUT_MS` (default 300000, 0 disables watchdog, invalid falls back); error message reports effective value; unblocks slow first tokens under engine contention (fusion-bench#91)
+- **Feature (#502)**: tb2 external agent forwards `FUSION_MLX_TEMPERATURE`/`FUSION_MLX_TOP_P` when set (round-3 seed-sweep enabler, unset = byte-identical)
 
 ## 0.8.85 - 2026-12-06
 
