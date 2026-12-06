@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.83
-updated: 2026-12-05
+version: 0.8.84
+updated: 2026-12-06
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.84 - 2026-12-06
+
+- **Fix (#496)**: query loop classifies API-error turn ends as `{ reason: "api_error" }` instead of `"completed"` (Terminal union, `src/query/transitions.ts`) — honest terminal taxonomy for downstream consumers
+- **Feat (#497)**: unverified terminal `{ reason: "unverified" }` when the verify-before-report nudge is exhausted and edits remain unverified / last test failed; `fusion_unverified_terminal` analytics event
+- **Feature (#494)**: #472 procedural guidelines injection gate (`FUSION_CODE_GUIDELINES`, env-gated byte-identical default, probe-valid only, 40-line cap)
 
 ## 0.8.83 - 2026-12-05
 
