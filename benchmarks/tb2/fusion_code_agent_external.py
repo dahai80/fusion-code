@@ -147,6 +147,9 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_MLX_TIMEOUT_MS",
             "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS",
             "FUSION_MLX_WARMUP_TIMEOUT_MS",
+            # messages.ts stream watchdog (300s default) — a different knob
+            # from the adapter-level FUSION_MLX_STREAM_IDLE_TIMEOUT_MS.
+            "FUSION_STREAM_IDLE_TIMEOUT_MS",
         ):
             value = os.environ.get(knob)
             if value:
