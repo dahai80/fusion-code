@@ -131,6 +131,13 @@ class FusionCodeExternal(BaseAgent):
             logger.info(
                 "guidelines arm: FUSION_CODE_GUIDELINES=%s", guidelines_path
             )
+        # Round-3 seed sweep: forward the inference-parameter knobs so a
+        # sweep can vary sampling without rebuilding. Unset = model defaults.
+        for knob in ("FUSION_MLX_TEMPERATURE", "FUSION_MLX_TOP_P"):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("inference knob: %s=%s", knob, value)
         # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
         # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
         # tools, so long tool chains batch through one script call and only
