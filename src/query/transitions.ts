@@ -16,6 +16,7 @@ export type Terminal =
 	| { reason: "hook_stopped" }
 	| { reason: "prompt_too_long" }
 	| { reason: "stop_hook_prevented" }
+	| { reason: "unverified" }
 	| { reason: "max_turns"; turnCount: number }
 	| { reason: "tool_error_loop"; turnCount: number }
 	| { reason: "max_duration"; turnCount: number };
