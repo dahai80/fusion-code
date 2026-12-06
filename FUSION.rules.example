@@ -8,7 +8,7 @@ default_template: null
 
 # FUSION.rules — Enhanced Project Rules
 
-This file has higher priority than CLAUDE.md. Use it to define
+This file has higher priority than FUSION.md. Use it to define
 project-level constraints that the AI must follow unconditionally.
 
 ## Supported Frontmatter Fields
@@ -21,9 +21,9 @@ project-level constraints that the AI must follow unconditionally.
 
 1. Global `~/.fusion-code/FUSION.rules`
 2. Project `FUSION.rules` (this file)
-3. Project `CLAUDE.md`
+3. Project `FUSION.md`
 4. `.fusion-code/rules/*.md`
-5. `CLAUDE.local.md`
+5. `FUSION.local.md`
 
 ## Usage
 

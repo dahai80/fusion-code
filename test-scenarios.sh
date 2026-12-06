@@ -67,7 +67,7 @@ run_test "07_simple_en" "What is fusion-code? Reply in one sentence." 30
 echo ""
 
 echo "=== 3. Tool-Using Queries ==="
-run_test "08_read_file" "Read the file CLAUDE.md and summarize it in 3 bullet points." 90
+run_test "08_read_file" "Read the file FUSION.md and summarize it in 3 bullet points." 90
 run_test "09_list_files" "List the files in the current directory." 60
 run_test "10_search" "Search for 'preflightMlx' in the codebase." 90
 echo ""
