@@ -150,6 +150,11 @@ class FusionCodeExternal(BaseAgent):
             # messages.ts stream watchdog (300s default) — a different knob
             # from the adapter-level FUSION_MLX_STREAM_IDLE_TIMEOUT_MS.
             "FUSION_STREAM_IDLE_TIMEOUT_MS",
+            # sseStream.ts budgets: 60s inter-chunk stall / 180s first-token
+            # defaults kill slow teacher models under contention; "0"
+            # disables them and leaves the 600s hard per-read backstop.
+            "FUSION_CODE_SSE_STALL_MS",
+            "FUSION_CODE_SSE_FIRST_TOKEN_MS",
         ):
             value = os.environ.get(knob)
             if value:
