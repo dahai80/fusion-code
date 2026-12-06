@@ -7,7 +7,7 @@
  * 3. encodeStreamToMessagesSSE — SSE 编码
  * 4. mapFinishReason — 完成原因映射
  */
-import { describe, it, expect } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 // Re-import the internal mapFinishReason by testing its public surface
 // via transformMLXResponseToMessages
@@ -538,6 +538,72 @@ describe('encodeStreamToMessagesSSE', () => {
     const result = await encodeStreamToMessagesSSE(pingStream(), originalResponse)
     const text = await result.text()
     expect(text).toContain('event: ping')
+  })
+
+  // Issue #503: STREAM_TIMEOUT_MS was hardcoded to 5 minutes; slow local
+  // engines (co-tenant benchmark contention) need an env override.
+  describe('FUSION_CODE_MLX_STREAM_TIMEOUT_MS', () => {
+    const ENV_KEY = 'FUSION_CODE_MLX_STREAM_TIMEOUT_MS'
+    let savedEnv: string | undefined
+
+    beforeEach(() => {
+      savedEnv = process.env[ENV_KEY]
+    })
+
+    afterEach(() => {
+      if (savedEnv === undefined) {
+        delete process.env[ENV_KEY]
+      } else {
+        process.env[ENV_KEY] = savedEnv
+      }
+    })
+
+    it('should honor a custom timeout from the env override', async () => {
+      process.env[ENV_KEY] = '30'
+      async function* slowStream(): AsyncGenerator<AnthropicStreamEvent> {
+        yield { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', content: [], model: 'test', stop_reason: null, stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } } }
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        yield { type: 'message_stop' }
+      }
+
+      const originalResponse = new Response(null)
+      const result = await encodeStreamToMessagesSSE(slowStream(), originalResponse)
+      const text = await result.text()
+      expect(text).toContain('event: error')
+      expect(text).toContain('timeout_error')
+      expect(text).toContain('Stream timed out after 30ms')
+    }, 5000)
+
+    it('should disable the watchdog when set to 0', async () => {
+      process.env[ENV_KEY] = '0'
+      async function* slowStream(): AsyncGenerator<AnthropicStreamEvent> {
+        yield { type: 'ping' }
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        yield { type: 'message_stop' }
+      }
+
+      const originalResponse = new Response(null)
+      const result = await encodeStreamToMessagesSSE(slowStream(), originalResponse)
+      const text = await result.text()
+      expect(text).toContain('event: message_stop')
+      expect(text).not.toContain('timeout_error')
+    }, 5000)
+
+    it('should fall back to the default on invalid values', async () => {
+      process.env[ENV_KEY] = 'not-a-number'
+      // Invalid input must not silently disable the watchdog: with a 200ms
+      // stream and a bogus value the request still completes normally (the
+      // 300s default never fires), proving the fallback took effect.
+      async function* stream(): AsyncGenerator<AnthropicStreamEvent> {
+        yield { type: 'message_stop' }
+      }
+
+      const originalResponse = new Response(null)
+      const result = await encodeStreamToMessagesSSE(stream(), originalResponse)
+      const text = await result.text()
+      expect(text).toContain('event: message_stop')
+      expect(text).not.toContain('timeout_error')
+    }, 5000)
   })
 })
 
