@@ -139,9 +139,15 @@ class FusionCodeExternal(BaseAgent):
                 env[knob] = value
                 logger.info("inference knob: %s=%s", knob, value)
         # Large-teacher arms (32B via mitm): a foreign-evicted 32B reload can
-        # stall the SSE stream past the 90s idle default, so the timeout
-        # knobs must be forwardable too. Unset = adapter defaults.
-        for knob in ("FUSION_MLX_TIMEOUT_MS", "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS"):
+        # stall the SSE stream past the 90s idle default, and a contended
+        # engine can wedge the scheduler slot past the 60s header-phase
+        # default, so the timeout knobs must be forwardable too.
+        # Unset = adapter defaults.
+        for knob in (
+            "FUSION_MLX_TIMEOUT_MS",
+            "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS",
+            "FUSION_MLX_WARMUP_TIMEOUT_MS",
+        ):
             value = os.environ.get(knob)
             if value:
                 env[knob] = value
