@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.84
+version: 0.8.85
 updated: 2026-12-06
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,11 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.85 - 2026-12-06
+
+- **Fix (#499)**: replace stale CLAUDE.md references left from de-brand (test-scenarios.sh scenario 08, FUSION.rules.example priority list) — now FUSION.md / FUSION.local.md; .gitignore guard kept
+- **Feature (#500)**: bench branch retry (`BENCH_BRANCH_RETRY=1`) — one annotated in-run retry from the failed tree (#472 item 2), `BENCH_BRANCH_NOTES` hard-negative annotations, off by default
 
 ## 0.8.84 - 2026-12-06
 
