@@ -21,9 +21,9 @@ import {
 	SettlementLedger,
 } from "../../../src/services/efficiency/contract.js";
 import {
-	parseIdentityForTest,
-	settlementKeyMissingFieldsForTest,
-} from "../../../src/services/efficiency/identityTestBridge.js";
+	parseIdentity,
+	settlementKeyMissingFields,
+} from "../../../src/services/efficiency/identity.js";
 
 describe("computeUsageMetrics", () => {
 	test("explicit reasoning tokens split the completion", () => {
@@ -362,7 +362,7 @@ describe("proposePolicyTransition (records only)", () => {
 
 describe("identity parsing (env contract)", () => {
 	test("valid identity parses", () => {
-		const id = parseIdentityForTest(
+		const id = parseIdentity(
 			JSON.stringify({
 				tenant: "t-a",
 				work_item_id: "T-1",
@@ -376,19 +376,35 @@ describe("identity parsing (env contract)", () => {
 	});
 
 	test("missing tenant or work_item_id fails loudly (unattributed)", () => {
-		expect(() =>
-			parseIdentityForTest(JSON.stringify({ tenant: "t-a" })),
-		).toThrow(EfficiencyContractError);
-		expect(() => parseIdentityForTest(undefined)).not.toThrow();
-		expect(parseIdentityForTest(undefined)).toBeNull();
+		// Production fail-open contract: broken identity = loud log + feature
+		// disabled (null), never a throw into the CLI hot path.
+		const errors: string[] = [];
+		const orig = console.error;
+		console.error = (msg: unknown) => errors.push(String(msg));
+		try {
+			expect(parseIdentity(JSON.stringify({ tenant: "t-a" }))).toBeNull();
+			expect(errors.join("\n")).toContain("FUSION_TASK_IDENTITY invalid");
+		} finally {
+			console.error = orig;
+		}
+		expect(() => parseIdentity(undefined)).not.toThrow();
+		expect(parseIdentity(undefined)).toBeNull();
 	});
 
 	test("broken JSON fails loudly", () => {
-		expect(() => parseIdentityForTest("{not json")).toThrow();
+		const errors: string[] = [];
+		const orig = console.error;
+		console.error = (msg: unknown) => errors.push(String(msg));
+		try {
+			expect(parseIdentity("{not json")).toBeNull();
+			expect(errors.join("\n")).toContain("FUSION_TASK_IDENTITY invalid");
+		} finally {
+			console.error = orig;
+		}
 	});
 
 	test("settlement key missing-field detection", () => {
-		const missing = settlementKeyMissingFieldsForTest({
+		const missing = settlementKeyMissingFields({
 			tenant: "t",
 			work_item_id: "w",
 		});
