@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.86
-updated: 2026-12-06
+version: 0.8.87
+updated: 2026-12-08
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.87 - 2026-12-08
+
+### Features
+
+- efficiency: RFC-012 stage 1b CLI consumer (#507, closes #506) — TraceRecord.metrics@1.1 contract port (computeUsageMetrics, SettlementLedger, migrateBudgetName), TaskBudgetLedger reserve/settle with replay-idempotent settlement, TurnWasteTracker, record-only WARN_COMPACT/DEGRADE/CIRCUIT_BREAK transitions, FUSION_TASK_IDENTITY activation (default-off), seam pre-dispatch budget plan + final-frame settlement, break report with partial diff on budget exhaustion, verification outcome evidence, shared fixture machine-asserted (35 new tests)
 
 ## 0.8.86 - 2026-12-07
 
