@@ -49,6 +49,7 @@ import {
 	recordEfficiencyError,
 	recordVerificationOutcome,
 } from "./services/efficiency/identity.js";
+import { lastTestExitCode } from "./utils/queryHelpers.js";
 import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
 	isPromptTooLongMessage,
@@ -1609,6 +1610,10 @@ async function* queryLoop(
 					turnCount,
 					lastTestFailed,
 					editsPendingVerification,
+					exitCode: lastTestExitCode([
+						...messagesForQuery,
+						...assistantMessages,
+					]),
 				});
 			}
 			if (

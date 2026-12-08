@@ -656,6 +656,17 @@ export function editsAfterLastTest(messages: readonly unknown[]): boolean {
  * "Exit code 0" or unprefixed.
  */
 export function lastTestCommandFailed(messages: readonly unknown[]): boolean {
+	const code = lastTestExitCode(messages);
+	return code !== null && code !== 0;
+}
+
+/**
+ * Raw exit code of the most recent test/build Bash command, or null when
+ * there is no test command or its result is missing/ambiguous. Companion
+ * to lastTestCommandFailed — the efficiency verification record (#509)
+ * needs the code itself, not just the boolean.
+ */
+export function lastTestExitCode(messages: readonly unknown[]): number | null {
 	const results = new Map<string, string>();
 	let lastTestId: string | null = null;
 	for (const m of messages) {
@@ -681,9 +692,9 @@ export function lastTestCommandFailed(messages: readonly unknown[]): boolean {
 			}
 		}
 	}
-	if (!lastTestId) return false;
+	if (!lastTestId) return null;
 	const out = results.get(lastTestId);
-	if (out === undefined) return false;
+	if (out === undefined) return null;
 	const exit = out.match(/Exit code (\d+)/);
-	return exit !== null && exit[1] !== "0";
+	return exit !== null ? Number(exit[1]) : 0;
 }

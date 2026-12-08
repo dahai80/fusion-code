@@ -65,7 +65,7 @@ const state: EfficiencyState = {
 	sinkPath: null,
 };
 
-function parseIdentity(raw: string | undefined): TaskIdentity | null {
+export function parseIdentity(raw: string | undefined): TaskIdentity | null {
 	if (!raw) {
 		return null;
 	}
@@ -128,6 +128,18 @@ function ensureState(): EfficiencyState {
 export function isEfficiencyActive(): boolean {
 	const s = ensureState();
 	return s.ledger !== null;
+}
+
+// Test-only: clear the env-gated singleton so the next ensureState() call
+// re-parses the current env. Never call from production code.
+export function resetEfficiencyStateForTests(): void {
+	state.identity = null;
+	state.ledger = null;
+	state.turnId = "";
+	state.requestSeq = 0;
+	state.compactedThisWindow = false;
+	state.transitionWindowStart = 0;
+	state.sinkPath = null;
 }
 
 export function getTaskIdentity(): TaskIdentity | null {
@@ -319,10 +331,31 @@ export async function recordVerificationOutcome(input: {
 	turnCount: number;
 	lastTestFailed: boolean;
 	editsPendingVerification: boolean;
+	exitCode?: number | null;
 }): Promise<void> {
 	const s = ensureState();
 	if (!s.identity) {
 		return;
+	}
+	// Deterministic eval evidence (issue #509): the raw exit code of the
+	// last test/build command plus a partial-diff reference (metadata only,
+	// `git diff --stat`, no content) so records replay into the same verdict.
+	let diffStat = "";
+	if (input.editsPendingVerification || input.lastTestFailed) {
+		try {
+			const { execFileNoThrow } = await import("src/utils/execFileNoThrow.js");
+			const { gitExe } = await import("src/utils/git.js");
+			const result = await execFileNoThrow(
+				gitExe(),
+				["--no-optional-locks", "diff", "--stat"],
+				{ preserveOutputOnError: false },
+			);
+			diffStat = result.stdout.trim();
+		} catch (error) {
+			logForDebugging(
+				`verification diff failed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
 	}
 	await emitEfficiencyRecord({
 		kind: "verification",
@@ -330,6 +363,8 @@ export async function recordVerificationOutcome(input: {
 		turn_id: s.turnId || `turn-${input.turnCount}`,
 		last_test_failed: input.lastTestFailed,
 		edits_pending_verification: input.editsPendingVerification,
+		exit_code: input.exitCode ?? null,
+		diff_stat: diffStat || null,
 	});
 }
 
