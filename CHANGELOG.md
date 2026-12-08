@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.87
-updated: 2026-12-08
+version: 0.8.88
+updated: 2026-12-09
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.88 - 2026-12-09
+
+### Tests
+
+- efficiency: runtime test coverage for the efficiency consumer (#510, closes #509) — production parseIdentity tested directly (identityTestBridge deleted, fail-open contract asserted), seam hook paths (default-off passthrough, budget reduce/reject, captureEfficiencyUsage cache split, settle settled/incomplete), transition window latch, break report, NDJSON sink assertions via tmpdir FUSION_CODE_EFFICIENCY_SINK; verification records now carry raw exit_code + diff_stat (lastTestExitCode extracted, wired from the query loop); resetEfficiencyStateForTests for the env-gated singleton (48 efficiency tests total)
 
 ## 0.8.87 - 2026-12-08
 
