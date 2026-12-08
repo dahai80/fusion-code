@@ -44,6 +44,12 @@ import type {
 import { logError } from "./utils/log.js";
 import { isEnvTruthy } from "./utils/envUtils.js";
 import {
+	beginEfficiencyTurn,
+	isEfficiencyActive,
+	recordEfficiencyError,
+	recordVerificationOutcome,
+} from "./services/efficiency/identity.js";
+import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
 	isPromptTooLongMessage,
 } from "./services/api/index.js";
@@ -1593,6 +1599,18 @@ async function* queryLoop(
 					`[verify-debug] isLocalMlx=${isLocalMlx} aborted=${toolUseContext.abortController.signal.aborted} hasText=${Boolean(lastText)} attempts=${verifyAttempts} hasBash=${toolNames.includes("Bash")} editsPending=${editsPendingVerification} lastText=${JSON.stringify(lastText?.slice(0, 80))}`,
 				);
 			}
+			// RFC-012 stage 1b (issue #506): deterministic verification evidence
+			// + repeated-error waste attribution. No-op when attribution is off.
+			if (isEfficiencyActive()) {
+				if (lastTestFailed) {
+					recordEfficiencyError(`turn-${turnCount}`, "test_failed");
+				}
+				void recordVerificationOutcome({
+					turnCount,
+					lastTestFailed,
+					editsPendingVerification,
+				});
+			}
 			if (
 				isLocalMlx &&
 				!toolUseContext.abortController.signal.aborted &&
@@ -2177,6 +2195,7 @@ async function* queryLoop(
 		}
 
 		queryCheckpoint("query_recursive_call");
+		beginEfficiencyTurn(nextTurnCount);
 		const next: State = {
 			messages: [
 				...messagesForQuery,
