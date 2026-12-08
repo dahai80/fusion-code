@@ -24,6 +24,12 @@ import {
 	startOtelSpan,
 } from "../../utils/telemetry/otelTracing.js";
 import { createFusionMlxFetch } from "../api/fusion-mlx-adapter.js";
+import {
+	captureEfficiencyUsage,
+	type EfficiencyStreamUsage,
+	efficiencyBeforeDispatch,
+	efficiencySettle,
+} from "../efficiency/seamHooks.js";
 import { type SseState, sseToChunk } from "./adapter.js";
 import { chunkStreamToSdkParts, type SdkPart } from "./chunkToPart.js";
 import { postMessages } from "./httpClient.js";
@@ -37,8 +43,7 @@ const MLX_PLACEHOLDER_BASE = "http://fusion-mlx.local";
 function resolveFirstPartyBaseUrl(): string {
 	// No default provider: FUSION_BASE_URL (or FUSION_BASE_URL compat alias)
 	// must point at an Anthropic-protocol-compatible endpoint.
-	const baseUrl =
-		process.env.FUSION_BASE_URL;
+	const baseUrl = process.env.FUSION_BASE_URL;
 	if (!baseUrl) {
 		throw new Error(
 			"No LLM endpoint configured. Set FUSION_BASE_URL to an Anthropic-protocol-compatible endpoint and FUSION_CLIENT_KEY for auth.",
@@ -96,20 +101,64 @@ export async function streamViaSeam(
 	model: string,
 	extraHeaders?: Record<string, string>,
 ): Promise<SeamStreamResult> {
+	// RFC-012 stage 1b (issue #506): reserve compute from the task balance
+	// before dispatch; reduce max_output or reject when the balance cannot
+	// cover the call. No-op (identity absent) = byte-identical behavior.
+	const plan = efficiencyBeforeDispatch({
+		messages: params.messages,
+		maxTokens: typeof params.max_tokens === "number" ? params.max_tokens : null,
+		model,
+	});
+	if (plan.reservation && plan.maxOutputTokens !== null) {
+		params = { ...params, max_tokens: plan.maxOutputTokens };
+	} else if (
+		plan.reservation === null &&
+		plan.maxOutputTokens === null &&
+		plan.uncachedEstimate > 0
+	) {
+		// planRequest rejected before dispatch — break report already emitted.
+		throw new Error(
+			`[efficiency] dispatch rejected: task budget cannot cover uncached_estimate=${plan.uncachedEstimate}`,
+		);
+	}
 	const body = JSON.stringify({ ...params, stream: true });
 	const { baseUrl, apiKey, firstParty, fetchFn } = resolveSeamEndpoint(model);
 
-	const { response, requestId } = await postMessages({
-		baseUrl,
-		body,
-		apiKey,
-		firstParty,
-		signal,
-		fetchFn,
-		extraHeaders,
-	});
-	if (!response.body) {
-		throw new Error("streamViaSeam: response body missing");
+	let response: Response;
+	let requestId: string | undefined;
+	try {
+		const posted = await postMessages({
+			baseUrl,
+			body,
+			apiKey,
+			firstParty,
+			signal,
+			fetchFn,
+			extraHeaders,
+		});
+		response = posted.response;
+		requestId = posted.requestId;
+		if (!response.body) {
+			throw new Error("streamViaSeam: response body missing");
+		}
+	} catch (error) {
+		// Failed dispatches are still billed (known lower bound).
+		if (plan.reservation) {
+			await efficiencySettle(
+				plan.reservation,
+				{
+					prompt_total: 0,
+					prompt_cached: 0,
+					completion_total: 0,
+					requestId: plan.reservation.request_id,
+					reasoning_tokens: null,
+					visible_tokens: null,
+					done: false,
+				},
+				error,
+			);
+		}
+		throw error;
 	}
 
 	// SSE -> StreamChunk -> SdkPart
@@ -123,27 +172,62 @@ export async function streamViaSeam(
 
 	const sdkParts = chunkStreamToSdkParts(chunks);
 
+	// RFC-012 stage 1b: usage capture + final-frame settlement (issue #506).
+	const efficiencyUsage: EfficiencyStreamUsage | null = plan.reservation
+		? {
+				prompt_total: 0,
+				prompt_cached: 0,
+				completion_total: 0,
+				requestId: plan.reservation.request_id,
+				reasoning_tokens: null,
+				visible_tokens: null,
+				done: false,
+			}
+		: null;
+	let streamError: unknown;
+
 	// P1.3: OTel LLM span at the single seam chokepoint — every streaming
 	// caller (claude.ts main loop, LlmClient.streamMessages) gets exactly one
 	// span per HTTP POST, with GenAI token usage from the stream events.
 	// Default-off (FUSION_CODE_OTEL_ENDPOINT); off = passthrough, byte-identical.
-	if (!isOtelTracingEnabled()) {
+	const otelEnabled = isOtelTracingEnabled();
+	const otelLlmSpan = otelEnabled
+		? startOtelSpan("gen_ai.llm", {
+				"gen_ai.operation.name": "stream",
+				"gen_ai.request.model": model,
+				"session.id": getSessionId(),
+			})
+		: null;
+	const usage: OtelStreamUsage = {};
+	if (!otelEnabled && !efficiencyUsage) {
 		return { stream: sdkParts, requestId, response };
 	}
-	const otelLlmSpan = startOtelSpan("gen_ai.llm", {
-		"gen_ai.operation.name": "stream",
-		"gen_ai.request.model": model,
-		"session.id": getSessionId(),
-	});
-	const usage: OtelStreamUsage = {};
 	const wrappedStream = (async function* () {
 		try {
 			for await (const part of sdkParts) {
-				captureOtelStreamUsage(part, usage);
+				if (otelEnabled) {
+					captureOtelStreamUsage(part, usage);
+				}
+				if (efficiencyUsage) {
+					captureEfficiencyUsage(part, efficiencyUsage);
+				}
 				yield part;
 			}
+		} catch (error) {
+			streamError = error;
+			throw error;
 		} finally {
-			endOtelSpan(otelLlmSpan, otelUsageAttrs(usage));
+			if (otelLlmSpan) {
+				endOtelSpan(otelLlmSpan, otelUsageAttrs(usage));
+			}
+			if (efficiencyUsage && plan.reservation) {
+				await efficiencySettle(
+					plan.reservation,
+					efficiencyUsage,
+					streamError,
+					requestId,
+				);
+			}
 		}
 	})();
 
