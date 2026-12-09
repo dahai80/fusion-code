@@ -64,8 +64,17 @@ afterEach(async () => {
 
 // Fire-and-forget emits (seamHooks reject path) resolve on later microtasks
 // and can bleed into the next test's sink — flush and filter by reason.
-async function flushSink(): Promise<void> {
-	await new Promise((r) => setTimeout(r, 50));
+// emitBreakReport runs a dynamic import + `git diff --stat` before writing
+// attempt_terminal, which takes longer than any fixed wait on a large
+// worktree, so poll the sink for the expected record instead.
+async function flushSink(expectKind?: string): Promise<void> {
+	const deadline = Date.now() + 5000;
+	while (Date.now() < deadline) {
+		await new Promise((r) => setTimeout(r, 50));
+		if (!expectKind) return;
+		const lines = await sinkLines();
+		if (lines.some((l) => l.kind === expectKind)) return;
+	}
 }
 
 async function sinkLines(): Promise<Record<string, unknown>[]> {
@@ -173,7 +182,7 @@ describe("seam hooks: budget plan + settle", () => {
 		// uncached estimate alone cannot fit the tiny balance.
 		expect(plan.maxOutputTokens).toBeNull();
 		expect(plan.reservation).toBeNull();
-		await flushSink();
+		await flushSink("attempt_terminal");
 		const lines = await sinkLines();
 		const kinds = lines.map((l) => l.kind);
 		expect(kinds).toContain("policy_transition");
@@ -306,7 +315,7 @@ describe("identity runtime: turns, waste, transitions", () => {
 	test("break report writes partial diff stat into the sink", async () => {
 		beginEfficiencyTurn(1);
 		await emitBreakReport("test reason");
-		await flushSink();
+		await flushSink("attempt_terminal");
 		const rec = (await sinkLines()).find(
 			(l) => l.kind === "attempt_terminal" && l.reason === "test reason",
 		);
