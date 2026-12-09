@@ -49,7 +49,7 @@ import {
 	recordEfficiencyError,
 	recordVerificationOutcome,
 } from "./services/efficiency/identity.js";
-import { lastTestExitCode } from "./utils/queryHelpers.js";
+import { recordTurnVerificationEvidence } from "./services/efficiency/wiring.js";
 import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
 	isPromptTooLongMessage,
@@ -1602,20 +1602,11 @@ async function* queryLoop(
 			}
 			// RFC-012 stage 1b (issue #506): deterministic verification evidence
 			// + repeated-error waste attribution. No-op when attribution is off.
-			if (isEfficiencyActive()) {
-				if (lastTestFailed) {
-					recordEfficiencyError(`turn-${turnCount}`, "test_failed");
-				}
-				void recordVerificationOutcome({
-					turnCount,
-					lastTestFailed,
-					editsPendingVerification,
-					exitCode: lastTestExitCode([
-						...messagesForQuery,
-						...assistantMessages,
-					]),
-				});
-			}
+			void recordTurnVerificationEvidence({
+				messages: [...messagesForQuery, ...assistantMessages],
+				turnCount,
+				lastTestFailed,
+			});
 			if (
 				isLocalMlx &&
 				!toolUseContext.abortController.signal.aborted &&

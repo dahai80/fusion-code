@@ -24,6 +24,7 @@ import {
 	efficiencyBeforeDispatch,
 	efficiencySettle,
 } from "../../../src/services/efficiency/seamHooks.js";
+import { recordTurnVerificationEvidence } from "../../../src/services/efficiency/wiring.js";
 
 const IDENTITY = JSON.stringify({
 	tenant: "t-test",
@@ -352,5 +353,95 @@ describe("verification evidence (issue #509)", () => {
 		const rec = (await sinkLines()).find((l) => l.kind === "verification");
 		expect(rec?.exit_code).toBeNull();
 		expect(rec?.diff_stat).toBeNull();
+	});
+});
+
+describe("query.ts wiring: recordTurnVerificationEvidence (issue #512)", () => {
+	const MESSAGES = [
+		{
+			type: "assistant",
+			message: {
+				content: [
+					{
+						type: "tool_use",
+						id: "tu1",
+						name: "Edit",
+						input: { file_path: "a.ts" },
+					},
+					{
+						type: "tool_use",
+						id: "tu2",
+						name: "Bash",
+						input: { command: "bun test tests/" },
+					},
+				],
+			},
+		},
+		{
+			type: "user",
+			message: {
+				content: [
+					{ type: "tool_result", tool_use_id: "tu1", content: "ok" },
+					{
+						type: "tool_result",
+						tool_use_id: "tu2",
+						content: "Exit code 2\n2 fail",
+					},
+				],
+			},
+		},
+	];
+
+	test("failed test run: error sig + verification record with exit code", async () => {
+		beginEfficiencyTurn(4);
+		await recordTurnVerificationEvidence({
+			messages: MESSAGES,
+			turnCount: 4,
+			lastTestFailed: true,
+		});
+		const lines = await sinkLines();
+		const rec = lines.find((l) => l.kind === "verification");
+		expect(rec).toBeTruthy();
+		expect(rec?.exit_code).toBe(2);
+		expect(rec?.edits_pending_verification).toBe(false);
+	});
+
+	test("edits after last test flag pending verification", async () => {
+		beginEfficiencyTurn(5);
+		const after = [
+			...MESSAGES,
+			{
+				type: "assistant",
+				message: {
+					content: [
+						{
+							type: "tool_use",
+							id: "tu3",
+							name: "Write",
+							input: { file_path: "b.ts" },
+						},
+					],
+				},
+			},
+		];
+		await recordTurnVerificationEvidence({
+			messages: after,
+			turnCount: 5,
+			lastTestFailed: false,
+		});
+		const rec = (await sinkLines()).find((l) => l.kind === "verification");
+		expect(rec?.edits_pending_verification).toBe(true);
+		expect(rec?.exit_code).toBe(2);
+	});
+
+	test("attribution off = no-op", async () => {
+		delete process.env.FUSION_TASK_IDENTITY;
+		resetEfficiencyStateForTests();
+		await recordTurnVerificationEvidence({
+			messages: MESSAGES,
+			turnCount: 1,
+			lastTestFailed: true,
+		});
+		expect(await sinkLines()).toHaveLength(0);
 	});
 });
