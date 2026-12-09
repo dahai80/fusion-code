@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.88
+version: 0.8.89
 updated: 2026-12-09
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.89 - 2026-12-09
+
+### Tests
+
+- efficiency: seam stream-level and query wiring coverage (#514, closes #512) — streamViaSeam dispatch-rejection/dispatch-failure/success-settlement/default-off passthrough tests over a real local Bun.serve (no mock.module: bun's mock registry is process-global and leaks across test files); query.ts verify-before-report block extracted to services/efficiency/wiring.ts so tests execute the real call-site code (failed-test exit code, edits-pending, attribution-off no-op)
 
 ## 0.8.88 - 2026-12-09
 
