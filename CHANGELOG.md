@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.89
-updated: 2026-12-09
+version: 0.8.90
+updated: 2026-12-11
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.90 - 2026-12-11
+
+### Fixes
+
+- debrand: P0 user-visible residue cleanup (#517, part of #516) — ~30 command hints now say fusion-code (mcp/auth/--remote/--debug/resume/auto-mode/plugin/server/ssh), Linux managed-settings path /etc/claude-code -> /etc/fusion-code, permission dialog copy family de-branded ("Fusion Code requested permissions to use"), logout//status copy no longer claims an Anthropic account, sandbox deps tab drops impossible upstream npm install hint, SendMessageTool Remote Control copy no longer references Anthropic's servers
 
 ## 0.8.89 - 2026-12-09
 
