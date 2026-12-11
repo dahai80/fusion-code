@@ -1,7 +1,7 @@
 /**
  * Files are loaded in the following order:
  *
- * 1. Managed memory (eg. /etc/claude-code/FUSION.md, see managedPath.ts) - Global instructions for all users
+ * 1. Managed memory (eg. /etc/fusion-code/FUSION.md, see managedPath.ts) - Global instructions for all users
  * 2. User memory (~/.fusion-code/FUSION.md) - Private global instructions for all projects
  * 3. Project memory (FUSION.md, .fusion-code/FUSION.md, and .fusion-code/rules/*.md in project roots) - Instructions checked into the codebase
  * 4. Local memory (FUSION.local.md in project roots) - Private project-specific instructions

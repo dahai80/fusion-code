@@ -1,4 +1,4 @@
-// `claude plugin` / `plugins` subcommand group registration, extracted from
+// `fusion-code plugin` / `plugins` subcommand group registration, extracted from
 // main.tsx (issue #133). Pure registration; actions delegate to
 // ../cli/handlers/plugins.js via dynamic import.
 

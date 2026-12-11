@@ -318,7 +318,7 @@ export function buildAPIProviderProperties(): Property[] {
 			process.env.FUSION_BASE_URL;
 		if (anthropicBaseUrl) {
 			properties.push({
-				label: "Anthropic base URL",
+				label: "API base URL",
 				value: anthropicBaseUrl,
 			});
 		}

@@ -20,7 +20,7 @@ export const getManagedFilePath = memoize((): string => {
 		case "windows":
 			return "C:\\Program Files\\FusionCode";
 		default:
-			return "/etc/claude-code";
+			return "/etc/fusion-code";
 	}
 });
 

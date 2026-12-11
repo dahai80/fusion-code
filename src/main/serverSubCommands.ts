@@ -10,7 +10,7 @@ import { feature } from "bun:bundle";
 import type { CommanderCommand } from "./commandHelpers.js";
 
 export function registerServerSubCommands(program: CommanderCommand): void {
-	// claude server
+	// fusion-code server
 	if (feature("DIRECT_CONNECT")) {
 		program
 			.command("server")
@@ -58,7 +58,7 @@ export function registerServerSubCommands(program: CommanderCommand): void {
 					const existing = await probeRunningServer();
 					if (existing) {
 						process.stderr.write(
-							`A claude server is already running (pid ${existing.pid}) at ${existing.httpUrl}\n`,
+							`A fusion-code server is already running (pid ${existing.pid}) at ${existing.httpUrl}\n`,
 						);
 						process.exit(1);
 					}
@@ -108,9 +108,9 @@ export function registerServerSubCommands(program: CommanderCommand): void {
 			);
 	}
 
-	// `claude ssh <host> [dir]` — registered here only so --help shows it.
+	// `fusion-code ssh <host> [dir]` — registered here only so --help shows it.
 	// The actual interactive flow is handled by early argv rewriting in main()
 	// (parallels the DIRECT_CONNECT/cc:// pattern above). If commander reaches
 	// this action it means the argv rewrite didn't fire (e.g. user ran
-	// `claude ssh` with no host) — just print usage.
+	// `fusion-code ssh` with no host) — just print usage.
 }

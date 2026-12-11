@@ -239,7 +239,7 @@ export async function exec(
 			cwd = fallback;
 		} catch {
 			return createFailedCommand(
-				`Working directory "${cwd}" no longer exists. Please restart Claude from an existing directory.`,
+				`Working directory "${cwd}" no longer exists. Please restart fusion-code from an existing directory.`,
 			);
 		}
 	}
