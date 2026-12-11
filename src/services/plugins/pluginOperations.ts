@@ -2,7 +2,7 @@
  * Core plugin operations (install, uninstall, enable, disable, update)
  *
  * This module provides pure library functions that can be used by both:
- * - CLI commands (`claude plugin install/uninstall/enable/disable/update`)
+ * - CLI commands (`fusion-code plugin install/uninstall/enable/disable/update`)
  * - Interactive UI (ManagePlugins.tsx)
  *
  * Functions in this module:
@@ -494,7 +494,7 @@ export async function uninstallPluginOp(
 			if (actualScope === "project") {
 				return {
 					success: false,
-					message: `Plugin "${plugin}" is enabled at project scope (.fusion-code/settings.json, shared with your team). To disable just for you: claude plugin disable ${plugin} --scope local`,
+					message: `Plugin "${plugin}" is enabled at project scope (.fusion-code/settings.json, shared with your team). To disable just for you: fusion-code plugin disable ${plugin} --scope local`,
 				};
 			}
 			return {

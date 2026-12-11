@@ -65,7 +65,7 @@ export async function call(): Promise<React.ReactNode> {
 		clearOnboarding: true,
 	});
 	const message = (
-		<Text>Successfully logged out from your Anthropic account.</Text>
+		<Text>Successfully logged out from your account.</Text>
 	);
 	setTimeout(() => {
 		gracefulShutdownSync(0, "logout");

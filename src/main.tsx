@@ -4471,7 +4471,7 @@ async function run(): Promise<CommanderCommand> {
 	// claude mcp — subcommand group extracted to ./main/mcpCommands.ts (issue #133)
 	registerMcpCommands(program);
 
-	// claude server + ssh subcommand group (server/ssh), feature-gated
+	// fusion-code server + ssh subcommand group (server/ssh), feature-gated
 	// (DIRECT_CONNECT/SSH_REMOTE). extracted to ./main/serverSubCommands.ts
 	// (audit P2-1 / R17 god-module split, slice C3).
 	registerServerSubCommands(program);
@@ -4479,7 +4479,7 @@ async function run(): Promise<CommanderCommand> {
 	// claude auth — subcommand group extracted to ./main/miscCommands.ts (issue #133)
 	registerAuthCommands(program);
 
-	// claude plugin — subcommand group extracted to ./main/pluginCommands.ts (issue #133)
+	// fusion-code plugin — subcommand group extracted to ./main/pluginCommands.ts (issue #133)
 	registerPluginCommands(program);
 
 	// misc subcommand group (setup-token/agents/auto-mode/assistant/doctor/update/up/rollback/install)

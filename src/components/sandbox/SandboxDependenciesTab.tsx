@@ -162,7 +162,7 @@ export function SandboxDependenciesTab(t0) {
 						{seccompMissing && (
 							<Box flexDirection="column">
 								<Text dimColor={true}>
-									{"  "}· npm install -g @anthropic-ai/sandbox-runtime
+									{"  "}· sandbox-runtime is vendored (src/vendor/) — no npm install needed
 								</Text>
 								<Text dimColor={true}>
 									{"  "}· or copy vendor/seccomp/* from sandbox-runtime and set

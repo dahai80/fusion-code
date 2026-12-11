@@ -22,7 +22,7 @@ export function registerAuthCommands(program: CommanderCommand): void {
 		});
 	auth
 		.command("logout")
-		.description("Log out from your Anthropic account")
+		.description("Log out from your account")
 		.action(async () => {
 			const { authLogout } = await import("../cli/handlers/auth.js");
 			await authLogout();

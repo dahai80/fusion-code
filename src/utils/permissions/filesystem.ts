@@ -1037,7 +1037,7 @@ export function checkReadPermissionForTool(
 	if (typeof tool.getPath !== "function") {
 		return {
 			behavior: "ask",
-			message: `Claude requested permissions to use ${tool.name}, but you haven't granted it yet.`,
+			message: `Fusion Code requested permissions to use ${tool.name}, but you haven't granted it yet.`,
 		};
 	}
 	const path = tool.getPath(input);
@@ -1213,7 +1213,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 	if (typeof tool.getPath !== "function") {
 		return {
 			behavior: "ask",
-			message: `Claude requested permissions to use ${tool.name}, but you haven't granted it yet.`,
+			message: `Fusion Code requested permissions to use ${tool.name}, but you haven't granted it yet.`,
 		};
 	}
 	const path = tool.getPath(input);

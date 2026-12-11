@@ -95,9 +95,9 @@ const fusionAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
 			<Box flexDirection="row" marginTop={1}>
 				<Text color="warning">{figures.warning}</Text>
 				<Text color="warning">
-					Auth conflict: Using {authTokenInfo.source} instead of Claude account
+					Auth conflict: Using {authTokenInfo.source} instead of the local Fusion Code account
 					subscription token. Either unset {authTokenInfo.source}, or run
-					`claude /logout`.
+					`fusion-code /logout`.
 				</Text>
 			</Box>
 		);
@@ -126,7 +126,7 @@ const apiKeyConflictNotice: StatusNoticeDefinition = {
 				<Text color="warning">{figures.warning}</Text>
 				<Text color="warning">
 					Auth conflict: Using {apiKeySource} instead of Anthropic Console key.
-					Either unset {apiKeySource}, or run `claude /logout`.
+					Either unset {apiKeySource}, or run `fusion-code /logout`.
 				</Text>
 			</Box>
 		);
@@ -173,15 +173,15 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
 							: authTokenInfo.source}
 						?{" "}
 						{apiKeySource === "FUSION_CLIENT_KEY"
-							? 'Unset the FUSION_CLIENT_KEY environment variable, or claude /logout then say "No" to the API key approval before login.'
+							? 'Unset the FUSION_CLIENT_KEY environment variable, or fusion-code /logout then say "No" to the API key approval before login.'
 							: apiKeySource === "apiKeyHelper"
 								? "Unset the apiKeyHelper setting."
-								: "claude /logout"}
+								: "fusion-code /logout"}
 					</Text>
 					<Text color="warning">
 						· Trying to use {apiKeySource}?{" "}
 						{authTokenInfo.source === "claude.ai"
-							? "claude /logout to sign out of claude.ai."
+							? "fusion-code /logout to sign out of claude.ai."
 							: `Unset the ${authTokenInfo.source} environment variable.`}
 					</Text>
 				</Box>
