@@ -112,13 +112,15 @@ export async function initUpstreamProxy(opts?: {
 	setNonDumpable();
 
 	// CCR injects FUSION_BASE_URL via StartupContext (sessionExecutor.ts /
-	// sessionHandler.ts). getOauthConfig() is wrong here: it keys off
-	// USER_TYPE + USE_{LOCAL,STAGING}_OAUTH, none of which the container sets,
-	// so it always returned the prod URL and the CA fetch 404'd.
-	const baseUrl =
-		opts?.ccrBaseUrl ??
-		process.env.FUSION_BASE_URL ??
-		"https://api.anthropic.com";
+	// sessionHandler.ts). No default provider: without an explicit base URL
+	// the proxy stays disabled.
+	const baseUrl = opts?.ccrBaseUrl ?? process.env.FUSION_BASE_URL;
+	if (!baseUrl) {
+		logForDebugging(
+			"[upstreamproxy] no FUSION_BASE_URL configured; proxy disabled",
+		);
+		return state;
+	}
 	const caBundlePath =
 		opts?.caBundlePath ?? join(homedir(), ".ccr", "ca-bundle.crt");
 

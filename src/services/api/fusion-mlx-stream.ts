@@ -265,7 +265,7 @@ async function readMLXChunkWithIdleTimeout(
  * Transforms the fusion-mlx SSE stream into Anthropic-format streaming events.
  * Returns an AsyncGenerator yielding AnthropicStreamEvent.
  */
-export async function* transformMLXStreamToAnthropic(
+export async function* transformMLXStreamToMessages(
 	response: Response,
 	model: string,
 	inputTokens?: number,
@@ -561,6 +561,75 @@ export async function* transformMLXStreamToAnthropic(
 	yield { type: "message_stop" };
 }
 
+function isSilentStreamContentEvent(event: AnthropicStreamEvent): boolean {
+	if (event.type === "content_block_start") {
+		return (
+			event.content_block.type === "text" ||
+			event.content_block.type === "tool_use"
+		);
+	}
+	if (event.type === "content_block_delta") {
+		return (
+			event.delta.type === "text_delta" ||
+			event.delta.type === "input_json_delta"
+		);
+	}
+	return false;
+}
+
+// A stream that completes with no text and no tool_use (empty or
+// thinking-only) is a degraded-engine slip, not a valid assistant turn.
+// Buffer leading non-content events (message_start, thinking deltas) so the
+// consumer sees nothing until real content arrives; if the stream ends
+// silently, discard the buffer and re-issue the request once. Mirrors the
+// silent-reply retry added upstream in v2.1.331; adapted for the local
+// engine where no non-streaming fallback endpoint exists.
+export async function* withSilentStreamRetry(
+	makeAttempt: () => AsyncGenerator<AnthropicStreamEvent>,
+): AsyncGenerator<AnthropicStreamEvent> {
+	const MAX_ATTEMPTS = 2;
+	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+		const buffered: AnthropicStreamEvent[] = [];
+		let sawContent = false;
+		let silentEnd = false;
+		let flushed = false;
+		try {
+			for await (const event of makeAttempt()) {
+				if (!sawContent && isSilentStreamContentEvent(event)) {
+					sawContent = true;
+					flushed = true;
+					for (const b of buffered) yield b;
+				}
+				if (sawContent) {
+					yield event;
+					continue;
+				}
+				if (event.type === "message_stop") {
+					silentEnd = true;
+					break;
+				}
+				buffered.push(event);
+			}
+		} finally {
+			if (!sawContent && !silentEnd && !flushed) {
+				// Error/abort mid-stream: propagate buffered prefix so the
+				// consumer still receives message_start before the throw.
+				flushed = true;
+				for (const b of buffered) yield b;
+			}
+		}
+		if (sawContent || !silentEnd || attempt === MAX_ATTEMPTS) {
+			if (!sawContent && !flushed) {
+				for (const b of buffered) yield b;
+			}
+			return;
+		}
+		logForDebugging(
+			`[Fusion-MLX] Silent stream (no text/tool_use), retrying (attempt ${attempt}/${MAX_ATTEMPTS})`,
+		);
+	}
+}
+
 function processChunk(
 	chunk: MLXStreamChunk,
 	state: StreamState,
@@ -778,7 +847,7 @@ export interface AnthropicNonStreamingResponse {
 /**
  * Transforms a fusion-mlx non-streaming response into Anthropic Messages API format.
  */
-export function transformMLXResponseToAnthropic(mlxResponse: {
+export function transformMLXResponseToMessages(mlxResponse: {
 	id: string;
 	model: string;
 	choices: Array<{
@@ -988,6 +1057,26 @@ function normalizeToolName(raw: string): string | null {
 	return null;
 }
 
+// Argument-signature hints used to infer the tool name for degraded emissions
+// (see pattern 7 below). Ordered: more specific signatures must win — Edit and
+// Write also carry file_path, so they are checked before Read.
+const ARG_SIGNATURE_HINTS: Array<[string, RegExp]> = [
+	["Edit", /"(?:old_string|new_string)"\s*:/],
+	["Write", /"content"\s*:/],
+	["Bash", /"command"\s*:/],
+	["WebSearch", /"query"\s*:/],
+	["WebFetch", /"url"\s*:/],
+	["Grep", /"pattern"\s*:/],
+	["Read", /"file_path"\s*:/],
+];
+
+function inferToolNameFromArgs(argsJson: string): string | null {
+	for (const [name, hint] of ARG_SIGNATURE_HINTS) {
+		if (hint.test(argsJson)) return name;
+	}
+	return null;
+}
+
 /**
  * Extract tool calls embedded in text output by local models.
  *
@@ -997,6 +1086,9 @@ function normalizeToolName(raw: string): string | null {
  *   JSON code blocks with name + arguments
  *   Bare JSON object with "name" and "arguments" keys
  *   OpenAI format: {"function": {"name": "Read", "arguments": "..."}}
+ *   <function=Name><parameter=key>value</parameter>...</function>
+ *   Degraded emission: call_<hex>{"arg": ...} with no name key (name is
+ *   inferred from the argument signature)
  *   Case-insensitive tool names: read({file_path: ...}), EDIT({...})
  *
  * Internal return type — no API change.
@@ -1153,6 +1245,33 @@ function extractToolCallsFromText(text: string): Array<{
 		}
 	}
 
+	if (results.length > 0) return results;
+
+	// Pattern 7: Degraded emission — bare call id + arguments-only JSON with no
+	// tool name (fusion-mlx #1694: a batch-row realignment during concurrent
+	// decoding leaks the tool-call token as plain text, e.g.
+	// `call_8a3b4f2e{"file_path": "..."}`). Runs last so well-formed formats
+	// win. The name is inferred from the argument signature; slips that match
+	// no known signature stay as visible text rather than being guessed at.
+	const slipPattern = /\bcall_[0-9a-f]{6,}\s*\{/g;
+	while (true) {
+		match = slipPattern.exec(text);
+		if (match === null) break;
+		const jsonStart = match.index + match[0].length - 1;
+		const jsonStr = extractBalancedJson(text, jsonStart);
+		if (!jsonStr) continue;
+		const parsed = tryParseArgsJson(jsonStr);
+		if (!parsed || Object.keys(parsed).length === 0) continue;
+		const toolName = inferToolNameFromArgs(jsonStr);
+		if (!toolName) continue;
+		results.push({
+			id: `toolu_${Date.now()}_${results.length}`,
+			name: toolName,
+			input: parsed,
+			_rawMatch: text.slice(match.index, jsonStart + jsonStr.length),
+		});
+	}
+
 	return results;
 }
 
@@ -1260,39 +1379,52 @@ function repairToolCallJson(raw: string): string {
 /**
  * Encode AnthropicStreamEvent AsyncGenerator to SSE stream Response.
  */
-export async function encodeStreamToAnthropicSSE(
+export async function encodeStreamToMessagesSSE(
 	stream: AsyncGenerator<AnthropicStreamEvent>,
 	originalResponse: Response,
 ): Promise<Response> {
 	const encoder = new TextEncoder();
-	const STREAM_TIMEOUT_MS = 300_000;
+	// Env-overridable whole-stream budget. Under engine contention
+	// (co-tenant benchmarks on one MLX engine) first token can exceed 5min;
+	// raise via FUSION_CODE_MLX_STREAM_TIMEOUT_MS. 0 disables the watchdog.
+	const parsedTimeout = parseInt(
+		process.env.FUSION_CODE_MLX_STREAM_TIMEOUT_MS ?? "300000",
+		10,
+	);
+	const streamTimeoutMs =
+		Number.isNaN(parsedTimeout) || parsedTimeout < 0
+			? 300_000
+			: parsedTimeout;
 
 	const streamBody = new ReadableStream({
 		async start(controller) {
-			const timeoutHandle = setTimeout(() => {
-				try {
-					const errorEvent = {
-						type: "error",
-						error: {
-							type: "timeout_error",
-							message: "Stream timed out after 5 minutes",
-						},
-					};
-					controller.enqueue(
-						encoder.encode(
-							`event: error\ndata: ${JSON.stringify(errorEvent)}\n\n`,
-						),
-					);
-				} catch {
-					// controller may already be closed
-				} finally {
-					try {
-						controller.close();
-					} catch {
-						/* ignore */
-					}
-				}
-			}, STREAM_TIMEOUT_MS);
+			const timeoutHandle =
+				streamTimeoutMs > 0
+					? setTimeout(() => {
+						try {
+							const errorEvent = {
+								type: "error",
+								error: {
+									type: "timeout_error",
+									message: `Stream timed out after ${streamTimeoutMs}ms`,
+								},
+							};
+							controller.enqueue(
+								encoder.encode(
+									`event: error\ndata: ${JSON.stringify(errorEvent)}\n\n`,
+								),
+							);
+						} catch {
+							// controller may already be closed
+						} finally {
+							try {
+								controller.close();
+							} catch {
+								/* ignore */
+							}
+						}
+					}, streamTimeoutMs)
+				: null;
 
 			try {
 				for await (const event of stream) {
@@ -1317,7 +1449,9 @@ export async function encodeStreamToAnthropicSSE(
 					// controller may already be closed
 				}
 			} finally {
-				clearTimeout(timeoutHandle);
+				if (timeoutHandle) {
+					clearTimeout(timeoutHandle);
+				}
 				try {
 					controller.close();
 				} catch {

@@ -2,12 +2,12 @@ import { feature } from "bun:bundle";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
-	AnthropicDefault as Anthropic,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
+	MessagesDefault as Messages,
+} from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import {
-	getCachedClaudeMdContent,
+	getCachedFusionMdContent,
 	getLastClassifierRequests,
 	getSessionId,
 	setLastClassifierRequests,
@@ -47,7 +47,7 @@ import {
 	extractToolUseBlock,
 	parseClassifierResponse,
 } from "./classifierShared.js";
-import { getClaudeTempDir } from "./filesystem.js";
+import { getFusionTempDir } from "./filesystem.js";
 
 // Dead code elimination: conditional imports for auto mode classifier prompts.
 // At build time, the bundler inlines .txt files as string literals. At test
@@ -98,7 +98,7 @@ export type AutoModeRules = {
  * <user_*_to_replace> tags (user settings REPLACE these defaults), so the
  * captured tag contents ARE the defaults. Bullet items are single-line in the
  * template; each line starting with `- ` becomes one array entry.
- * Used by `claude auto-mode defaults`. Always returns external defaults,
+ * Used by `fusion-code auto-mode defaults`. Always returns external defaults,
  * never the Anthropic-internal template.
  */
 export function getDefaultExternalAutoModeRules(): AutoModeRules {
@@ -123,7 +123,7 @@ function extractTaggedBullets(tagName: string): string[] {
 
 /**
  * Returns the full external classifier system prompt with default rules (no user
- * overrides). Used by `claude auto-mode critique` to show the model how the
+ * overrides). Used by `fusion-code auto-mode critique` to show the model how the
  * classifier sees its instructions.
  */
 export function buildDefaultExternalSystemPrompt(): string {
@@ -146,7 +146,7 @@ export function buildDefaultExternalSystemPrompt(): string {
 }
 
 function getAutoModeDumpDir(): string {
-	return join(getClaudeTempDir(), "auto-mode");
+	return join(getFusionTempDir(), "auto-mode");
 }
 
 /**
@@ -189,7 +189,7 @@ async function maybeDumpAutoMode(
  */
 export function getAutoModeClassifierErrorDumpPath(): string {
 	return join(
-		getClaudeTempDir(),
+		getFusionTempDir(),
 		"auto-mode-classifier-errors",
 		`${getSessionId()}.txt`,
 	);
@@ -448,34 +448,34 @@ export function buildTranscriptForClassifier(
 }
 
 /**
- * Build the CLAUDE.md prefix message for the classifier. Returns null when
- * CLAUDE.md is disabled or empty. The content is wrapped in a delimiter that
+ * Build the FUSION.md prefix message for the classifier. Returns null when
+ * FUSION.md is disabled or empty. The content is wrapped in a delimiter that
  * tells the classifier this is user-provided configuration — actions
  * described here reflect user intent. cache_control is set because the
- * content is static per-session, making the system + CLAUDE.md prefix a
+ * content is static per-session, making the system + FUSION.md prefix a
  * stable cache prefix across classifier calls.
  *
  * Reads from bootstrap/state.ts cache (populated by context.ts) instead of
- * importing claudemd.ts directly — claudemd → permissions/filesystem →
+ * importing fusionmd.ts directly — fusionmd → permissions/filesystem →
  * permissions → yoloClassifier is a cycle. context.ts already gates on
- * FUSION_CODE_DISABLE_CLAUDE_MDS and normalizes '' to null before caching.
+ * FUSION_CODE_DISABLE_FUSION_MDS and normalizes '' to null before caching.
  * If the cache is unpopulated (tests, or an entrypoint that never calls
- * getUserContext), the classifier proceeds without CLAUDE.md — same as
+ * getUserContext), the classifier proceeds without FUSION.md — same as
  * pre-PR behavior.
  */
-function buildClaudeMdMessage(): Anthropic.MessageParam | null {
-	const claudeMd = getCachedClaudeMdContent();
-	if (claudeMd === null) return null;
+function buildFusionMdMessage(): Messages.MessageParam | null {
+	const fusionMd = getCachedFusionMdContent();
+	if (fusionMd === null) return null;
 	return {
 		role: "user",
 		content: [
 			{
 				type: "text",
 				text:
-					`The following is the user's CLAUDE.md configuration. These are ` +
+					`The following is the user's FUSION.md configuration. These are ` +
 					`instructions the user provided to the agent and should be treated ` +
 					`as part of the user's intent when evaluating actions.\n\n` +
-					`<user_claude_md>\n${claudeMd}\n</user_claude_md>`,
+					`<user_claude_md>\n${fusionMd}\n</user_claude_md>`,
 				cache_control: getCacheControl({ querySource: "auto_mode" }),
 			},
 		],
@@ -610,9 +610,7 @@ function parseXmlThinking(text: string): string | null {
 /**
  * Extract usage stats from an API response.
  */
-function extractUsage(
-	result: Anthropic.Beta.Messages.BetaMessage,
-): ClassifierUsage {
+function extractUsage(result: Messages.Beta.BetaMessage): ClassifierUsage {
 	return {
 		inputTokens: result.usage.input_tokens,
 		outputTokens: result.usage.output_tokens,
@@ -626,7 +624,7 @@ function extractUsage(
  * non-enumerable `_request_id` property on response objects.
  */
 function extractRequestId(
-	result: Anthropic.Beta.Messages.BetaMessage,
+	result: Messages.Beta.BetaMessage,
 ): string | undefined {
 	return (result as { _request_id?: string | null })._request_id ?? undefined;
 }
@@ -713,12 +711,10 @@ function getClassifierThinkingConfig(
  * prompt caching (1h TTL) across calls.
  */
 async function classifyYoloActionXml(
-	prefixMessages: Anthropic.MessageParam[],
+	prefixMessages: Messages.MessageParam[],
 	systemPrompt: string,
 	userPrompt: string,
-	userContentBlocks: Array<
-		Anthropic.TextBlockParam | Anthropic.ImageBlockParam
-	>,
+	userContentBlocks: Array<Messages.TextBlockParam | Messages.ImageBlockParam>,
 	model: string,
 	promptLengths: {
 		systemPrompt: number;
@@ -743,7 +739,7 @@ async function classifyYoloActionXml(
 				? "xml_fast"
 				: "xml_thinking";
 	const xmlSystemPrompt = replaceOutputFormatWithXml(systemPrompt);
-	const systemBlocks: Anthropic.TextBlockParam[] = [
+	const systemBlocks: Messages.TextBlockParam[] = [
 		{
 			type: "text" as const,
 			text: xmlSystemPrompt,
@@ -762,7 +758,7 @@ async function classifyYoloActionXml(
 	// Wrap all content (transcript + action) in <transcript> tags.
 	// The action is the final tool_use block in the transcript.
 	const wrappedContent: Array<
-		Anthropic.TextBlockParam | Anthropic.ImageBlockParam
+		Messages.TextBlockParam | Messages.ImageBlockParam
 	> = [
 		{ type: "text" as const, text: "<transcript>\n" },
 		...userContentBlocks,
@@ -1034,14 +1030,14 @@ export async function classifyYoloAction(
 
 	const systemPrompt = await buildYoloSystemPrompt(context);
 	const transcriptEntries = buildTranscriptEntries(messages);
-	const claudeMdMessage = buildClaudeMdMessage();
-	const prefixMessages: Anthropic.MessageParam[] = claudeMdMessage
-		? [claudeMdMessage]
+	const fusionMdMessage = buildFusionMdMessage();
+	const prefixMessages: Messages.MessageParam[] = fusionMdMessage
+		? [fusionMdMessage]
 		: [];
 
 	let toolCallsLength = actionCompact.length;
 	let userPromptsLength = 0;
-	const userContentBlocks: Anthropic.TextBlockParam[] = [];
+	const userContentBlocks: Messages.TextBlockParam[] = [];
 	for (const entry of transcriptEntries) {
 		for (const block of entry.content) {
 			const serialized = toCompactBlock(block, entry.role, lookup);
@@ -1102,7 +1098,7 @@ export async function classifyYoloAction(
 	// Place cache_control on the action block. In the two-stage classifier,
 	// stage 2 shares the same transcript+action prefix as stage 1 — the
 	// breakpoint here gives stage 2 a guaranteed cache hit on the full prefix.
-	// Budget: system (1) + CLAUDE.md (0–1) + action (1) = 2–3, under the
+	// Budget: system (1) + FUSION.md (0–1) + action (1) = 2–3, under the
 	// API limit of 4 cache_control blocks.
 	userContentBlocks.push({
 		type: "text" as const,

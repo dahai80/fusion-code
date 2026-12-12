@@ -27,7 +27,7 @@ import { clearTrackedMagicDocs } from "../../services/MagicDocs/index.js";
 import { clearDynamicSkills } from "../../skills/loadSkillsDir.js";
 import { resetSentSkillNames } from "../../utils/attachments.js";
 import { clearCommandPrefixCaches } from "../../utils/bash/commands.js";
-import { resetGetMemoryFilesCache } from "../../utils/claudemd.js";
+import { resetGetMemoryFilesCache } from "../../utils/projectMd.js";
 import { clearRepositoryCaches } from "../../utils/detectRepository.js";
 import { clearResolveGitDirCache } from "../../utils/git/gitFilesystem.js";
 import { clearStoredImagePaths } from "../../utils/imageStore.js";
@@ -139,5 +139,10 @@ export function clearSessionCaches(
 	// Clear SkillTool prompt cache (accumulates per project root)
 	void import("../../tools/SkillTool/prompt.js").then(({ clearPromptCache }) =>
 		clearPromptCache(),
+	);
+	// Drop the persistent REPL kernel (user variables must not survive
+	// /clear, --resume, or compaction); no-op unless the flag is on
+	void import("../../tools/REPLTool/kernel.js").then(({ resetReplKernel }) =>
+		resetReplKernel("clearSessionCaches"),
 	);
 }

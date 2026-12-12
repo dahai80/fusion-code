@@ -1,5 +1,5 @@
 import { c as _c } from "react/compiler-runtime";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { BLACK_CIRCLE } from "../../constants/figures.js";
 import { Box, Text, type TextProps } from "../../ink.js";
 import { extractTag } from "../../utils/messages.js";

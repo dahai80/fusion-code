@@ -7,8 +7,8 @@ doc_type: guide
 title: { zh: "模型供应商配置", en: "Model provider configuration" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - docs/model-providers.md
@@ -34,7 +34,7 @@ export type APIProvider =
 
 | Provider | 类型 | 说明 |
 |----------|------|------|
-| `firstParty` | 云端 | **默认 provider**。直连 `FUSION_BASE_URL`（Anthropic 兼容 endpoint，默认 `api.anthropic.com`），`FUSION_CLIENT_KEY` / `ANTHROPIC_API_KEY` 鉴权 |
+| `firstParty` | 云端 | **默认 provider**。直连 `FUSION_BASE_URL`（Anthropic 协议兼容 endpoint，无默认值——必须显式设置），`FUSION_CLIENT_KEY` 鉴权 |
 | `fusionMlx` | 本地 | MLX 推理，127.0.0.1:11432，**显式 opt-in**（`FUSION_MLX_ENABLED=1` 或 `FUSION_GATEWAY_ENABLED=1`，或模型名为 `mlx-*`） |
 | `openai` | 云端 | OpenAI（`FUSION_CODE_USE_OPENAI=1`，直连已移除 → 抛错引导） |
 | `foundry` | 云端 | Azure Foundry（`FUSION_CODE_USE_FOUNDRY=1`，直连已移除 → 抛错引导） |
@@ -49,25 +49,30 @@ export type APIProvider =
 
 ```
 1. FUSION_MLX_DISABLED=1?
+   ├─ FUSION_CODE_USE_BEDROCK=1 -> bedrock
+   ├─ FUSION_CODE_USE_VERTEX=1  -> vertex
    ├─ FUSION_CODE_USE_FOUNDRY=1 -> foundry
    ├─ FUSION_CODE_USE_OPENAI=1  -> openai
    └─ else                      -> firstParty
 
-2. FUSION_CODE_USE_FOUNDRY=1 -> foundry
-3. FUSION_CODE_USE_OPENAI=1  -> openai
+2. FUSION_CODE_USE_BEDROCK=1 -> bedrock
+3. FUSION_CODE_USE_VERTEX=1  -> vertex
+4. FUSION_CODE_USE_FOUNDRY=1 -> foundry
+5. FUSION_CODE_USE_OPENAI=1  -> openai
 
-4. FUSION_CLIENT_KEY 已设置        -> firstParty (永远直连, 最高优先)
-   ANTHROPIC_API_KEY 为 sk-ant- -> firstParty
-
-5. 显式 opt-in 本地推理 (优先于 baseUrl 推断):
+6. 显式 opt-in 本地推理 (优先于 key 检查):
    FUSION_GATEWAY_ENABLED=1 / FUSION_MLX_ENABLED=1
    或 FUSION_MLX_BASE_URL / FUSION_GATEWAY_URL 已设置
    -> fusionMlx
 
-6. FUSION_BASE_URL 指向非 Anthropic host -> firstParty (第三方代理推断)
+7. FUSION_CLIENT_KEY 已设置 -> firstParty (key 选择凭证, 不改变拓扑)
 
-7. else -> firstParty (无隐式本地 fallback)
+8. FUSION_BASE_URL 指向非 Anthropic host -> firstParty (第三方代理推断)
+
+9. else -> firstParty (无隐式本地 fallback)
 ```
+
+> **环境变量注意**：`ANTHROPIC_API_KEY` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_MODEL` 等兼容别名已全部移除（v0.8.63），不再被读取。唯一凭证环境变量为 `FUSION_CLIENT_KEY`（API key）与 `FUSION_AUTH_TOKEN`（bearer token）；endpoint 只有 `FUSION_BASE_URL`。
 
 关键设计（endpoint 统一语义）：
 
@@ -75,7 +80,7 @@ export type APIProvider =
 - **模型名嗅探已删除**：`FUSION_MODEL` 是 `mlx-community/...` 之类名字不会触发任何路由——配置了 `FUSION_CLIENT_KEY` 就直连 `FUSION_BASE_URL`（此前模型名嗅探会劫持已配 key 的会话走本地 adapter 并用错误的凭证体系鉴权 → 401）。
 - **API key 优先于一切推断**：`FUSION_BASE_URL` + `FUSION_CLIENT_KEY` (+ `FUSION_MODEL`) 是唯一规范配置。
 - **显式 opt-in 优先于 baseUrl 推断**：`FUSION_MLX_ENABLED=1` 是明确意图，不被 `FUSION_BASE_URL` 残留压过。
-- **冲突组合行为**（显式 opt-in 本地 + 已配置云端 key）：key 优先级最高，此组合按第 4 条路由 firstParty——若确需本地推理，清空 `FUSION_CLIENT_KEY`/`ANTHROPIC_API_KEY` 或用 `FUSION_MLX_DISABLED=1` 之外的显式信号表达意图。反向组合（显式 opt-in 本地成立且无 key）时，本地 endpoint 会收到当前鉴权链解析出的凭证（`FUSION_CLIENT_KEY`/`FUSION_AUTH_TOKEN` 优先，历史专用 key 回退）；本地服务若不校验 key 则该凭证被忽略，若校验需与 `~/.fusion-mlx/settings.json` 或 gateway `config.yaml` 的 `auth.api_keys` 匹配。
+- **冲突组合行为**（显式 opt-in 本地 + 已配置 key）：显式 opt-in 优先于 key 检查（#221 拓扑语义——key 选择凭证而非拓扑），此组合按第 6 条路由 fusionMlx；本地 endpoint 会收到当前鉴权链解析出的凭证（`FUSION_CLIENT_KEY`/`FUSION_AUTH_TOKEN` 优先，历史专用 key 回退）；本地服务若不校验 key 则该凭证被忽略，若校验需与 `~/.fusion-mlx/settings.json` 或 gateway `config.yaml` 的 `auth.api_keys` 匹配。若确需云端直连，清空本地 opt-in 变量或设 `FUSION_MLX_DISABLED=1`。
 - 鉴权统一：`FUSION_CLIENT_KEY` / `FUSION_AUTH_TOKEN` 对任何 endpoint 生效（含本地推理）；历史专用 key 仅作兼容回退。
 - `FUSION_MLX_DISABLED=1` 是总开关，显式跳过本地路径走云端。
 - bedrock / vertex 在当前 fork 中已禁用（源码中对应分支为 `if (false)`），保留类型定义供未来恢复。
@@ -84,7 +89,7 @@ export type APIProvider =
 
 诊断辅助函数（现仅 `doctorDiagnostic.ts` 消费，用于决定是否检查本地服务健康）：
 
-1. 已配置 `FUSION_CLIENT_KEY` / `ANTHROPIC_API_KEY` → 直接 false（key 优先，localhost baseUrl 也不劫持）
+1. 已配置 `FUSION_CLIENT_KEY` → 直接 false（key 优先，localhost baseUrl 也不劫持）
 2. `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` 显式设置 → true
 3. `FUSION_MLX_AUTO=1` 且无任何 key → true
 4. 无 key 且 baseUrl 指向 localhost → true
@@ -132,7 +137,7 @@ export type APIProvider =
 | `hasVoiceAuth()` | `src/voice/voiceModeEnabled.ts:39-41` | 需 Anthropic OAuth (MLX 无 OAuth) |
 | `isVoiceStreamAvailable()` | `src/services/voiceStreamSTT.ts:98-107` | 返 false |
 
-STT 通道硬编码 Anthropic WebSocket (`voiceStreamSTT.ts:36`, base URL `api.anthropic.com` `:132-136`), MLX 本地无对应端点。`isVoiceModeEnabled()` (`:55-57`) 汇聚三门禁, 任一 false 即禁用。**有意禁用, 非 bug** — MLX voice 适配器属未来工作 (deferred)。MLX provider 用户需 voice 时切 `firstParty` (配 `ANTHROPIC_API_KEY` + OAuth)。
+STT 通道为托管服务 WebSocket（`voiceStreamSTT.ts`，需 `VOICE_STREAM_BASE_URL` 显式配置，无默认 provider）， MLX 本地无对应端点。`isVoiceModeEnabled()` (`:55-57`) 汇聚三门禁, 任一 false 即禁用。**有意禁用, 非 bug** — MLX voice 适配器属未来工作 (deferred)。MLX provider 用户需 voice 时切 `firstParty` (配 `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` 指向支持 STT 的 endpoint)。
 
 
 ## 模型解析优先级
@@ -152,16 +157,13 @@ STT 通道硬编码 Anthropic WebSocket (`voiceStreamSTT.ts:36`, base URL `api.a
 
 ## 各 Provider Env 配置示例
 
-### fusionMlx（本地默认）
+### fusionMlx（本地）
 
 ```bash
 # 启动 fusion-mlx 服务
 fusion service start mlx
 
-# 无需任何 env，fusion-code 自动检测 11432 端口
-./fusion-code
-
-# 或显式启用
+# 显式启用（唯一入口——不自动检测端口）
 FUSION_MLX_ENABLED=1 ./fusion-code
 
 # 指定本地模型
@@ -170,34 +172,33 @@ FUSION_MLX_MODEL=qwen2.5-coder-32b ./fusion-code
 
 下载模型通过镜像站 https://hf-mirror.com。
 
-### firstParty（Anthropic API）
+### firstParty（直连任意 Anthropic 协议兼容 endpoint）
 
 ```bash
-FUSION_CLIENT_KEY=sk-ant-xxx ./fusion-code
-
-# 或用 ANTHROPIC_API_KEY
-ANTHROPIC_API_KEY=sk-ant-xxx ./fusion-code
-
-# 自定义 base URL
-FUSION_CLIENT_KEY=sk-ant-xxx FUSION_BASE_URL=https://api.anthropic.com ./fusion-code
+# 规范配置：endpoint + key 两个变量，缺一不可（无默认 endpoint）
+FUSION_BASE_URL=https://your-endpoint.example.com \
+FUSION_CLIENT_KEY=sk-... \
+./fusion-code
 
 # 指定模型
-FUSION_MODEL=claude-sonnet-4-20250514 ./fusion-code
+FUSION_MODEL=claude-sonnet-5 ./fusion-code
+
+# bearer token 场景（token 而非 API key）
+FUSION_AUTH_TOKEN=sk-... ./fusion-code
 ```
 
 #### 第三方代理（LiteLLM 等）
 
-第三方代理（baseUrl 非 `api.anthropic.com`，如 LiteLLM）下，`FUSION_CLIENT_KEY` 与 `ANTHROPIC_API_KEY` 均可作为 key，`FUSION_CLIENT_KEY` 优先。接缝层（去 SDK 后）在第三方代理场景补回了旧 SDK 构造函数对 `ANTHROPIC_API_KEY` 的环境变量回退读取——仅设 `ANTHROPIC_API_KEY`（非 `sk-ant-`）+ 代理 baseUrl 即可工作，无需 `FUSION_CLIENT_KEY`。
+第三方代理（如 LiteLLM）同样走规范配置——`FUSION_BASE_URL` 指向代理地址 + `FUSION_CLIENT_KEY` 指向代理侧凭证，由代理负责上游签名：
 
 ```bash
-# LiteLLM 代理：仅 ANTHROPIC_API_KEY + ANTHROPIC_BASE_URL
-ANTHROPIC_API_KEY=sk-adco-xxx \
-ANTHROPIC_BASE_URL=http://litellm.proxy:4000 \
+FUSION_BASE_URL=http://litellm.proxy:4000 \
+FUSION_CLIENT_KEY=sk-... \
 FUSION_MLX_DISABLED=1 \
 ./fusion-code --model glm5.2 -p "hi"
 ```
 
-> 注意 `FUSION_BASE_URL` 优先级高于 `ANTHROPIC_BASE_URL`（接缝 `resolveFirstPartyBaseUrl` 读取顺序 `FUSION_BASE_URL || ANTHROPIC_BASE_URL`）。若 `FUSION_BASE_URL` 残留 `http://127.0.0.1` 会覆盖代理 URL，导致连接失败——第三方代理场景请用 `ANTHROPIC_BASE_URL` 或清空 `FUSION_BASE_URL`。
+> `ANTHROPIC_BASE_URL` 兼容别名已移除——若配置不生效，确认没有残留的旧变量覆盖预期（旧变量现在会被直接忽略）。
 
 ### openai
 
@@ -256,7 +257,7 @@ fusion-code 已彻底移除对 `@anthropic-ai/sdk` 的运行时与编译期依�
 ### 架构
 
 ```
-claude.ts queryModel()
+messages.ts queryModel()
   └─ anthropic.streamMessages(params, {signal, headers})   ← LlmClient 唯一路径
        └─ streamViaSeam(params, signal, model, headers)     ← 接缝路径
             ├─ httpClient.postMessages()                    ← 裸 HTTP POST /v1/messages
@@ -270,9 +271,9 @@ claude.ts queryModel()
 
 | LlmClient 方法 | 替代的 SDK 调用 | 用途 |
 |----------------|----------------|------|
-| `streamMessages(params, {signal,headers})` | `anthropic.beta.messages.create({stream:true})` | 主流式（claude.ts 主循环） |
+| `streamMessages(params, {signal,headers})` | `anthropic.beta.messages.create({stream:true})` | 主流式（messages.ts 主循环） |
 | `createMessage(params, {signal,timeoutMs})` | `anthropic.beta.messages.create(...)` | 非流式（verifyApiKey / 非流式 fallback / sideQuery / tokenEstimation）；注入 `_request_id` |
-| `createMessageRaw(params, opts)` | `anthropic.beta.messages.create(...).asResponse()` | 原始 Response（claudeAiLimits 读限流头） |
+| `createMessageRaw(params, opts)` | `anthropic.beta.messages.create(...).asResponse()` | 原始 Response（fusionAiLimits 读限流头） |
 | `countTokens(params, opts?)` | `anthropic.beta.messages.countTokens(...)` | 计数（tokenEstimation） |
 | `listModels({betas,signal}?)` | `anthropic.models.list({betas})` | 模型列表（modelCapabilities） |
 
@@ -298,16 +299,16 @@ claude.ts queryModel()
 
 ### P0.1 Capability Seam 三角色 — 现状（enhance-0819.md:449）
 
-enhance-0819.md P0.1 要 "consumer (claude.ts) 0 具体 provider import；换 MLX→firstParty 仅改 provider 注册，consumer 不动"。审计现状：
+enhance-0819.md P0.1 要 "consumer (messages.ts) 0 具体 provider import；换 MLX→firstParty 仅改 provider 注册，consumer 不动"。审计现状：
 
 - **Service Definition 已落地** = `LlmClient` 接口（`src/services/llm/client.ts:69`），5 方法 `streamMessages`/`createMessage`/`createMessageRaw`/`countTokens`/`listModels`，即 spec 的 `LlmCapability`。
 - **Provider factory 已落地** = `getAnthropicClient()`（`src/services/api/client.ts:54`）返回 `LlmClient`（非具体 client）；`createSeamClient(model, fetchOverride, defaultHeaders)` 构 firstParty + fusionMlx。bedrock/vertex/foundry 抛错引导 gateway。
-- **Consumer 模型调用路径已中立** = `claude.ts` 两处 `getAnthropicClient({...})` 调用点（:549 verify、:854 主调用）均消费 `LlmClient` 接口（`anthropic.createMessage` / streaming），不 import 具体 provider。SDK 已移除（div-anthropic）。
+- **Consumer 模型调用路径已中立** = `messages.ts` 两处 `getAnthropicClient({...})` 调用点（:549 verify、:854 主调用）均消费 `LlmClient` 接口（`anthropic.createMessage` / streaming），不 import 具体 provider。SDK 已移除（div-anthropic）。
 - **更深的适配器层** = `LlmAdapter`/`registry.ts`（`getLlmAdapter` 按 `APIProvider` 静态分发，`LLM_ADAPTER_SEAM` feature flag gate，默认 off 回退 seam）。中立 `StreamChunk` 类型（`types.ts`）。
 
 **已满足 spec 的核心高杠杆点**（换 provider 不动模型调用循环）。spec 的 "大重构" 风险项（"需保 514 测试不回归，分步：先接口共存[done]，后去具体 import[remaining]"）剩余 tail：
 
-- **Consumer 残留 provider 条件分支**（9 处，`claude.ts`）：`isFusionMlxProvider()`(:524 verifyApiKey 短路)、`shouldIncludeFirstPartyOnlyBetas()`(:303/476/1420/1664 betas 条件)、`getAPIProvider()==="firstParty"`(:1439/1677/1681/1814 header/betas 条件)、`isFirstPartyAnthropicBaseUrl()`(:1814)。这些在 **betas / auth verify / header** 逻辑，非模型调用路径（call path 已中立）。完整清除 = 把 provider-aware 逻辑下沉到 capability-fact/adapter 层，spec 自标 "大重构"。
+- **Consumer 残留 provider 条件分支**（9 处，`messages.ts`）：`isFusionMlxProvider()`(:524 verifyApiKey 短路)、`shouldIncludeFirstPartyOnlyBetas()`(:303/476/1420/1664 betas 条件)、`getAPIProvider()==="firstParty"`(:1439/1677/1681/1814 header/betas 条件)、`isFirstPartyAnthropicBaseUrl()`(:1814)。这些在 **betas / auth verify / header** 逻辑，非模型调用路径（call path 已中立）。完整清除 = 把 provider-aware 逻辑下沉到 capability-fact/adapter 层，spec 自标 "大重构"。
 - **能力事实未集中**：`supportsStreaming`/`supportsVision`/`maxInputTokens` 散在 `fusion-mlx-models.ts`（MLX-only）+ `modelCapabilities.ts`；无 `LLM_SETTINGS_NAMESPACE` 命名空间注册。spec step "能力事实集中" + "命名空间" 未做。
 
 **决策**：核心 seam 已由 div-anthropic 交付，满足 "换 provider 不动循环" 的高杠杆目标。剩余 tail 为 provider-conditional 清除 + 能力事实集中 = spec 自标 "大重构"（高回归面，触及活模型路径的 betas/auth/header），无具体故障驱动，违反 simplicity-first。**defer 为显式决策**，非 backlog；若需做，按 spec "分步" 先抽 capability-fact 单点，再逐个下沉 provider 条件分支，每步保 469 测试不回归。
@@ -341,8 +342,8 @@ enhance-0819.md P1.2 动机："MLX 极重 KV-cache 复用；当前 hardCompact �
 
 **Step 3 — KV-cache 前缀边界协商：服务端已交付，客户端显式 breakpoint 冗余。**
 - fusion-mlx `/v1/messages` handler **已 honor `cache_control`**：`anthropic_routes.py:198` `_extract_prefix_cache_boundary` 从 system blocks 的 `cache_control` 提前缀边界，`anthropic_adapter.py:107-121` 算 boundary char 数。上游 issue #196（honor cache_control）/#241（prompt caching）/#289+#386（会话级 KV 复用，Fork 前缀）**全 CLOSED**。`memory_cache.py:721` = **自动前缀匹配**（exact + prefix + supersequence + longest-common-prefix）— KV 复用**无需显式 breakpoint**，命中即复用。
-- fusion-code MLX 路径 `createFusionMlxFetch`（`fusion-mlx-adapter.ts:1424`）拦截 `/v1/messages`（`:1567`）→ 翻译到 `/v1/chat/completions`（`:1688`），`anthropicToMlxMessages`（`:876`）**曾把 system 数组塌成单 string 丢 `cache_control`**。`getPromptCachingEnabled`(`claude.ts:331`) 无 MLX gate，system blocks 带 `cache_control` 标记，但曾全被翻译层丢 → 长会话每轮重 tokenize + 重算 KV，O(n²) 成本（审计 §1.3.1 CRITICAL）。
-- **决策（已落地，审计 §1.3.1 fix）**：翻译层**保留** `cache_control` 而非绕过。`anthropicToMlxMessages` system 数组分支逐块追踪 `cache_control`（last-block-wins，匹配 Anthropic 边界约定），emit 到唯一 system 消息的 message-level `cache_control`（fusion-mlx `_detect_prefix_cache_boundary` 仅扫 `role=="system"` 取边界）；content-block 分支 text part 同样保留 part-level marker（round-trip fidelity）。条件 spread (`...(cc ? {cache_control} : {})`) 保证无 marker 时 byte-identical。无需直连 `/v1/messages`、无需大重构、无需 env gate（bugfix 非增量能力；marker 缺席则不 emit 该字段 = 与今日字段对字段一致）。`fusion-mlx-types.ts` `MLXChatMessage`/`MLXTextContent` 加 `cache_control?: Record<string,string>`（镜像 fusion-mlx `dict[str,str]`）。单测 `src/__tests__/llm/mlxCacheControl.test.ts` 7 case（含 byte-identical-when-no-markers diff proof + end-to-end body shape）。**无跨仓 issue**：fusion-gateway 0 `cache_control` Go 引用 → 透传 chat-completions body verbatim，不 strip。
+- fusion-code MLX 路径 `createFusionMlxFetch`（`fusion-mlx-adapter.ts:1424`）拦截 `/v1/messages`（`:1567`）→ 翻译到 `/v1/chat/completions`（`:1688`），`messagesToMlxMessages`（`:876`）**曾把 system 数组塌成单 string 丢 `cache_control`**。`getPromptCachingEnabled`(`messages.ts:331`) 无 MLX gate，system blocks 带 `cache_control` 标记，但曾全被翻译层丢 → 长会话每轮重 tokenize + 重算 KV，O(n²) 成本（审计 §1.3.1 CRITICAL）。
+- **决策（已落地，审计 §1.3.1 fix）**：翻译层**保留** `cache_control` 而非绕过。`messagesToMlxMessages` system 数组分支逐块追踪 `cache_control`（last-block-wins，匹配 Anthropic 边界约定），emit 到唯一 system 消息的 message-level `cache_control`（fusion-mlx `_detect_prefix_cache_boundary` 仅扫 `role=="system"` 取边界）；content-block 分支 text part 同样保留 part-level marker（round-trip fidelity）。条件 spread (`...(cc ? {cache_control} : {})`) 保证无 marker 时 byte-identical。无需直连 `/v1/messages`、无需大重构、无需 env gate（bugfix 非增量能力；marker 缺席则不 emit 该字段 = 与今日字段对字段一致）。`fusion-mlx-types.ts` `MLXChatMessage`/`MLXTextContent` 加 `cache_control?: Record<string,string>`（镜像 fusion-mlx `dict[str,str]`）。单测 `src/__tests__/llm/mlxCacheControl.test.ts` 7 case（含 byte-identical-when-no-markers diff proof + end-to-end body shape）。**无跨仓 issue**：fusion-gateway 0 `cache_control` Go 引用 → 透传 chat-completions body verbatim，不 strip。
 
 **Step 1+2 — 影子价裁剪：net-new，触碰活压缩路径，引用频次信号部分存在。**
 - 影子价 = 0 匹配（`shadowPrice`/`tool-result-pruner` net-new）。当前 `hardCompact.ts:42` `truncateString(s, headChars=200, tailChars=100)` = 固定 head/tail per-string 截断（`truncateToolResultContent`/`truncateAssistantText`），**不按代价模型**。
@@ -449,17 +450,17 @@ fusion-gateway 服务端可恢复 SSE 已落地（cross-repo gw#123，merged 202
 ### cursor 丢失 3 处（MLX 翻译层）
 
 fusion-code MLX 路径不发 `/v1/messages`，`createFusionMlxFetch` 拦截改写为 `POST /v1/chat/completions`。gateway 回 OpenAI SSE 带 `X-Fusion-Stream-ID` + `id:` 行，翻译层在 3 处毁游标：
-1. `transformMLXStreamToAnthropic` 只解析 `data:` 行 → 逐帧 `id:` 被剥离。
-2. `encodeStreamToAnthropicSSE` spread 原响应头 → `X-Fusion-Stream-ID` 透传（无需改）。
+1. `transformMLXStreamToMessages` 只解析 `data:` 行 → 逐帧 `id:` 被剥离。
+2. `encodeStreamToMessagesSSE` spread 原响应头 → `X-Fusion-Stream-ID` 透传（无需改）。
 3. `streamViaSeam` `sseToChunk` 丢弃 `evt.id`。
 
 ### 方案
 
 **cursor 捕获 — teeCursor 侧信道（option B）。** `teeCursor(rawResponseBody)` 在 transform 前包原始 body，拆 SSE 帧，提取 `id: <sid>:<seq>` 到 mutable `CursorRef`，帧原样透传（transform 字节不变）。`sid` 从 `X-Fusion-Stream-ID` 头读。surgical：一个 helper + 一个 hook + catch 读 ref，不动 transform 上游签名。
 
-**合并 — STATE-CONTINUATION（关键）。** 在 resumed 帧上跑 FRESH transform 会重合成 `message_start` + FRESH `content_block` 索引（0,1,...），与 `claude.ts` 掉线前 `contentBlocks` 索引错位（→ `RangeError`）且丢 mid-tool args（`id`/`name` 游标后不再到达）。修复：用掉线前 `StreamState` 的**深克隆**种子续传 `transformMLXStreamToAnthropic`（`contentIndex`/`textBuffer`/`emittedTextLen`/`textBlockOpen`/`thinkingBlockOpen`/`currentToolCall`）。transform 直接续传——正确索引、只发新文本（`slice` from `emittedTextLen`）、mid-tool args 追加同块、抑制 spurious `content_block_start`（open-block flag 已 true）。merge generator 唯一过滤：丢弃 resumed 流启动无条件 `message_start`。
+**合并 — STATE-CONTINUATION（关键）。** 在 resumed 帧上跑 FRESH transform 会重合成 `message_start` + FRESH `content_block` 索引（0,1,...），与 `messages.ts` 掉线前 `contentBlocks` 索引错位（→ `RangeError`）且丢 mid-tool args（`id`/`name` 游标后不再到达）。修复：用掉线前 `StreamState` 的**深克隆**种子续传 `transformMLXStreamToMessages`（`contentIndex`/`textBuffer`/`emittedTextLen`/`textBlockOpen`/`thinkingBlockOpen`/`currentToolCall`）。transform 直接续传——正确索引、只发新文本（`slice` from `emittedTextLen`）、mid-tool args 追加同块、抑制 spurious `content_block_start`（open-block flag 已 true）。merge generator 唯一过滤：丢弃 resumed 流启动无条件 `message_start`。
 
-**drop 判定（claude.ts catch）。** resume-eligible = 仅 timeout 类（`isTimeoutErrorLike` / `streamIdleAborted`）——管道已排空 lag=0、cursor+state 一致安全。硬传输 reset 排除（管 lag → cursor 超前消费 → replay 丢帧 → 腐败）。`APIError` 4xx 与用户中断照旧 re-throw。
+**drop 判定（messages.ts catch）。** resume-eligible = 仅 timeout 类（`isTimeoutErrorLike` / `streamIdleAborted`）——管道已排空 lag=0、cursor+state 一致安全。硬传输 reset 排除（管 lag → cursor 超前消费 → replay 丢帧 → 腐败）。`APIError` 4xx 与用户中断照旧 re-throw。
 
 ### 门控与边界
 
@@ -470,9 +471,9 @@ fusion-code MLX 路径不发 `/v1/messages`，`createFusionMlxFetch` 拦截改�
 ### 落地
 
 - **NEW** `src/services/llm/streamResume.ts` — `teeCursor`（cursor 侧信道）、`resumeStreamFetch`（真实 global fetch，绕过 adapter 拦截器）、`mergeResumedStream`（种子续传合并）、`isResumeEligibleError`、门控 helper、`ResumeRefs` WeakMap。
-- **MOD** `src/services/api/fusion-mlx-stream.ts` — `transformMLXStreamToAnthropic` 加可选 `seedState?` + `stateRef?` 参数（undefined = byte-identical）；export `StreamState`。
+- **MOD** `src/services/api/fusion-mlx-stream.ts` — `transformMLXStreamToMessages` 加可选 `seedState?` + `stateRef?` 参数（undefined = byte-identical）；export `StreamState`。
 - **MOD** `src/services/api/fusion-mlx-adapter.ts` — streaming 分支：body 包 `teeCursor`、建 `stateRef`、WeakMap 挂 refs（off → 不变）。
-- **MOD** `src/services/api/claude.ts` — while-loop 包 for-await，catch 内 resume-eligible 分支（off → 原路径 verbatim）。
+- **MOD** `src/services/api/messages.ts` — while-loop 包 for-await，catch 内 resume-eligible 分支（off → 原路径 verbatim）。
 - **NEW** `src/__tests__/llm/streamResume.test.ts` — 34 测：teeCursor、seedState 续传、mergeResumedStream、resumeStreamFetch（mock fetch）、isResumeEligibleError、门控、ResumeRefs、端到端 state-continuation 合并。
 
 ### defer
@@ -518,7 +519,7 @@ spec P5.2："`agent.fusion.yml` checked-in 声明项目代理工具/沙箱/审�
 审计现状 — **~90% 已满足**：
 - **项目代理声明**：`getAgentDefinitionsWithOverrides`（`src/main.tsx:3144`）从文件加载 agent 定义（含 per-agent `tools`/`disallowedTools`/`effort` 等）。等价 spec `agent.fusion.yml` 的"声明项目代理"。
 - **工具/审批策略**：`FUSION.rules` `denied_tools`（`src/utils/fusionRules.ts:49` + `toolExecution.ts:758` gate）— 项目级工具拒绝清单，等价 spec "工具/审批策略"。
-- **scope 链 global→project→local**：`src/utils/settings/` 三级 settings cascade（local > project > global）+ `~/.fusion-code/FUSION.rules`（global）> `<project>/FUSION.rules`（project）优先级链（见 CLAUDE.md "FUSION.rules 优先级"）。
+- **scope 链 global→project→local**：`src/utils/settings/` 三级 settings cascade（local > project > global）+ `~/.fusion-code/FUSION.rules`（global）> `<project>/FUSION.rules`（project）优先级链（见 FUSION.md "FUSION.rules 优先级"）。
 
 **缺口（~10%）**：(a) 单一 `agent.fusion.yml` 统一文件格式（现分散于 agent 定义文件 + FUSION.rules + settings）；(b) `agent_preset` 简写（spec 意图一行声明 preset 复用）。
 

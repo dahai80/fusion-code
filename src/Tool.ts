@@ -6,7 +6,7 @@ import type {
 import type {
 	ToolResultBlockParam,
 	ToolUseBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import type { Command } from "./commands.js";
 import type { CanUseToolFn } from "./hooks/useCanUseTool.js";
@@ -225,10 +225,10 @@ export type ToolUseContext = {
 	}) => void;
 	nestedMemoryAttachmentTriggers?: Set<string>;
 	/**
-	 * CLAUDE.md paths already injected as nested_memory attachments this
+	 * FUSION.md paths already injected as nested_memory attachments this
 	 * session. Dedup for memoryFilesToAttachments — readFileState is an LRU
 	 * that evicts entries in busy sessions, so its .has() check alone can
-	 * re-inject the same CLAUDE.md dozens of times.
+	 * re-inject the same FUSION.md dozens of times.
 	 */
 	loadedNestedMemoryPaths?: Set<string>;
 	dynamicSkillDirTriggers?: Set<string>;

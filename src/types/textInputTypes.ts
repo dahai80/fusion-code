@@ -1,6 +1,6 @@
 import type { UUID } from "node:crypto";
 import type React from "react";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { PermissionResult } from "../entrypoints/agentSdkTypes.js";
 import type { Key } from "../ink.js";
 import type { PastedContent } from "../utils/config.js";

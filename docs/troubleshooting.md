@@ -7,8 +7,8 @@ doc_type: troubleshooting
 title: { zh: "故障排查", en: "Troubleshooting" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - README.md
@@ -34,8 +34,8 @@ source_of_truth:
 
 **启动提示 provider 认证错误**
 
-- 供应商选择优先级:设置了 `FUSION_CLIENT_KEY`(或合法 `ANTHROPIC_API_KEY`)→ 直连;设置了 `FUSION_MLX_ENABLED=1` / `FUSION_GATEWAY_URL` / `FUSION_MLX_BASE_URL` → 本地 MLX(`127.0.0.1:11432`);都没有 → 报认证错误。启动调试行会打印激活的 provider、base URL 和凭据**名称**(不打印值)。
-- 本地 MLX 模式下 `ANTHROPIC_API_KEY` 被忽略(shell 残留的云端 token 不会打到本地网关,#221)。确要复用设 `FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL=1`。
+- 供应商选择优先级:设置了 `FUSION_MLX_ENABLED=1` / `FUSION_GATEWAY_URL` / `FUSION_MLX_BASE_URL` → 本地 MLX(`127.0.0.1:11432`);设置了 `FUSION_CLIENT_KEY` + `FUSION_BASE_URL` → 直连;都没有 → 报认证错误。本地 opt-in 优先于 key 检查。启动调试行会打印激活的 provider、base URL 和凭据**名称**(不打印值)。
+- `ANTHROPIC_*` 兼容别名(v0.8.63 起)全部不再读取——shell 残留的旧变量会被直接忽略,配置请迁移到 `FUSION_*`。
 
 **本地 MLX 连不上**
 
@@ -62,7 +62,7 @@ export FUSION_MLX_BASE_URL="http://192.168.1.10:11432"
 
 **操作被限流**:写操作 50 次/分、执行 50 次/分;API 服务 120 req/min/IP(429)。等待窗口或拆分任务。
 
-**FUSION.rules 没生效**:优先级为 全局 `~/.fusion-code/FUSION.rules` → 项目 `FUSION.rules` → `CLAUDE.md` → `.fusion-code/rules/*.md` → `CLAUDE.local.md`;确认文件位置与 frontmatter(`denied_tools`、`default_template`)写法(见 `FUSION.rules.example`)。
+**FUSION.rules 没生效**:优先级为 全局 `~/.fusion-code/FUSION.rules` → 项目 `FUSION.rules` → `FUSION.md` → `.fusion-code/rules/*.md` → `FUSION.local.md`;确认文件位置与 frontmatter(`denied_tools`、`default_template`)写法(见 `FUSION.rules.example`)。
 
 ## Web 工作台(11482)与服务模式(11441)
 

@@ -6,9 +6,9 @@ import memoize from "lodash-es/memoize.js";
 import { z } from "zod/v4";
 import { OAUTH_BETA_HEADER } from "../../constants/oauth.js";
 import { getAnthropicClient } from "../../services/api/index.js";
-import { isClaudeAISubscriber } from "../auth.js";
+import { isFusionAISubscriber } from "../auth.js";
 import { logForDebugging } from "../debug.js";
-import { getClaudeConfigHomeDir } from "../envUtils.js";
+import { getFusionConfigHomeDir } from "../envUtils.js";
 import { safeParseJSON } from "../json.js";
 import { lazySchema } from "../lazySchema.js";
 import { isEssentialTrafficOnly } from "../privacyLevel.js";
@@ -36,7 +36,7 @@ const CacheFileSchema = lazySchema(() =>
 export type ModelCapability = z.infer<ReturnType<typeof ModelCapabilitySchema>>;
 
 function getCacheDir(): string {
-	return join(getClaudeConfigHomeDir(), "cache");
+	return join(getFusionConfigHomeDir(), "cache");
 }
 
 function getCachePath(): string {
@@ -57,7 +57,7 @@ function sortForMatching(models: ModelCapability[]): ModelCapability[] {
 	);
 }
 
-// Keyed on cache path so tests that set CLAUDE_CONFIG_DIR get a fresh read
+// Keyed on cache path so tests that set FUSION_CONFIG_DIR get a fresh read
 const loadCache = memoize(
 	(path: string): ModelCapability[] | null => {
 		try {
@@ -88,7 +88,7 @@ export async function refreshModelCapabilities(): Promise<void> {
 
 	try {
 		const anthropic = await getAnthropicClient({ maxRetries: 1 });
-		const betas = isClaudeAISubscriber() ? [OAUTH_BETA_HEADER] : undefined;
+		const betas = isFusionAISubscriber() ? [OAUTH_BETA_HEADER] : undefined;
 		const parsed: ModelCapability[] = [];
 		for await (const entry of anthropic.listModels({ betas })) {
 			const result = ModelCapabilitySchema().safeParse(entry);

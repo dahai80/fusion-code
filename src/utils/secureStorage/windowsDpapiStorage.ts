@@ -11,7 +11,7 @@ import {
 import { join } from "node:path";
 import { execaSync } from "execa";
 import { logForDebugging } from "../debug.js";
-import { getClaudeConfigHomeDir } from "../envUtils.js";
+import { getFusionConfigHomeDir } from "../envUtils.js";
 import { getErrnoCode } from "../errors.js";
 import { jsonParse, jsonStringify } from "../slowOperations.js";
 import type { SecureStorage, SecureStorageData } from "./types.js";
@@ -23,10 +23,10 @@ import type { SecureStorage, SecureStorageData } from "./types.js";
 const DPAPI_FILE_PREFIX = ".credentials.dpapi";
 
 function getDpapiFileName(): string {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	// Default when neither the fusion env nor the legacy upstream env is set.
 	const isDefaultDir =
-		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.CLAUDE_CONFIG_DIR;
+		!process.env.FUSION_CODE_CONFIG_DIR && !process.env.FUSION_CONFIG_DIR;
 	const dirHash = isDefaultDir
 		? ""
 		: `-${createHash("sha256").update(configDir).digest("hex").substring(0, 8)}`;
@@ -34,7 +34,7 @@ function getDpapiFileName(): string {
 }
 
 function getDpapiFilePath(): string {
-	return join(getClaudeConfigHomeDir(), getDpapiFileName());
+	return join(getFusionConfigHomeDir(), getDpapiFileName());
 }
 
 // PowerShell availability — Windows always has it, but guard for WSL/edge cases.
@@ -166,7 +166,7 @@ export const windowsDpapiStorage = {
 				};
 			}
 			const filePath = getDpapiFilePath();
-			const configDir = getClaudeConfigHomeDir();
+			const configDir = getFusionConfigHomeDir();
 			try {
 				mkdirSync(configDir, { recursive: true, mode: 0o700 });
 			} catch (e: unknown) {

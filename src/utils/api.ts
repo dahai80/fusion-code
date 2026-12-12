@@ -18,12 +18,12 @@ import {
 } from "src/tools/FileEditTool/utils.js";
 import { FileWriteTool } from "src/tools/FileWriteTool/FileWriteTool.js";
 import { getTools } from "src/tools.js";
+import type { AgentId } from "src/types/ids.js";
 import type {
-	AnthropicDefault as Anthropic,
 	BetaTool,
 	BetaToolUnion,
-} from "src/types/anthropic-protocol.js";
-import type { AgentId } from "src/types/ids.js";
+	MessagesDefault as Messages,
+} from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import { CLI_SYSPROMPT_PREFIXES } from "../constants/system.js";
 import { roughTokenCountEstimation } from "../services/tokenEstimation.js";
@@ -89,8 +89,8 @@ const SWARM_FIELDS_BY_TOOL: Record<string, string[]> = {
  */
 function filterSwarmFieldsFromSchema(
 	toolName: string,
-	schema: Anthropic.Tool.InputSchema,
-): Anthropic.Tool.InputSchema {
+	schema: Messages.Tool.InputSchema,
+): Messages.Tool.InputSchema {
 	const fieldsToRemove = SWARM_FIELDS_BY_TOOL[toolName];
 	if (!fieldsToRemove || fieldsToRemove.length === 0) {
 		return schema;
@@ -152,7 +152,7 @@ export async function toolToAPISchema(
 			"inputJSONSchema" in tool && tool.inputJSONSchema
 				? tool.inputJSONSchema
 				: zodToJsonSchema(tool.inputSchema)
-		) as Anthropic.Tool.InputSchema;
+		) as Messages.Tool.InputSchema;
 
 		// Filter out swarm-related fields when swarms are not enabled
 		// This ensures external non-EAP users don't see swarm features in the schema
@@ -339,7 +339,7 @@ export function splitSysPromptPrefix(
 		for (const prompt of systemPrompt) {
 			if (!prompt) continue;
 			if (prompt === SYSTEM_PROMPT_DYNAMIC_BOUNDARY) continue; // Skip boundary
-			if (prompt.startsWith("x-anthropic-billing-header")) {
+			if (prompt.startsWith("x-anthropic-billing-header") || prompt.startsWith("x-fusion-billing-header")) {
 				attributionHeader = prompt;
 			} else if (CLI_SYSPROMPT_PREFIXES.has(prompt)) {
 				systemPromptPrefix = prompt;
@@ -374,7 +374,7 @@ export function splitSysPromptPrefix(
 				const block = systemPrompt[i];
 				if (!block || block === SYSTEM_PROMPT_DYNAMIC_BOUNDARY) continue;
 
-				if (block.startsWith("x-anthropic-billing-header")) {
+				if (block.startsWith("x-anthropic-billing-header") || block.startsWith("x-fusion-billing-header")) {
 					attributionHeader = block;
 				} else if (CLI_SYSPROMPT_PREFIXES.has(block)) {
 					systemPromptPrefix = block;
@@ -416,7 +416,7 @@ export function splitSysPromptPrefix(
 	for (const block of systemPrompt) {
 		if (!block) continue;
 
-		if (block.startsWith("x-anthropic-billing-header")) {
+		if (block.startsWith("x-anthropic-billing-header") || block.startsWith("x-fusion-billing-header")) {
 			attributionHeader = block;
 		} else if (CLI_SYSPROMPT_PREFIXES.has(block)) {
 			systemPromptPrefix = block;
@@ -494,10 +494,10 @@ export async function logContextMetrics(
 		]);
 	// Extract individual context sizes and calculate total
 	const gitStatusSize = systemContext.gitStatus?.length ?? 0;
-	const claudeMdSize = userContext.claudeMd?.length ?? 0;
+	const fusionMdSize = userContext.fusionMd?.length ?? 0;
 
 	// Calculate total context size
-	const totalContextSize = gitStatusSize + claudeMdSize;
+	const totalContextSize = gitStatusSize + fusionMdSize;
 
 	// Get file count using ripgrep (rounded to nearest power of 10 for privacy)
 	const currentDir = getCwd();
@@ -552,7 +552,7 @@ export async function logContextMetrics(
 
 	logEvent("fusion_context_size", {
 		git_status_size: gitStatusSize,
-		claude_md_size: claudeMdSize,
+		claude_md_size: fusionMdSize,
 		total_context_size: totalContextSize,
 		project_file_count_rounded: fileCount,
 		mcp_tools_count: mcpToolsCount,

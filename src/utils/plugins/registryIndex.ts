@@ -11,7 +11,7 @@ import { join } from "node:path";
 import axios from "axios";
 import { z } from "zod";
 import { logForDebugging } from "../debug.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "../envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "../envUtils.js";
 
 // One entry per installable plugin in the official registry. `source` is the
 // per-plugin install source — reuses the existing 4-type PluginSourceSchema
@@ -60,7 +60,7 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1h
 function cacheDir(): string {
 	return (
 		process.env.FUSION_CODE_REGISTRY_CACHE_DIR ??
-		join(getClaudeConfigHomeDir(), "marketplace-cache")
+		join(getFusionConfigHomeDir(), "marketplace-cache")
 	);
 }
 function cacheFile(): string {

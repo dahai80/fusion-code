@@ -10,9 +10,9 @@ import type {
 	SDKMessage,
 	SDKRateLimitInfo,
 } from "src/entrypoints/sdk/types.js";
-import type { ClaudeAILimits } from "src/services/claudeAiLimits.js";
+import type { FusionAILimits } from "src/services/fusionAiLimits.js";
 import { EXIT_PLAN_MODE_V2_TOOL_NAME } from "src/tools/ExitPlanModeTool/constants.js";
-import type { BetaContentBlock } from "src/types/anthropic-protocol.js";
+import type { BetaContentBlock } from "src/types/messages-protocol.js";
 import type {
 	AssistantMessage,
 	CompactMetadata,
@@ -215,11 +215,11 @@ export function localCommandOutputToSDKAssistantMessage(
 }
 
 /**
- * Maps internal ClaudeAILimits to the SDK-facing SDKRateLimitInfo type,
+ * Maps internal FusionAILimits to the SDK-facing SDKRateLimitInfo type,
  * stripping internal-only fields like unifiedRateLimitFallbackAvailable.
  */
 export function toSDKRateLimitInfo(
-	limits: ClaudeAILimits | undefined,
+	limits: FusionAILimits | undefined,
 ): SDKRateLimitInfo | undefined {
 	if (!limits) {
 		return undefined;

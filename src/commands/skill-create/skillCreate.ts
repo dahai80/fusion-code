@@ -60,7 +60,7 @@ origin: auto-extracted
 
 ## Step 4: Output
 
-- Write skill files to \`.claude/skills/learned/\` (project-scoped)
+- Write skill files to \`.fusion-code/skills/learned/\` (project-scoped)
 - Report what was generated with brief descriptions
 - Suggest which skills might be worth promoting to user-invocable
 

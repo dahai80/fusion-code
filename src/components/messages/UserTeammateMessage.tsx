@@ -1,7 +1,7 @@
 import figures from "figures";
 import * as React from "react";
 import { c as _c } from "react/compiler-runtime";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { TEAMMATE_MESSAGE_TAG } from "../../constants/xml.js";
 import { Ansi, Box, Text, type TextProps } from "../../ink.js";
 import { toInkColor } from "../../utils/ink.js";

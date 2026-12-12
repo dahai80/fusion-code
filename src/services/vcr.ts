@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import isPlainObject from "lodash-es/isPlainObject.js";
 import mapValues from "lodash-es/mapValues.js";
 import { addToTotalSessionCost } from "src/cost-tracker.js";
-import type { BetaContentBlock } from "src/types/anthropic-protocol.js";
+import type { BetaContentBlock } from "src/types/messages-protocol.js";
 import { calculateUSDCost } from "src/utils/modelCost.js";
 import type {
 	AssistantMessage,
@@ -15,7 +15,7 @@ import type {
 } from "../types/message.js";
 import { getCwd } from "../utils/cwd.js";
 import { env } from "../utils/env.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "../utils/envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "../utils/envUtils.js";
 import { getErrnoCode } from "../utils/errors.js";
 import { normalizeMessagesForAPI } from "../utils/messages.js";
 import { jsonParse, jsonStringify } from "../utils/slowOperations.js";
@@ -293,7 +293,7 @@ function dehydrateValue(s: unknown): unknown {
 		return s;
 	}
 	const cwd = getCwd();
-	const configHome = getClaudeConfigHomeDir();
+	const configHome = getFusionConfigHomeDir();
 	let s1 = s
 		.replace(/num_files="\d+"/g, 'num_files="[NUM]"')
 		.replace(/duration_ms="\d+"/g, 'duration_ms="[DURATION]"')
@@ -342,7 +342,7 @@ function hydrateValue(s: unknown): unknown {
 	return s
 		.replaceAll("[NUM]", "1")
 		.replaceAll("[DURATION]", "100")
-		.replaceAll("[CONFIG_HOME]", getClaudeConfigHomeDir())
+		.replaceAll("[CONFIG_HOME]", getFusionConfigHomeDir())
 		.replaceAll("[CWD]", getCwd());
 }
 

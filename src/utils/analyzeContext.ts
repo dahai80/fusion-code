@@ -4,7 +4,7 @@ import {
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
 } from "src/constants/prompts.js";
 import { microcompactMessages } from "src/services/compact/index.js";
-import type { Anthropic } from "src/types/anthropic-protocol.js";
+import type { Messages } from "src/types/messages-protocol.js";
 import { getSdkBetas } from "../bootstrap/state.js";
 import { getCommandName } from "../commands.js";
 import { getSystemContext } from "../context.js";
@@ -47,7 +47,7 @@ import type {
 	UserMessage,
 } from "../types/message.js";
 import { toolToAPISchema } from "./api.js";
-import { filterInjectedMemoryFiles, getMemoryFiles } from "./claudemd.js";
+import { filterInjectedMemoryFiles, getMemoryFiles } from "./projectMd.js";
 import { getContextWindowForModel } from "./context.js";
 import { getCwd } from "./cwd.js";
 import { logForDebugging } from "./debug.js";
@@ -75,8 +75,8 @@ const MANUAL_COMPACT_BUFFER_NAME = "Compact buffer";
 export const TOOL_TOKEN_COUNT_OVERHEAD = 500;
 
 async function countTokensWithFallback(
-	messages: Anthropic.Beta.Messages.BetaMessageParam[],
-	tools: Anthropic.Beta.Messages.BetaToolUnion[],
+	messages: Messages.Beta.BetaMessageParam[],
+	tools: Messages.Beta.BetaToolUnion[],
 ): Promise<number | null> {
 	try {
 		const result = await countMessagesTokensWithAPI(messages, tools);
@@ -321,25 +321,25 @@ async function countSystemTokens(
 
 async function countMemoryFileTokens(): Promise<{
 	memoryFileDetails: MemoryFile[];
-	claudeMdTokens: number;
+	fusionMdTokens: number;
 }> {
-	// Simple mode disables CLAUDE.md loading, so don't report tokens for them
+	// Simple mode disables FUSION.md loading, so don't report tokens for them
 	if (isEnvTruthy(process.env.FUSION_CODE_SIMPLE)) {
-		return { memoryFileDetails: [], claudeMdTokens: 0 };
+		return { memoryFileDetails: [], fusionMdTokens: 0 };
 	}
 
 	const memoryFilesData = filterInjectedMemoryFiles(await getMemoryFiles());
 	const memoryFileDetails: MemoryFile[] = [];
-	let claudeMdTokens = 0;
+	let fusionMdTokens = 0;
 
 	if (memoryFilesData.length < 1) {
 		return {
 			memoryFileDetails: [],
-			claudeMdTokens: 0,
+			fusionMdTokens: 0,
 		};
 	}
 
-	const claudeMdTokenCounts = await Promise.all(
+	const fusionMdTokenCounts = await Promise.all(
 		memoryFilesData.map(async (file) => {
 			const tokens = await countTokensWithFallback(
 				[{ role: "user", content: file.content }],
@@ -350,8 +350,8 @@ async function countMemoryFileTokens(): Promise<{
 		}),
 	);
 
-	for (const { file, tokens } of claudeMdTokenCounts) {
-		claudeMdTokens += tokens;
+	for (const { file, tokens } of fusionMdTokenCounts) {
+		fusionMdTokens += tokens;
 		memoryFileDetails.push({
 			path: file.path,
 			type: file.type,
@@ -359,7 +359,7 @@ async function countMemoryFileTokens(): Promise<{
 		});
 	}
 
-	return { claudeMdTokens, memoryFileDetails };
+	return { fusionMdTokens, memoryFileDetails };
 }
 
 async function countBuiltInToolTokens(
@@ -953,7 +953,7 @@ export async function analyzeContextUsage(
 	// Critical operations that should not fail due to skills
 	const [
 		{ systemPromptTokens, systemPromptSections },
-		{ claudeMdTokens, memoryFileDetails },
+		{ fusionMdTokens, memoryFileDetails },
 		{
 			builtInToolTokens,
 			deferredBuiltinDetails,
@@ -1074,10 +1074,10 @@ export async function analyzeContextUsage(
 	}
 
 	// Memory files after custom agents
-	if (claudeMdTokens > 0) {
+	if (fusionMdTokens > 0) {
 		cats.push({
 			name: "Memory files",
-			tokens: claudeMdTokens,
+			tokens: fusionMdTokens,
 			color: "brand",
 		});
 	}

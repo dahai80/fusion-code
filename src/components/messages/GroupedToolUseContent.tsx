@@ -2,7 +2,7 @@ import type * as React from "react";
 import type {
 	ToolResultBlockParam,
 	ToolUseBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import {
 	filterToolProgressMessages,
 	findToolByName,

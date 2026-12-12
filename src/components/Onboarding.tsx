@@ -108,17 +108,17 @@ export function Onboarding({ onDone }: Props): React.ReactNode {
 	// Create the steps array - determine which steps to include based on reAuth and oauthEnabled
 	const apiKeyNeedingApproval = useMemo(() => {
 		// Add API key step if needed
-		// On homespace, ANTHROPIC_API_KEY is preserved in process.env for child
+		// On homespace, FUSION_CLIENT_KEY is preserved in process.env for child
 		// processes but ignored by Fusion-Code itself (see auth.ts).
 		if (
 			!process.env.FUSION_CLIENT_KEY ||
-			process.env.ANTHROPIC_API_KEY ||
+			process.env.FUSION_CLIENT_KEY ||
 			isRunningOnHomespace()
 		) {
 			return "";
 		}
 		const customApiKeyTruncated = normalizeApiKeyForConfig(
-			process.env.FUSION_CLIENT_KEY || process.env.ANTHROPIC_API_KEY,
+			process.env.FUSION_CLIENT_KEY,
 		);
 		if (getCustomApiKeyStatus(customApiKeyTruncated) === "new") {
 			return customApiKeyTruncated;

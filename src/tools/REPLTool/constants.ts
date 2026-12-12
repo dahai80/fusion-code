@@ -12,7 +12,8 @@ export const REPL_TOOL_NAME = "REPL";
 
 /**
  * REPL mode is default-on for ants in the interactive CLI (opt out with
- * FUSION_CODE_REPL=0). The legacy FUSION_REPL_MODE=1 also forces it on.
+ * FUSION_CODE_REPL=0). FUSION_CODE_REPL=1 forces it on for any build;
+ * the legacy FUSION_REPL_MODE=1 also forces it on.
  *
  * SDK entrypoints (sdk-ts, sdk-py, sdk-cli) are NOT defaulted on — SDK
  * consumers script direct tool calls (Bash, Read, etc.) and REPL mode
@@ -22,6 +23,7 @@ export const REPL_TOOL_NAME = "REPL";
  */
 export function isReplModeEnabled(): boolean {
 	if (isEnvDefinedFalsy(process.env.FUSION_CODE_REPL)) return false;
+	if (isEnvTruthy(process.env.FUSION_CODE_REPL)) return true;
 	if (isEnvTruthy(process.env.FUSION_REPL_MODE)) return true;
 	return (
 		process.env.USER_TYPE === "ant" &&

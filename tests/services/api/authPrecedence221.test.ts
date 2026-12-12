@@ -188,12 +188,11 @@ describe("#221 auth precedence", () => {
 			expect(cred.name).toBe("none");
 		});
 
-		it("FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL=1 opts cloud token back in", () => {
+		it("ANTHROPIC_AUTH_TOKEN is not read (opt-in removed with cloud auth)", () => {
 			process.env.ANTHROPIC_AUTH_TOKEN = "cloud";
 			process.env.FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL = "1";
 			const cred = resolveMlxCredential();
-			expect(cred.value).toBe("cloud");
-			expect(cred.name).toContain("ANTHROPIC_AUTH_TOKEN");
+			expect(cred.value).toBeUndefined();
 		});
 
 		it("FUSION_CLIENT_KEY works for engine-direct base URL too (#226)", () => {

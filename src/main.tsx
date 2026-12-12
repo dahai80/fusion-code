@@ -127,7 +127,7 @@ import {
 } from "src/services/analytics/index.js";
 import {
 	getOriginalCwd,
-	setAdditionalDirectoriesForClaudeMd,
+	setAdditionalDirectoriesForFusionMd,
 	setMainLoopModelOverride,
 	setMainThreadAgentType,
 } from "./bootstrap/state.js";
@@ -239,13 +239,13 @@ import { logPermissionContextForAnts } from "src/services/internalLogging.js";
 import {
 	areMcpConfigsAllowedWithEnterpriseMcpConfig,
 	clearServerCache,
-	dedupClaudeAiMcpServers,
+	dedupFusionAiMcpServers,
 	doesEnterpriseMcpConfigExist,
 	excludeCommandsByServer,
 	excludeResourcesByServer,
-	fetchClaudeAIMcpConfigsIfEligible,
+	fetchFusionAIMcpConfigsIfEligible,
 	filterMcpServersByPolicy,
-	getClaudeCodeMcpConfigs,
+	getFusionCodeMcpConfigs,
 	getMcpServerSignature,
 	parseMcpConfig,
 	parseMcpConfigFromFilePath,
@@ -837,7 +837,7 @@ async function getInputPrompt(
 	const isMlxLocal =
 		!isEnvTruthy(process.env.FUSION_MLX_DISABLED) &&
 		!process.env.FUSION_CLIENT_KEY &&
-		!process.env.ANTHROPIC_API_KEY;
+		!process.env.FUSION_CLIENT_KEY;
 	if (isMlxLocal && prompt) {
 		return prompt;
 	}
@@ -1353,7 +1353,7 @@ async function run(): Promise<CommanderCommand> {
 			profileCheckpoint("action_handler_start");
 
 			// --bare = one-switch minimal mode. Sets SIMPLE so all the existing
-			// gates fire (CLAUDE.md, skills, hooks inside executeHooks, agent
+			// gates fire (FUSION.md, skills, hooks inside executeHooks, agent
 			// dir-walk). Must be set before setup() / any of the gated work runs.
 			if (
 				(
@@ -1417,7 +1417,7 @@ async function run(): Promise<CommanderCommand> {
 				});
 			}
 
-			// Assistant mode: when .claude/settings.json has assistant: true AND
+			// Assistant mode: when .fusion-code/settings.json has assistant: true AND
 			// the fusion_kairos GrowthBook gate is on, force brief on. Permission
 			// mode is left to the user — settings defaultMode or --permission-mode
 			// apply as normal. REPL-typed messages already default to 'next'
@@ -1427,10 +1427,10 @@ async function run(): Promise<CommanderCommand> {
 			// kairosEnabled is computed once here and reused at the
 			// getAssistantSystemPromptAddendum() call site further down.
 			//
-			// Trust gate: .claude/settings.json is attacker-controllable in an
+			// Trust gate: .fusion-code/settings.json is attacker-controllable in an
 			// untrusted clone. We run ~1000 lines before showSetupScreens() shows
 			// the trust dialog, and by then we've already appended
-			// .claude/agents/assistant.md to the system prompt. Refuse to activate
+			// .fusion-code/agents/assistant.md to the system prompt. Refuse to activate
 			// until the directory has been explicitly trusted.
 			let kairosEnabled = false;
 			let assistantTeamContext:
@@ -1963,7 +1963,7 @@ async function run(): Promise<CommanderCommand> {
 					// Enforce managed policy (allowedMcpServers / deniedMcpServers) on
 					// --mcp-config servers. Without this, the CLI flag bypasses the
 					// enterprise allowlist that user/project/local configs go through in
-					// getClaudeCodeMcpConfigs — callers spread dynamicMcpConfig back on
+					// getFusionCodeMcpConfigs — callers spread dynamicMcpConfig back on
 					// top of filtered results. Filter here at the source so all
 					// downstream consumers see the policy-filtered set.
 					const { allowed, blocked } = filterMcpServersByPolicy(scopedConfigs);
@@ -2053,8 +2053,8 @@ async function run(): Promise<CommanderCommand> {
 				}
 			}
 
-			// Store additional directories for CLAUDE.md loading (controlled by env var)
-			setAdditionalDirectoriesForClaudeMd(addDir);
+			// Store additional directories for FUSION.md loading (controlled by env var)
+			setAdditionalDirectoriesForFusionMd(addDir);
 
 			// Channel server allowlist from --channels flag — servers whose
 			// inbound push notifications should register this session. The option
@@ -2230,7 +2230,7 @@ async function run(): Promise<CommanderCommand> {
 			// two-phase loading). Kicked off here to overlap with setup(); awaited
 			// before runHeadless so single-turn -p sees connectors. Skipped under
 			// enterprise/strict MCP to preserve policy boundaries.
-			const claudeaiConfigPromise: Promise<
+			const fusionaiConfigPromise: Promise<
 				Record<string, ScopedMcpServerConfig>
 			> =
 				isNonInteractiveSession &&
@@ -2240,7 +2240,7 @@ async function run(): Promise<CommanderCommand> {
 				// Slack, BigQuery, PubMed — 6-14s each to connect). Scripted calls
 				// that need MCP pass --mcp-config explicitly.
 				!isBareMode()
-					? fetchClaudeAIMcpConfigsIfEligible().then((configs) => {
+					? fetchFusionAIMcpConfigsIfEligible().then((configs) => {
 							const { allowed, blocked } = filterMcpServersByPolicy(configs);
 							if (blocked.length > 0) {
 								process.stderr.write(
@@ -2252,7 +2252,7 @@ async function run(): Promise<CommanderCommand> {
 					: Promise.resolve({});
 
 			// Kick off MCP config loading early (safe - just reads files, no execution).
-			// Both interactive and -p use getClaudeCodeMcpConfigs (local file reads only).
+			// Both interactive and -p use getFusionCodeMcpConfigs (local file reads only).
 			// The local promise is awaited later (before prefetchAllMcpResources) to
 			// overlap config I/O with setup(), commands loading, and trust dialog.
 			logForDebugging("[STARTUP] Loading MCP configs...");
@@ -2266,7 +2266,7 @@ async function run(): Promise<CommanderCommand> {
 					? Promise.resolve({
 							servers: {} as Record<string, ScopedMcpServerConfig>,
 						})
-					: getClaudeCodeMcpConfigs(dynamicMcpConfig)
+					: getFusionCodeMcpConfigs(dynamicMcpConfig)
 			).then((result) => {
 				mcpConfigResolvedMs = Date.now() - mcpConfigStart;
 				return result;
@@ -2453,7 +2453,7 @@ async function run(): Promise<CommanderCommand> {
 			}
 			if (getIsNonInteractiveSession()) {
 				// Apply full merged settings env now (including project-scoped
-				// .claude/settings.json PATH/GIT_DIR/GIT_WORK_TREE) so gitExe() and
+				// .fusion-code/settings.json PATH/GIT_DIR/GIT_WORK_TREE) so gitExe() and
 				// the git spawn below see it. Trust is implicit in -p mode; the
 				// docstring at managedEnv.ts:96-97 says this applies "potentially
 				// dangerous environment variables such as LD_PRELOAD, PATH" from all
@@ -2478,7 +2478,7 @@ async function run(): Promise<CommanderCommand> {
 				// (same gate as prefetchSystemContextIfSafe).
 				void getSystemContext();
 				// Kick getUserContext now too — its first await (fs.readFile in
-				// getMemoryFiles) yields naturally, so the CLAUDE.md directory walk
+				// getMemoryFiles) yields naturally, so the FUSION.md directory walk
 				// runs during the ~280ms overlap window before the context
 				// Promise.all join in print.ts. The void getUserContext() in
 				// startDeferredPrefetches becomes a memoize cache-hit.
@@ -2513,8 +2513,7 @@ async function run(): Promise<CommanderCommand> {
 			//  - flag absent from disk (== null also catches pre-#22279 poisoned null)
 			const explicitModel =
 				options.model ||
-				process.env.FUSION_MODEL ||
-				process.env.ANTHROPIC_MODEL;
+				process.env.FUSION_MODEL;
 			if (
 				isInternalBuild() &&
 				explicitModel &&
@@ -3046,13 +3045,13 @@ async function run(): Promise<CommanderCommand> {
 						commands: [],
 					})
 				: prefetchAllMcpResources(regularMcpConfigs);
-			const claudeaiMcpPromise = isNonInteractiveSession
+			const fusionaiMcpPromise = isNonInteractiveSession
 				? Promise.resolve({
 						clients: [],
 						tools: [],
 						commands: [],
 					})
-				: claudeaiConfigPromise.then((configs) =>
+				: fusionaiConfigPromise.then((configs) =>
 						Object.keys(configs).length > 0
 							? prefetchAllMcpResources(configs)
 							: {
@@ -3067,11 +3066,11 @@ async function run(): Promise<CommanderCommand> {
 			// already uniqBy's the final tool pool, but dedup here keeps appState clean.
 			const mcpPromise = Promise.all([
 				localMcpPromise,
-				claudeaiMcpPromise,
-			]).then(([local, claudeai]) => ({
-				clients: [...local.clients, ...claudeai.clients],
-				tools: uniqBy([...local.tools, ...claudeai.tools], "name"),
-				commands: uniqBy([...local.commands, ...claudeai.commands], "name"),
+				fusionaiMcpPromise,
+			]).then(([local, fusionai]) => ({
+				clients: [...local.clients, ...fusionai.clients],
+				tools: uniqBy([...local.tools, ...fusionai.tools], "name"),
+				commands: uniqBy([...local.commands, ...fusionai.commands], "name"),
 			}));
 
 			// Start hooks early so they run in parallel with MCP connections.
@@ -3199,7 +3198,7 @@ async function run(): Promise<CommanderCommand> {
 			void logPermissionContextForAnts(null, "initialization");
 			logManagedSettings();
 
-			// Register PID file for concurrent-session detection (~/.claude/sessions/)
+			// Register PID file for concurrent-session detection (~/.fusion-code/sessions/)
 			// and fire multi-clauding telemetry. Lives here (not init.ts) so only the
 			// REPL path registers — not subcommands like `claude doctor`. Chained:
 			// count must run after register's write completes or it misses our own file.
@@ -3448,19 +3447,19 @@ async function run(): Promise<CommanderCommand> {
 				// the promise keeps running and updates headlessStore in the
 				// background so turn 2+ still sees connectors.
 				const CLAUDE_AI_MCP_TIMEOUT_MS = 5_000;
-				const claudeaiConnect = claudeaiConfigPromise.then(
-					(claudeaiConfigs) => {
-						if (Object.keys(claudeaiConfigs).length > 0) {
-							const claudeaiSigs = new Set<string>();
-							for (const config of Object.values(claudeaiConfigs)) {
+				const fusionaiConnect = fusionaiConfigPromise.then(
+					(fusionaiConfigs) => {
+						if (Object.keys(fusionaiConfigs).length > 0) {
+							const fusionaiSigs = new Set<string>();
+							for (const config of Object.values(fusionaiConfigs)) {
 								const sig = getMcpServerSignature(config);
-								if (sig) claudeaiSigs.add(sig);
+								if (sig) fusionaiSigs.add(sig);
 							}
 							const suppressed = new Set<string>();
 							for (const [name, config] of Object.entries(regularMcpConfigs)) {
 								if (!name.startsWith("plugin:")) continue;
 								const sig = getMcpServerSignature(config);
-								if (sig && claudeaiSigs.has(sig)) suppressed.add(name);
+								if (sig && fusionaiSigs.has(sig)) suppressed.add(name);
 							}
 							if (suppressed.size > 0) {
 								logForDebugging(
@@ -3509,31 +3508,31 @@ async function run(): Promise<CommanderCommand> {
 							regularMcpConfigs,
 							(_, n) => !n.startsWith("plugin:"),
 						);
-						const { servers: dedupedClaudeAi } = dedupClaudeAiMcpServers(
-							claudeaiConfigs,
+						const { servers: dedupedFusionAi } = dedupFusionAiMcpServers(
+							fusionaiConfigs,
 							nonPluginConfigs,
 						);
-						return connectMcpBatch(dedupedClaudeAi, "claudeai");
+						return connectMcpBatch(dedupedFusionAi, "fusionai");
 					},
 				);
-				let claudeaiTimer: ReturnType<typeof setTimeout> | undefined;
-				const claudeaiTimedOut = await Promise.race([
-					claudeaiConnect.then(() => false),
+				let fusionaiTimer: ReturnType<typeof setTimeout> | undefined;
+				const fusionaiTimedOut = await Promise.race([
+					fusionaiConnect.then(() => false),
 					new Promise<boolean>((resolve) => {
-						claudeaiTimer = setTimeout(
+						fusionaiTimer = setTimeout(
 							(r) => r(true),
 							CLAUDE_AI_MCP_TIMEOUT_MS,
 							resolve,
 						);
 					}),
 				]);
-				if (claudeaiTimer) clearTimeout(claudeaiTimer);
-				if (claudeaiTimedOut) {
+				if (fusionaiTimer) clearTimeout(fusionaiTimer);
+				if (fusionaiTimedOut) {
 					logForDebugging(
 						`[MCP] claude.ai connectors not ready after ${CLAUDE_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`,
 					);
 				}
-				profileCheckpoint("after_connectMcp_claudeai");
+				profileCheckpoint("after_connectMcp_fusionai");
 
 				// In headless mode, start deferred prefetches immediately (no user typing delay)
 				// --bare / SIMPLE: startDeferredPrefetches early-returns internally.
@@ -3607,7 +3606,7 @@ async function run(): Promise<CommanderCommand> {
 					options.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				env_var: (process.env.FUSION_MODEL ||
 					process.env
-						.ANTHROPIC_MODEL) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+						.FUSION_MODEL) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				settings_file: getInitialSettings()
 					?.model as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 				subscriptionType:
@@ -4472,7 +4471,7 @@ async function run(): Promise<CommanderCommand> {
 	// claude mcp — subcommand group extracted to ./main/mcpCommands.ts (issue #133)
 	registerMcpCommands(program);
 
-	// claude server + ssh subcommand group (server/ssh), feature-gated
+	// fusion-code server + ssh subcommand group (server/ssh), feature-gated
 	// (DIRECT_CONNECT/SSH_REMOTE). extracted to ./main/serverSubCommands.ts
 	// (audit P2-1 / R17 god-module split, slice C3).
 	registerServerSubCommands(program);
@@ -4480,7 +4479,7 @@ async function run(): Promise<CommanderCommand> {
 	// claude auth — subcommand group extracted to ./main/miscCommands.ts (issue #133)
 	registerAuthCommands(program);
 
-	// claude plugin — subcommand group extracted to ./main/pluginCommands.ts (issue #133)
+	// fusion-code plugin — subcommand group extracted to ./main/pluginCommands.ts (issue #133)
 	registerPluginCommands(program);
 
 	// misc subcommand group (setup-token/agents/auto-mode/assistant/doctor/update/up/rollback/install)

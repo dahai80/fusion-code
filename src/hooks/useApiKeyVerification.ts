@@ -5,7 +5,7 @@ import {
 	getAnthropicApiKeyWithSource,
 	getApiKeyFromApiKeyHelper,
 	isAnthropicAuthEnabled,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isCodexSubscriber,
 } from "../utils/auth.js";
 
@@ -26,7 +26,7 @@ export function useApiKeyVerification(): ApiKeyVerificationResult {
 	const [status, setStatus] = useState<VerificationStatus>(() => {
 		if (
 			!isAnthropicAuthEnabled() ||
-			isClaudeAISubscriber() ||
+			isFusionAISubscriber() ||
 			isCodexSubscriber()
 		) {
 			return "valid";
@@ -48,7 +48,7 @@ export function useApiKeyVerification(): ApiKeyVerificationResult {
 	const verify = useCallback(async (): Promise<void> => {
 		if (
 			!isAnthropicAuthEnabled() ||
-			isClaudeAISubscriber() ||
+			isFusionAISubscriber() ||
 			isCodexSubscriber()
 		) {
 			setStatus("valid");

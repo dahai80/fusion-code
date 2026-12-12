@@ -245,8 +245,8 @@ import { collectContextData } from "src/commands/context/context-noninteractive.
 import { LOCAL_COMMAND_STDOUT_TAG } from "src/constants/xml.js";
 import {
 	statusListeners,
-	type ClaudeAILimits,
-} from "src/services/claudeAiLimits.js";
+	type FusionAILimits,
+} from "src/services/fusionAiLimits.js";
 import {
 	getDefaultMainLoopModel,
 	getMainLoopModel,
@@ -279,7 +279,7 @@ import {
 import { runWithWorkload, WORKLOAD_CRON } from "src/utils/workloadContext.js";
 import type { UUID } from "node:crypto";
 import { randomUUID } from "node:crypto";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { AppState } from "src/state/AppStateStore.js";
 import {
 	fileHistoryRewind,
@@ -1115,7 +1115,7 @@ function runHeadlessStreaming(
 	// Set up rate limit status listener to emit SDKRateLimitEvent for all status changes.
 	// Emitting for all statuses (including 'allowed') ensures consumers can clear warnings
 	// when rate limits reset. The upstream emitStatusChange already deduplicates via isEqual.
-	const rateLimitListener = (limits: ClaudeAILimits) => {
+	const rateLimitListener = (limits: FusionAILimits) => {
 		const rateLimitInfo = toSDKRateLimitInfo(limits);
 		if (rateLimitInfo) {
 			output.enqueue({
@@ -1654,7 +1654,7 @@ function runHeadlessStreaming(
 						}))
 					: undefined;
 			// Capabilities passthrough with allowlist pre-filter. The IDE reads
-			// experimental['claude/channel'] to decide whether to show the
+			// experimental['fusion/channel'] to decide whether to show the
 			// Enable-channel prompt — only echo it if channel_enable would
 			// actually pass the allowlist. Not a security boundary (the
 			// handler re-runs the full gate); just avoids dead buttons.
@@ -1666,11 +1666,11 @@ function runHeadlessStreaming(
 			) {
 				const exp = { ...connection.capabilities.experimental };
 				if (
-					exp["claude/channel"] &&
+					exp["fusion/channel"] &&
 					(!isChannelsEnabled() ||
 						!isChannelAllowlisted(connection.config.pluginSource))
 				) {
-					delete exp["claude/channel"];
+					delete exp["fusion/channel"];
 				}
 				if (Object.keys(exp).length > 0) {
 					capabilities = { experimental: exp };
@@ -4819,7 +4819,7 @@ function handleSetPermissionMode(
  * handler that enqueues channel messages at priority:'next' — drainCommandQueue
  * picks them up between turns.
  *
- * Intentionally does NOT register the claude/channel/permission handler that
+ * Intentionally does NOT register the fusion/channel/permission handler that
  * useManageMCPConnections sets up for interactive mode. That handler resolves
  * a pending dialog inside handleInteractivePermission — but print.ts never
  * calls handleInteractivePermission. When SDK permission lands on 'ask', it
@@ -4910,7 +4910,7 @@ function handleChannelEnable(
 			const { content, meta } = notification.params;
 			logMCPDebug(
 				serverName,
-				`notifications/claude/channel: ${content.slice(0, 80)}`,
+				`notifications/fusion/channel: ${content.slice(0, 80)}`,
 			);
 			logEvent("fusion_mcp_channel_message", {
 				content_length: content.length,
@@ -4986,7 +4986,7 @@ function reregisterChannelHandlerAfterReconnect(
 			const { content, meta } = notification.params;
 			logMCPDebug(
 				connection.name,
-				`notifications/claude/channel: ${content.slice(0, 80)}`,
+				`notifications/fusion/channel: ${content.slice(0, 80)}`,
 			);
 			logEvent("fusion_mcp_channel_message", {
 				content_length: content.length,

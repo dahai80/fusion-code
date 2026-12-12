@@ -5,7 +5,7 @@ export type InterClaudeMessageResult = {
 	error?: string;
 };
 
-export async function postInterClaudeMessage(
+export async function postInterFusionMessage(
 	_to: string,
 	_message: unknown,
 ): Promise<InterClaudeMessageResult> {

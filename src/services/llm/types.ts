@@ -5,7 +5,7 @@
 // stack. All providers (fusion-mlx / firstParty / openai / foundry / bedrock
 // / vertex) translate wire messages into the neutral chunks below through
 // their own LlmAdapter.
-// The main call loop (src/services/api/claude.ts) consumes
+// The main call loop (src/services/api/messages.ts) consumes
 // AsyncIterable<StreamChunk>, no longer instanceof-ing SDK types.
 //
 // Design basis: claude.ts's existing switch(part.type) consumes Anthropic

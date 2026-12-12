@@ -2,7 +2,7 @@
 import type {
 	ToolResultBlockParam,
 	ToolUseBlock,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { SDKAssistantMessageError } from "./entrypoints/agentSdkTypes.js";
 import type { CanUseToolFn } from "./hooks/useCanUseTool.js";
 import { FallbackTriggeredError } from "./services/api/index.js";
@@ -44,6 +44,13 @@ import type {
 import { logError } from "./utils/log.js";
 import { isEnvTruthy } from "./utils/envUtils.js";
 import {
+	beginEfficiencyTurn,
+	isEfficiencyActive,
+	recordEfficiencyError,
+	recordVerificationOutcome,
+} from "./services/efficiency/identity.js";
+import { recordTurnVerificationEvidence } from "./services/efficiency/wiring.js";
+import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
 	isPromptTooLongMessage,
 } from "./services/api/index.js";
@@ -51,6 +58,7 @@ import { logAntError, logForDebugging } from "./utils/debug.js";
 import {
 	createUserMessage,
 	createUserInterruptionMessage,
+	createFinalTurnNudgeMessage,
 	normalizeMessagesForAPI,
 	createSystemMessage,
 	createAssistantAPIErrorMessage,
@@ -112,7 +120,10 @@ import { recordContentReplacement } from "./utils/sessionStorage.js";
 import { handleStopHooks } from "./query/stopHooks.js";
 import {
 	detectToolCallShapedText,
+	editsAfterLastTest,
+	lastTestCommandFailed,
 	TOOL_CALL_TEXT_RECOVERY_MARKER,
+	VERIFY_BEFORE_REPORT_MARKER,
 } from "./utils/queryHelpers.js";
 import { buildQueryConfig } from "./query/config.js";
 import { productionDeps, type QueryDeps } from "./query/deps.js";
@@ -605,7 +616,7 @@ async function* queryLoop(
 
 		const assistantMessages: AssistantMessage[] = [];
 		const toolResults: (UserMessage | AttachmentMessage)[] = [];
-		// @see https://docs.claude.com/en/docs/build-with-claude/tool-use
+		// @see https://docs.fusion-code.com/en/docs/build-with-claude/tool-use
 		// Note: stop_reason === 'tool_use' is unreliable -- it's not always set correctly.
 		// Set during streaming whenever a tool_use block arrives — the sole
 		// loop-exit signal. If false after streaming, we're done (modulo stop-hook retry).
@@ -1480,7 +1491,7 @@ async function* queryLoop(
 			// error → hook blocking → retry → error → …
 			if (lastMessage?.isApiErrorMessage) {
 				void executeStopFailureHooks(lastMessage, toolUseContext);
-				return { reason: "completed" };
+				return { reason: "api_error" };
 			}
 
 			// Tool-call-as-text recovery (small local models): Qwen-class models
@@ -1561,6 +1572,85 @@ async function* queryLoop(
 				continue;
 			}
 
+			// Verify-before-report (small local models): Qwen-class models
+			// often declare the task complete without ever running the
+			// tests/build that would falsify the claim (bench T12-class
+			// failures: "successfully added" while the file is unchanged).
+			// If the final turn reports completion while file edits happened
+			// after the most recent test/build command, feed the turn back
+			// with a verification nudge. Cap: 1 nudge, local-mlx only, and
+			// only when a Bash tool exists to run anything.
+			const verifyAttempts = messagesForQuery.filter(
+				(m) =>
+					m.type === "user" &&
+					m.isMeta &&
+					typeof m.message.content === "string" &&
+					m.message.content.includes(VERIFY_BEFORE_REPORT_MARKER),
+			).length;
+			const editsPendingVerification = editsAfterLastTest([
+				...messagesForQuery,
+				...assistantMessages,
+			]);
+			const lastTestFailed = lastTestCommandFailed([
+				...messagesForQuery,
+				...assistantMessages,
+			]);
+			if (isEnvTruthy(process.env.FUSION_CODE_DEBUG_RECOVERY)) {
+				console.error(
+					`[verify-debug] isLocalMlx=${isLocalMlx} aborted=${toolUseContext.abortController.signal.aborted} hasText=${Boolean(lastText)} attempts=${verifyAttempts} hasBash=${toolNames.includes("Bash")} editsPending=${editsPendingVerification} lastText=${JSON.stringify(lastText?.slice(0, 80))}`,
+				);
+			}
+			// RFC-012 stage 1b (issue #506): deterministic verification evidence
+			// + repeated-error waste attribution. No-op when attribution is off.
+			void recordTurnVerificationEvidence({
+				messages: [...messagesForQuery, ...assistantMessages],
+				turnCount,
+				lastTestFailed,
+			});
+			if (
+				isLocalMlx &&
+				!toolUseContext.abortController.signal.aborted &&
+				lastText &&
+				verifyAttempts < 1 &&
+				toolNames.includes("Bash") &&
+				(editsPendingVerification || lastTestFailed)
+			) {
+				logEvent("fusion_verify_before_report", {
+					turnCount,
+					editsPendingVerification,
+					lastTestFailed,
+				});
+				const reason = lastTestFailed
+					? "the most recent test/build command exited nonzero, but you reported completing the task anyway"
+					: "files were edited after the most recent test/build command, so the change may be unverified";
+				const verifyMessage = createUserMessage({
+					content:
+						`${VERIFY_BEFORE_REPORT_MARKER} You reported completing the task, but ${reason}. ` +
+						`Run the project's tests (or a build/typecheck) that cover your change with the Bash tool now, and fix any failures before finishing. ` +
+						`If no test suite covers this change, run a quick command that exercises it and briefly state the result.`,
+					isMeta: true,
+				});
+				const next: State = {
+					messages: [...messagesForQuery, ...assistantMessages, verifyMessage],
+					toolUseContext,
+					autoCompactTracking: tracking,
+					maxOutputTokensRecoveryCount: 0,
+					hasAttemptedReactiveCompact,
+					maxOutputTokensOverride: undefined,
+					pendingToolUseSummary: undefined,
+					stopHookActive: undefined,
+					turnCount,
+					mlxModelOomCount,
+					mlxForcedCompactDone,
+					transition: {
+						reason: "verify_before_report",
+						attempt: verifyAttempts + 1,
+					},
+				};
+				state = next;
+				continue;
+			}
+
 			const stopHookResult = yield* handleStopHooks(
 				messagesForQuery,
 				assistantMessages,
@@ -1602,6 +1692,27 @@ async function* queryLoop(
 				};
 				state = next;
 				continue;
+			}
+
+			// The verify-before-report nudge was already spent (attempt cap of
+			// 1) yet the model still reports completion with edits pending
+			// verification or a failed test run. Surface an honest terminal
+			// instead of "completed" so callers can distinguish verified
+			// completion from an unverifiable claim.
+			if (
+				isLocalMlx &&
+				!toolUseContext.abortController.signal.aborted &&
+				lastText &&
+				verifyAttempts >= 1 &&
+				toolNames.includes("Bash") &&
+				(editsPendingVerification || lastTestFailed)
+			) {
+				logEvent("fusion_unverified_terminal", {
+					turnCount,
+					editsPendingVerification,
+					lastTestFailed,
+				});
+				return { reason: "unverified" };
 			}
 
 			if (feature("TOKEN_BUDGET")) {
@@ -2071,9 +2182,23 @@ async function* queryLoop(
 			return { reason: "max_turns", turnCount: nextTurnCount };
 		}
 
+		// Final-turn budget nudge: when exactly one turn remains, append a
+		// meta message telling the model to verify and report instead of
+		// starting new work. Fires once (nextTurnCount === maxTurns exactly).
+		const isFinalTurn = Boolean(maxTurns && nextTurnCount === maxTurns);
+		if (isFinalTurn) {
+			logEvent("fusion_final_turn_nudge", { turnCount: nextTurnCount });
+		}
+
 		queryCheckpoint("query_recursive_call");
+		beginEfficiencyTurn(nextTurnCount);
 		const next: State = {
-			messages: [...messagesForQuery, ...assistantMessages, ...toolResults],
+			messages: [
+				...messagesForQuery,
+				...assistantMessages,
+				...toolResults,
+				...(isFinalTurn ? [createFinalTurnNudgeMessage()] : []),
+			],
 			toolUseContext: toolUseContextWithQueryTracking,
 			autoCompactTracking: tracking,
 			turnCount: nextTurnCount,

@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AuditLogEntry } from "../../services/audit/index.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 type AuditFilter = {
 	last?: number;
@@ -30,7 +30,7 @@ function parseArgs(args: string): AuditFilter {
 
 export async function execute(args: string): Promise<string> {
 	const filter = parseArgs(args);
-	const auditDir = join(getClaudeConfigHomeDir(), "audit");
+	const auditDir = join(getFusionConfigHomeDir(), "audit");
 
 	let entries: string[];
 	try {

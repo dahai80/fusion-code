@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { ClientOptions, SdkFetch } from "src/types/anthropic-protocol.js";
+import type { ClientOptions, SdkFetch } from "src/types/messages-protocol.js";
 import {
 	getAnthropicApiKey,
 	getApiKeyFromApiKeyHelper,
-	getClaudeAIOAuthTokens,
-	isClaudeAISubscriber,
+	getFusionAIOAuthTokens,
+	isFusionAISubscriber,
 } from "src/utils/auth.js";
 import {
 	computeCch,
@@ -23,7 +23,6 @@ import {
 	getIsNonInteractiveSession,
 	getSessionId,
 } from "../../bootstrap/state.js";
-import { getOauthConfig } from "../../constants/oauth.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { createSeamClient, type LlmClient } from "../llm/client.js";
@@ -95,8 +94,7 @@ export async function getAnthropicClient({
 		process.env.FUSION_CODE_ADDITIONAL_PROTECTION,
 	);
 	if (additionalProtectionEnabled) {
-		defaultHeaders["x-anthropic-additional-protection"] = "true";
-	}
+			}
 
 	// ── Fusion-MLX (local) provider — explicitly opted-in local endpoint ──
 	// Converged semantics (endpoint-unified): the local inference service is just
@@ -188,34 +186,36 @@ export async function getAnthropicClient({
 	logForDebugging("[API:auth] OAuth token check starting");
 	logForDebugging("[API:auth] OAuth token check complete");
 
-	if (!isClaudeAISubscriber()) {
+	if (!isFusionAISubscriber()) {
 		await configureApiKeyHeaders(defaultHeaders, getIsNonInteractiveSession());
 	}
 
 	// firstParty: createSeamClient uses resolveSeamEndpoint to resolve baseUrl/apiKey;
 	// OAuth/API key auth headers are injected by the seam's httpClient.buildHeaders (apiKey/authToken).
 	// OAuth subscribers' accessToken is passed through to the seam separately (buildHeaders only recognizes x-api-key/authorization).
-	const oauthTokens = isClaudeAISubscriber()
-		? getClaudeAIOAuthTokens()
+	const oauthTokens = isFusionAISubscriber()
+		? getFusionAIOAuthTokens()
 		: undefined;
 	if (oauthTokens?.accessToken) {
 		defaultHeaders.Authorization = `Bearer ${oauthTokens.accessToken}`;
 	}
 	// Explicit apiKey (non-subscriber) is passed to the seam as an x-api-key fallback.
-	const seamApiKey = isClaudeAISubscriber()
+	const seamApiKey = isFusionAISubscriber()
 		? undefined
 		: apiKey || getAnthropicApiKey();
 	if (seamApiKey) {
 		defaultHeaders["x-api-key"] = seamApiKey;
 	}
 
-	// staging OAuth baseURL pass-through: the seam reads FUSION_BASE_URL/ANTHROPIC_BASE_URL via resolveSeamEndpoint.
+	// staging OAuth baseURL pass-through: the seam reads FUSION_BASE_URL/FUSION_BASE_URL via resolveSeamEndpoint.
 	if (
 		process.env.USER_TYPE === "ant" &&
-		isEnvTruthy(process.env.USE_STAGING_OAUTH)
+		isEnvTruthy(process.env.USE_STAGING_OAUTH) &&
+		!process.env.FUSION_BASE_URL
 	) {
-		process.env.FUSION_BASE_URL =
-			process.env.FUSION_BASE_URL || getOauthConfig().BASE_API_URL;
+		logForDebugging(
+			"[API:firstParty] USE_STAGING_OAUTH set but no FUSION_BASE_URL; no default provider configured",
+		);
 	}
 
 	const resolvedFetch = buildFetch(fetchOverride, source);

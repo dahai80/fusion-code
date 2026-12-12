@@ -163,7 +163,7 @@ export function getToolsForDefaultPreset(): string[] {
  * This is the source of truth for ALL tools.
  */
 /**
- * NOTE: This MUST stay in sync with https://console.statsig.com/4aF3Ewatb6xPVpCwxb5nA3/dynamic_configs/claude_code_global_system_caching, in order to cache the system prompt across users.
+ * NOTE: This MUST stay in sync with https://console.statsig.com/4aF3Ewatb6xPVpCwxb5nA3/dynamic_configs/fusion_code_global_system_caching, in order to cache the system prompt across users.
  */
 export function getAllBaseTools(): Tools {
 	return [
@@ -226,7 +226,25 @@ export function getAllBaseTools(): Tools {
 		ListMcpResourcesTool,
 		ReadMcpResourceTool,
 		...(isToolSearchEnabledOptimistic() ? [ToolSearchTool] : []),
+		// REPL mode POC: code-orchestrated tool calls (bench report #9 §5,
+		// docs/research/code-mode-design.md). On when REPL mode is enabled
+		// (ant default) or BENCH_CODE_MODE=1 for the bench spike. Injected
+		// here AND post-MLX-tier-filter in getTools (the tier spec table is
+		// frozen, so REPL bypasses tiering instead of joining it).
+		...(isReplPocEnabled() ? [getReplTool()] : []),
 	];
+}
+
+function isReplPocEnabled(): boolean {
+	return isReplModeEnabled() || process.env.BENCH_CODE_MODE === "1";
+}
+
+// require() not import: the REPLTool→Tool.js→AgentTool chain has the same
+// TDZ loop primitiveTools.ts documents; a static import breaks
+// fusionGuideAgent's top-level const. Same precedent as the ant-only
+// require() blocks in this file.
+function getReplTool(): Tool {
+	return require("./tools/REPLTool/REPLTool.js").REPLTool as Tool;
 }
 
 /**
@@ -285,8 +303,22 @@ export const getTools = (permissionContext: ToolPermissionContext): Tools => {
 			(tool) => !specialTools.has(tool.name),
 		);
 		const filtered = baseTools.filter((tool) => mlxToolFilter.has(tool.name));
-		const denied = filterToolsByDenyRules(filtered, permissionContext);
-		return filterToolsByProfile(denied, getSessionProfile());
+		// REPL bypasses the tier filter (tier spec table is frozen) — append
+		// after filtering when REPL mode / BENCH_CODE_MODE is on
+		const withRepl =
+			isReplPocEnabled() && !filtered.some((t) => t.name === REPL_TOOL_NAME)
+				? [...filtered, getReplTool()]
+				: filtered;
+		let allowed = filterToolsByDenyRules(withRepl, permissionContext);
+		// Same hiding as the non-MLX path below: when REPL mode is enabled and
+		// REPL is present, primitive tools hide (they stay reachable inside
+		// REPL via the VM context). The MLX branch returns early, so without
+		// this the tier table (FULL_TOOLS for large models) keeps primitives
+		// exposed regardless of FUSION_CODE_REPL=1.
+		if (isReplModeEnabled() && allowed.some((tool) => tool.name === REPL_TOOL_NAME)) {
+			allowed = allowed.filter((tool) => !REPL_ONLY_TOOLS.has(tool.name));
+		}
+		return filterToolsByProfile(allowed, getSessionProfile());
 	}
 
 	const tools = getAllBaseTools().filter(
@@ -342,7 +374,7 @@ export function assembleToolPool(
 	const allowedMcpTools = filterToolsByDenyRules(mcpTools, permissionContext);
 
 	// Sort each partition for prompt-cache stability, keeping built-ins as a
-	// contiguous prefix. The server's claude_code_system_cache_policy places a
+	// contiguous prefix. The server's fusion_code_system_cache_policy places a
 	// global cache breakpoint after the last prefix-matched built-in tool; a flat
 	// sort would interleave MCP tools into built-ins and invalidate all downstream
 	// cache keys whenever an MCP tool sorts between existing built-ins. uniqBy

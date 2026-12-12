@@ -7,7 +7,7 @@ import {
 } from "node:fs/promises";
 import type { CanUseToolFn } from "src/hooks/useCanUseTool.js";
 import type { AppState } from "src/state/AppState.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import { getKairosActive } from "../../bootstrap/state.js";
 import { TOOL_SUMMARY_MAX_LENGTH } from "../../constants/toolLimits.js";
@@ -53,7 +53,7 @@ import {
 } from "../../utils/fileHistory.js";
 import { truncate } from "../../utils/format.js";
 import { getFsImplementation } from "../../utils/fsOperations.js";
-import { extractClaudeCodeHints } from "../../utils/fusionCodeHints.js";
+import { extractFusionCodeHints } from "../../utils/fusionCodeHints.js";
 import { lazySchema } from "../../utils/lazySchema.js";
 import { expandPath } from "../../utils/path.js";
 import type { PermissionResult } from "../../utils/permissions/PermissionResult.js";
@@ -991,6 +991,16 @@ export const BashTool = buildTool({
 				result = fallbackResult.value;
 			}
 			trackGitOperations(input.command, result.code, result.stdout);
+			// Infinite-loop interception: record the real output/exit code now that
+			// execution completed, and block when identical repeats pile up.
+			const loopGuard = checkCommandLoop(
+				input.command,
+				result.stdout || "",
+				result.code,
+			);
+			if (loopGuard.shouldBlock) {
+				throw new Error(loopGuard.reason);
+			}
 			const isInterrupt =
 				result.interrupted && abortController.signal.reason === "interrupt";
 
@@ -1112,11 +1122,11 @@ export const BashTool = buildTool({
 
 		// Fusion-Code hints protocol: CLIs/SDKs gated on CLAUDECODE=1 emit a
 		// `<claude-code-hint />` tag to stderr (merged into stdout here). Scan,
-		// record for useClaudeCodeHintRecommendation to surface, then strip
+		// record for useFusionCodeHintRecommendation to surface, then strip
 		// so the model never sees the tag — a zero-token side channel.
 		// Stripping runs unconditionally (subagent output must stay clean too);
 		// only the dialog recording is main-thread-only.
-		const extracted = extractClaudeCodeHints(strippedStdout, input.command);
+		const extracted = extractFusionCodeHints(strippedStdout, input.command);
 		strippedStdout = extracted.stripped;
 		if (isMainThread && extracted.hints.length > 0) {
 			for (const hint of extracted.hints) maybeRecordPluginHint(hint);
@@ -1227,11 +1237,6 @@ async function* runShellCommand({
 	// and when background tasks are not disabled
 	const shouldAutoBackground =
 		!isBackgroundTasksDisabled && isAutobackgroundingAllowed(command);
-	// Infinite-loop interception: check whether the same command repeats with identical output
-	const { shouldBlock, reason } = checkCommandLoop(command, fullOutput);
-	if (shouldBlock) {
-		throw new Error(reason);
-	}
 	const shellCommand = await exec(command, abortController.signal, "bash", {
 		timeout: timeoutMs,
 		onProgress(lastLines, allLines, totalLines, totalBytes, isIncomplete) {

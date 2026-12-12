@@ -8,7 +8,7 @@ export * from "./auth.js";
 export * from "./channelAllowlist.js";
 export * from "./channelNotification.js";
 export * from "./channelPermissions.js";
-export * from "./claudeai.js";
+export * from "./fusionai.js";
 export * from "./client.js";
 export * from "./config.js";
 export * from "./elicitationHandler.js";

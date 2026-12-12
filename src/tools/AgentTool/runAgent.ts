@@ -392,18 +392,18 @@ export async function* runAgent({
 	]);
 
 	// Read-only agents (Explore, Plan) don't act on commit/PR/lint rules from
-	// CLAUDE.md — the main agent has full context and interprets their output.
-	// Dropping claudeMd here saves ~5-15 Gtok/week across 34M+ Explore spawns.
+	// FUSION.md — the main agent has full context and interprets their output.
+	// Dropping fusionMd here saves ~5-15 Gtok/week across 34M+ Explore spawns.
 	// Explicit override.userContext from callers is preserved untouched.
-	// Kill-switch defaults true; flip fusion_slim_subagent_claudemd=false to revert.
-	const shouldOmitClaudeMd =
-		agentDefinition.omitClaudeMd &&
+	// Kill-switch defaults true; flip fusion_slim_subagent_fusionmd=false to revert.
+	const shouldOmitFusionMd =
+		agentDefinition.omitFusionMd &&
 		!override?.userContext &&
-		getFeatureValue_CACHED_MAY_BE_STALE("fusion_slim_subagent_claudemd", true);
-	const { claudeMd: _omittedClaudeMd, ...userContextNoClaudeMd } =
+		getFeatureValue_CACHED_MAY_BE_STALE("fusion_slim_subagent_fusionmd", true);
+	const { fusionMd: _omittedFusionMd, ...userContextNoFusionMd } =
 		baseUserContext;
-	const resolvedUserContext = shouldOmitClaudeMd
-		? userContextNoClaudeMd
+	const resolvedUserContext = shouldOmitFusionMd
+		? userContextNoFusionMd
 		: baseUserContext;
 
 	// Explore/Plan are read-only search agents — the parent-session-start

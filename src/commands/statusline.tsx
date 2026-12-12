@@ -1,4 +1,4 @@
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { Command } from "../commands.js";
 import { AGENT_TOOL_NAME } from "../tools/AgentTool/constants.js";
 
@@ -13,7 +13,7 @@ const statusline = {
 	allowedTools: [
 		AGENT_TOOL_NAME,
 		"Read(~/**)",
-		"Edit(~/.claude/settings.json)",
+		"Edit(~/.fusion-code/settings.json)",
 	],
 	source: "builtin",
 	disableNonInteractive: true,

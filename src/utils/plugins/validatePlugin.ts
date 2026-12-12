@@ -16,7 +16,7 @@ import {
 /**
  * Fields that belong in marketplace.json entries (PluginMarketplaceEntrySchema)
  * but not plugin.json (PluginManifestSchema). Plugin authors reasonably copy
- * one into the other. Surfaced as warnings by `claude plugin validate` since
+ * one into the other. Surfaced as warnings by `fusion-code plugin validate` since
  * they're a known confusion point — the load path silently strips all unknown
  * keys via zod's default behavior, so they're harmless at runtime but worth
  * flagging to authors.
@@ -61,8 +61,8 @@ function detectManifestType(
 	if (fileName === "plugin.json") return "plugin";
 	if (fileName === "marketplace.json") return "marketplace";
 
-	// Check if it's in .claude-plugin directory
-	if (dirName === ".claude-plugin") {
+	// Check if it's in .fusion-plugin directory
+	if (dirName === ".fusion-plugin") {
 		return "plugin"; // Most likely plugin.json
 	}
 
@@ -86,7 +86,7 @@ function formatZodErrors(zodError: z.ZodError): ValidationError[] {
  * For plugin.json component paths this is a security concern (escaping the plugin dir).
  * For marketplace.json source paths it's almost always a resolution-base misunderstanding:
  * paths resolve from the marketplace repo root, not from marketplace.json itself, so the
- * '..' a user added to "climb out of .claude-plugin/" is unnecessary. Callers pass `hint`
+ * '..' a user added to "climb out of .fusion-plugin/" is unnecessary. Callers pass `hint`
  * to attach the right explanation.
  */
 function checkPathTraversal(
@@ -106,19 +106,19 @@ function checkPathTraversal(
 }
 
 // Shown when a marketplace plugin source contains '..'. Most users hit this because
-// they expect paths to resolve relative to marketplace.json (inside .claude-plugin/),
+// they expect paths to resolve relative to marketplace.json (inside .fusion-plugin/),
 // but resolution actually starts at the marketplace repo root — see gh-29485.
 // Computes a tailored "use X instead of Y" suggestion from the user's actual path
 // rather than a hardcoded example (review feedback on #20895).
 function marketplaceSourceHint(p: string): string {
 	// Strip leading ../ segments: the '..' a user added to "climb out of
-	// .claude-plugin/" is unnecessary since paths already start at the repo root.
+	// .fusion-plugin/" is unnecessary since paths already start at the repo root.
 	// If '..' appears mid-path (rare), fall back to a generic example.
 	const stripped = p.replace(/^(\.\.\/)+/, "");
 	const corrected = stripped !== p ? `./${stripped}` : "./plugins/my-plugin";
 	return (
 		"Plugin source paths are resolved relative to the marketplace root (the directory " +
-		"containing .claude-plugin/), not relative to marketplace.json. " +
+		"containing .fusion-plugin/), not relative to marketplace.json. " +
 		`Use "${corrected}" instead of "${p}".`
 	);
 }
@@ -213,7 +213,7 @@ export async function validatePluginManifest(
 	}
 
 	// Surface marketplace-only fields as a warning BEFORE validation flags
-	// them. `claude plugin validate` is a developer tool — authors running it
+	// them. `fusion-code plugin validate` is a developer tool — authors running it
 	// want to know these fields don't belong here. But it's a warning, not an
 	// error: the plugin loads fine at runtime (the base schema strips unknown
 	// keys). We strip them here so the .strict() call below doesn't double-
@@ -460,7 +460,7 @@ export async function validateMarketplaceManifest(
 			// Only local sources: remote sources would need cloning to check.
 			const manifestDir = path.dirname(absolutePath);
 			const marketplaceRoot =
-				path.basename(manifestDir) === ".claude-plugin"
+				path.basename(manifestDir) === ".fusion-plugin"
 					? path.dirname(manifestDir)
 					: manifestDir;
 			for (const [i, entry] of marketplace.plugins.entries()) {
@@ -474,7 +474,7 @@ export async function validateMarketplaceManifest(
 				const pluginJsonPath = path.join(
 					marketplaceRoot,
 					entry.source,
-					".claude-plugin",
+					".fusion-plugin",
 					"plugin.json",
 				);
 				let manifestVersion: string | undefined;
@@ -492,7 +492,7 @@ export async function validateMarketplaceManifest(
 					warnings.push({
 						path: `plugins[${i}].version`,
 						message:
-							`Entry declares version "${entry.version}" but ${entry.source}/.claude-plugin/plugin.json says "${manifestVersion}". ` +
+							`Entry declares version "${entry.version}" but ${entry.source}/.fusion-plugin/plugin.json says "${manifestVersion}". ` +
 							`At install time, plugin.json wins (calculatePluginVersion precedence) — the entry version is silently ignored. ` +
 							`Update this entry to "${manifestVersion}" to match.`,
 					});
@@ -523,7 +523,7 @@ export async function validateMarketplaceManifest(
  *
  * The runtime loader (parseFrontmatter) silently drops unparseable YAML to a
  * debug log and returns an empty object. That's the right resilience choice
- * for the load path, but authors running `claude plugin validate` want a hard
+ * for the load path, but authors running `fusion-code plugin validate` want a hard
  * signal. This re-parses the frontmatter block and surfaces what the loader
  * would silently swallow.
  */
@@ -840,11 +840,11 @@ export async function validateManifest(
 	}
 
 	if (stats?.isDirectory()) {
-		// Look for manifest files in .claude-plugin directory
+		// Look for manifest files in .fusion-plugin directory
 		// Prefer marketplace.json over plugin.json
 		const marketplacePath = path.join(
 			absolutePath,
-			".claude-plugin",
+			".fusion-plugin",
 			"marketplace.json",
 		);
 		const marketplaceResult =
@@ -854,7 +854,7 @@ export async function validateManifest(
 			return marketplaceResult;
 		}
 
-		const pluginPath = path.join(absolutePath, ".claude-plugin", "plugin.json");
+		const pluginPath = path.join(absolutePath, ".fusion-plugin", "plugin.json");
 		const pluginResult = await validatePluginManifest(pluginPath);
 		if (pluginResult.errors[0]?.code !== "ENOENT") {
 			return pluginResult;
@@ -865,7 +865,7 @@ export async function validateManifest(
 			errors: [
 				{
 					path: "directory",
-					message: `No manifest found in directory. Expected .claude-plugin/marketplace.json or .claude-plugin/plugin.json`,
+					message: `No manifest found in directory. Expected .fusion-plugin/marketplace.json or .fusion-plugin/plugin.json`,
 				},
 			],
 			warnings: [],

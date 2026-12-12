@@ -7,8 +7,8 @@ doc_type: readme
 title: { zh: "fusion-code 终端 AI 编码代理", en: "fusion-code terminal AI coding agent" }
 audience: engineer
 status: draft
-version: 0.5.22
-updated: 2026-11-07
+version: 0.8.63
+updated: 2026-12-01
 owner: "@dahai"
 source_of_truth:
   - README.md
@@ -118,15 +118,16 @@ fusion-mlx start
 export HF_ENDPOINT=https://hf-mirror.com
 fusion-mlx pull qwen2.5-coder-7b-instruct
 
-# 3. Launch fusion-code — auto-detects MLX on port 11432
-./fusion-code
+# 3. Launch fusion-code with local MLX enabled
+FUSION_MLX_ENABLED=1 ./fusion-code
 ```
 
-#### Option B: Anthropic Cloud (direct API)
+#### Option B: Cloud API (direct connect)
 
 ```bash
-# Set your API key (persist in ~/.zshrc or ~/.bashrc)
-export FUSION_CLIENT_KEY="sk-ant-..."
+# Point at any Anthropic-protocol-compatible endpoint (no default provider)
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 
 # Optional: pin a specific model
 export FUSION_MODEL="claude-sonnet-5"
@@ -134,9 +135,9 @@ export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
 ```
 
-#### Option C: Anthropic via Proxy / LiteLLM
+#### Option C: Via Proxy / LiteLLM
 
-For regions where `api.anthropic.com` is unreachable, or to share a key through a gateway:
+To share a key through a gateway or route via a regional proxy:
 
 ```bash
 # Point to your proxy (include the path, e.g. /v1 for OpenAI-compatible proxies)
@@ -169,18 +170,19 @@ bun run build
 
 fusion-code supports multiple API backends. The provider is selected automatically by this priority order:
 
-1. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set (or `ANTHROPIC_API_KEY` is a valid API key) → any Anthropic-compatible endpoint at `FUSION_BASE_URL` (default `api.anthropic.com`). **Highest priority — a key selects credentials, not topology.**
-2. **fusionMlx (local)** — if `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL`/`FUSION_GATEWAY_URL` is set → local MLX at `127.0.0.1:11432`. Explicit local opt-in only — never auto-detected.
-3. Otherwise **firstParty** with a clear auth error if no key is configured.
+1. **Cloud provider flags** — `FUSION_CODE_USE_OPENAI` / `FUSION_CODE_USE_FOUNDRY` / `FUSION_CODE_USE_BEDROCK` / `FUSION_CODE_USE_VERTEX` throw with guidance to direct-connect — OpenAI/Codex OAuth and the cloud SDK providers are removed.
+2. **fusionMlx (local)** — if `FUSION_GATEWAY_ENABLED=1` / `FUSION_MLX_ENABLED=1` / `FUSION_MLX_BASE_URL`/`FUSION_GATEWAY_URL` is set → local MLX at `127.0.0.1:11432`. Explicit local opt-in only — never auto-detected, and ranks **before** the key check (a key selects credentials, not topology).
+3. **firstParty (direct connect)** — if `FUSION_CLIENT_KEY` is set → any Anthropic-protocol-compatible endpoint at `FUSION_BASE_URL` (no default — the endpoint must be set).
+4. Otherwise **firstParty** with a clear auth error if no key or endpoint is configured.
 
-> The first matching provider wins. `FUSION_CODE_USE_OPENAI` / `FUSION_CODE_USE_FOUNDRY` / `FUSION_CODE_USE_BEDROCK` / `FUSION_CODE_USE_VERTEX` throw with guidance to direct-connect — OpenAI/Codex OAuth and the cloud SDK providers are removed.
+> The first matching provider wins.
 
 ### Credentials (one canonical key)
 
 **`FUSION_CLIENT_KEY` is THE key for the whole fusion stack** — cloud endpoints, gateway, and engine alike. `FUSION_AUTH_TOKEN` is an equivalent alias (bearer-token form).
 
 - Legacy gateway names (`FUSION_GATEWAY_API_KEY`, `GATEWAY_API_KEY`) still work but are **deprecated** — a warning naming the alias fires once per session. Migrate to `FUSION_CLIENT_KEY`. The former engine-local names (`FUSION_MLX_API_KEY`, `MLX_API_KEY`) were removed in v0.5.6 (#226); the engine-side fallback is `~/.fusion-mlx/settings.json` `auth.api_key`.
-- `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` are cloud-proxy credentials. In local MLX mode they are **ignored** — a leftover cloud token in your shell can no longer 401 against the local gateway (#221). Set `FUSION_ALLOW_ANTHROPIC_TOKEN_LOCAL=1` to deliberately reuse a cloud token locally.
+- `ANTHROPIC_*` compatibility variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL`, `ANTHROPIC_BETAS`) are **no longer read** as of v0.8.63 — migrate any leftover shell exports to the `FUSION_*` names.
 - A startup debug line logs the active provider, base URL, and which credential **name** (never the value) was used.
 
 **Fallback model**: When the primary model is overloaded (529) or rate-limited (429), fusion-code automatically falls back to a smaller model. The default chain is opus→sonnet→haiku. Override with `FUSION_FALLBACK_MODEL` or the `/config fallbackModel` setting.
@@ -189,11 +191,10 @@ fusion-code supports multiple API backends. The provider is selected automatical
 
 | Provider | Required Env | Auth Method | Notes |
 |---|---|---|---|
-| **fusionMlx (local)** | none (auto on port 11432) | local | Apple Silicon only; use `FUSION_MLX_MODEL` to pin a model |
+| **fusionMlx (local)** | `FUSION_MLX_ENABLED=1` | local / `FUSION_CLIENT_KEY` | Apple Silicon only; `FUSION_MLX_MODEL` to pin a model |
 | **fusionMlx (remote)** | `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | local or `FUSION_CLIENT_KEY` | Run MLX on another Mac, connect over network |
-| **Direct connect** | `FUSION_CLIENT_KEY` | API key / auth token | Any Anthropic-compatible endpoint; set `FUSION_MODEL` to pin a model |
+| **Direct connect** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key / auth token | Any Anthropic-protocol-compatible endpoint; set `FUSION_MODEL` to pin a model |
 | **Via proxy** | `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` | API key or `FUSION_AUTH_TOKEN` | LiteLLM, OpenRouter, internal gateway |
-| **Local MLX** | `FUSION_MLX_ENABLED=1` (or `FUSION_GATEWAY_URL`) | none / `FUSION_CLIENT_KEY` | `FUSION_MLX_MODEL` to pin a model |
 
 ### Model Selection Priority
 
@@ -201,22 +202,22 @@ Session override (`/model`) > `--model` CLI flag > `FUSION_MODEL` / `FUSION_MLX_
 
 ### FUSION_* Environment Variables
 
-`FUSION_*` vars are mapped to `ANTHROPIC_*` at startup for SDK compatibility:
+`FUSION_*` variables are the single environment surface — no vendor-prefixed aliases are read:
 
-| Fusion Variable | Anthropic Equivalent | Example |
+| Variable | Purpose | Example |
 |---|---|---|
-| `FUSION_CLIENT_KEY` | `ANTHROPIC_API_KEY` | `sk-ant-api03-...` |
-| `FUSION_BASE_URL` | `ANTHROPIC_BASE_URL` | `http://proxy:4000/v1` |
-| `FUSION_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN` | `sk-...` (bearer token) |
-| `FUSION_MODEL` | `ANTHROPIC_MODEL` | `claude-sonnet-5` |
-| `FUSION_MLX_MODEL` | — | `qwen2.5-coder-7b-instruct` |
-| `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | — | `http://192.168.1.10:11432` |
-| `FUSION_CUSTOM_HEADERS` | — | `{"X-Key":"val"}` |
-| `FUSION_BETAS` | `ANTHROPIC_BETAS` | `max-tokens-3-5-sonnet-2024-07-15` |
-| `FUSION_FALLBACK_MODEL` | — | `claude-sonnet-5` (auto-derived if unset) |
-| `FUSION_CREDENTIAL_SANDBOX` | — | `1` to redact secrets from tool output |
-| `FUSION_SAFE_MODE` | — | `1` for read-only + no shell + no network |
-| `FUSION_CODE_FOCUS_VIEW` | — | `1` to hide verbose tool output (focus mode) |
+| `FUSION_BASE_URL` | LLM endpoint (Anthropic-protocol-compatible; required for direct connect) | `http://proxy:4000/v1` |
+| `FUSION_CLIENT_KEY` | API key / auth token | `sk-...` |
+| `FUSION_AUTH_TOKEN` | Bearer-token form of the credential | `sk-...` |
+| `FUSION_MODEL` | Pin the primary model | `claude-sonnet-5` |
+| `FUSION_MLX_MODEL` | Pin the local MLX model | `qwen2.5-coder-7b-instruct` |
+| `FUSION_GATEWAY_URL` (or `FUSION_MLX_BASE_URL`) | Local-inference endpoint | `http://192.168.1.10:11432` |
+| `FUSION_CUSTOM_HEADERS` | Extra headers for gateway routing | `{"X-Key":"val"}` |
+| `FUSION_BETAS` | Extra beta headers | `context-1m` |
+| `FUSION_FALLBACK_MODEL` | Override the auto fallback model | `claude-sonnet-5` (auto-derived if unset) |
+| `FUSION_CREDENTIAL_SANDBOX` | `1` to redact secrets from tool output | |
+| `FUSION_SAFE_MODE` | `1` for read-only + no shell + no network | |
+| `FUSION_CODE_FOCUS_VIEW` | `1` to hide verbose tool output (focus mode) | |
 
 ### Tuning Environment Variables
 
@@ -238,10 +239,11 @@ Session override (`/model`) > `--model` CLI flag > `FUSION_MODEL` / `FUSION_MLX_
 
 ### Cloud Configuration Details
 
-#### Anthropic Direct
+#### Direct Connect
 
 ```bash
-export FUSION_CLIENT_KEY="sk-ant-..."
+export FUSION_BASE_URL="https://your-endpoint.example.com"
+export FUSION_CLIENT_KEY="sk-..."
 # Optional: choose a specific model
 export FUSION_MODEL="claude-sonnet-5"
 ./fusion-code
@@ -249,12 +251,12 @@ export FUSION_MODEL="claude-sonnet-5"
 
 OAuth browser login has been removed — API-key/token auth via `FUSION_CLIENT_KEY` / `FUSION_AUTH_TOKEN` is the only credential path.
 
-#### Anthropic via Proxy / LiteLLM
+#### Via Proxy / LiteLLM
 
 Route API calls through a gateway. Useful when:
-- `api.anthropic.com` is blocked in your region
 - You share a key through a corporate proxy
 - You run LiteLLM to unify multiple providers
+- A regional proxy is closer to your network
 
 ```bash
 export FUSION_BASE_URL="http://your-proxy:4000/v1"
@@ -337,7 +339,7 @@ export FUSION_MLX_MODEL="qwen2.5-coder-14b-instruct"
 | `qwen2.5-coder-14b-instruct` | 14B | 16 GB | Stronger reasoning, balanced |
 | `qwen2.5-coder-32b-instruct` | 32B | 32 GB+ | Best quality, complex tasks |
 
-> Port 11432 is Ollama-compatible. If you already run Ollama with a code model, fusion-code can use it directly.
+> The MLX engine listens on `127.0.0.1:11432`. fusion-code never auto-detects it — enable explicitly with `FUSION_MLX_ENABLED=1` (or point `FUSION_GATEWAY_URL` at any compatible endpoint).
 
 ### MLX Prompt Tier System
 
@@ -362,16 +364,16 @@ AutoCompact triggers at 60% of the effective context window. On 32K windows, har
 
 ### MLX User Experience
 
-When using fusion-mlx as the provider, claude.ai-dependent features are automatically hidden or adapted:
+When using fusion-mlx as the provider, hosted-service-dependent features are automatically hidden or adapted:
 
-- **`/login` and `/logout`** — hidden (MLX doesn't require claude.ai authentication)
-- **Voice mode** — hidden (requires claude.ai audio streaming)
-- **Channels** — hidden (requires claude.ai infrastructure)
-- **Teleport / remote-env** — hidden (requires claude.ai sessions)
-- **Remote agent scheduling** — hidden (requires claude.ai infrastructure)
+- **`/login` and `/logout`** — hidden (MLX doesn't require hosted authentication)
+- **Voice mode** — hidden (requires `VOICE_STREAM_BASE_URL`, unset for local runs)
+- **Channels** — hidden (requires hosted infrastructure)
+- **Teleport / remote-env** — hidden (requires hosted sessions)
+- **Remote agent scheduling** — hidden (requires hosted infrastructure)
 - **Auth error messages** — show "fusion-mlx not available · Run `fusion service start mlx` or set FUSION_CLIENT_KEY" instead of "Not logged in · Run /login"
 
-This ensures MLX users never encounter confusing claude.ai login prompts.
+This ensures MLX users never encounter confusing hosted-login prompts.
 
 ### Local Model Behavioral Prompt
 
@@ -529,7 +531,7 @@ Press **Shift+Tab** to cycle modes:
 Workflows can be defined in YAML or JavaScript. YAML workflows are auto-converted to JS scripts at runtime:
 
 ```yaml
-# .claude/workflows/review.yaml
+# .fusion-code/workflows/review.yaml
 name: review-changes
 description: Review changed files across dimensions
 phases:
@@ -605,13 +607,13 @@ JS workflows use `agent()`, `phase()`, `pipeline()`, and `parallel()` directly (
 
 Toggle with `/plugin` inside the REPL.
 
-### Project Instructions (CLAUDE.md)
+### Project Instructions (FUSION.md)
 
-Place a `CLAUDE.md` file in your project root to give fusion-code project-specific instructions — coding standards, architecture notes, preferred libraries. It is automatically loaded on startup and committed to version control so your whole team shares the same AI behavior.
+Place a `FUSION.md` file in your project root to give fusion-code project-specific instructions — coding standards, architecture notes, preferred libraries. It is automatically loaded on startup and committed to version control so your whole team shares the same AI behavior.
 
 ### Enhanced Rules (FUSION.rules)
 
-FUSION.rules is an enhanced rule file with **priority above CLAUDE.md**. It supports frontmatter fields for project-level constraints that the AI must follow unconditionally:
+FUSION.rules is an enhanced rule file with **priority above FUSION.md**. It supports frontmatter fields for project-level constraints that the AI must follow unconditionally:
 
 ```yaml
 ---
@@ -629,7 +631,7 @@ default_template: bug-fix
 - Global: `~/.fusion-code/FUSION.rules`
 - Project: `<project-root>/FUSION.rules`
 
-**Priority (highest → lowest):** Global FUSION.rules → Project FUSION.rules → CLAUDE.md → `.fusion-code/rules/*.md` → `CLAUDE.local.md`
+**Priority (highest → lowest):** Global FUSION.rules → Project FUSION.rules → FUSION.md → `.fusion-code/rules/*.md` → `FUSION.local.md`
 
 ### Multilingual Session Titles
 
@@ -807,12 +809,12 @@ Verified: 22 pass, 0 fail across 3 test files.
 
 Verified: 297 pass, 0 fail across all 16 test files.
 
-### v0.4.0 Project-Level API + CLAUDE.md Parser Module
+### v0.4.0 Project-Level API + FUSION.md Parser Module
 
 **New Features:**
 
 1. **Project-Level API Server** (`src/server/projectApiServer.ts`) — HTTP + WebSocket server for Fusion Studio integration. Start with `./fusion-code --serve` (default port 11441). Endpoints:
-   - `GET /api/project/context?cwd=<path>` — returns CLAUDE.md + project instructions
+   - `GET /api/project/context?cwd=<path>` — returns FUSION.md + project instructions
    - `GET /api/sessions?cwd=<path>` — list session history
    - `GET /api/sessions/:id?cwd=<path>` — get session detail
    - `GET /api/memory?cwd=<path>` — scan project memory files
@@ -824,15 +826,15 @@ Verified: 297 pass, 0 fail across all 16 test files.
    - CORS enabled for cross-origin access; optional Bearer token auth via `--auth=` or `FUSION_CLIENT_KEY`
    - Fixes #6
 
-2. **Portable CLAUDE.md Parser** (`src/utils/claudemdPortable.ts`) — dependency-injected version of `claudemd.ts` that accepts `cwd` as parameter. No bootstrap/state, no analytics, no hooks. Functions:
+2. **Portable FUSION.md Parser** (`src/utils/projectMdPortable.ts`) — dependency-injected version of `fusionmd.ts` that accepts `cwd` as parameter. No bootstrap/state, no analytics, no hooks. Functions:
    - `getMemoryFilesPortable(cwd)` — walk directory hierarchy for instruction files
    - `getProjectContextPortable(cwd)` — combined content + file list
 
-3. **CLAUDE.md Parser Module** (`src/lib/claudemd-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/claudemd-parser`. Exports:
+3. **FUSION.md Parser Module** (`src/lib/project-md-parser/`) — standalone re-export barrel for external consumers. Import via `@fusion-mlx/fusion-code/project-md-parser`. Exports:
    - `parseFrontmatter`, `FrontmatterData`, `ParsedMarkdown` — from `frontmatterParser.ts`
    - `MEMORY_TYPES`, `parseMemoryType`, `MemoryType` — from `memoryTypes.ts`
    - `scanMemoryFiles`, `formatMemoryManifest`, `MemoryHeader` — from `memoryScan.ts`
-   - `getMemoryFilesPortable`, `getProjectContextPortable`, `PortableMemoryFileInfo`, `PortableProjectContext` — from `claudemdPortable.ts`
+   - `getMemoryFilesPortable`, `getProjectContextPortable`, `PortableMemoryFileInfo`, `PortableProjectContext` — from `fusionmdPortable.ts`
    - Fixes #7
 
 **Files Changed:**
@@ -842,11 +844,11 @@ Verified: 297 pass, 0 fail across all 16 test files.
 | `src/server/projectApiServer.ts` | NEW — HTTP API server with 5 endpoints |
 | `src/server/server.ts` | MODIFIED — stub → real `startServer()` delegating to projectApiServer |
 | `src/entrypoints/cli.tsx` | MODIFIED — added `--serve`/`--api` fast-path dispatch |
-| `src/utils/claudemdPortable.ts` | NEW — portable CLAUDE.md parsing (no CLI deps) |
-| `src/lib/claudemd-parser/index.ts` | NEW — re-export barrel for external consumers |
-| `package.json` | MODIFIED — added `exports["./claudemd-parser"]`, version → 0.4.0 |
+| `src/utils/projectMdPortable.ts` | NEW — portable FUSION.md parsing (no CLI deps) |
+| `src/lib/project-md-parser/index.ts` | NEW — re-export barrel for external consumers |
+| `package.json` | MODIFIED — added `exports["./project-md-parser"]`, version → 0.4.0 |
 | `tests/server/projectApiServer.test.ts` | NEW — 15 endpoint tests (10 HTTP + 5 WebSocket) |
-| `tests/lib/claudemd-parser.test.ts` | NEW — 7 module re-export tests |
+| `tests/lib/project-md-parser.test.ts` | NEW — 7 module re-export tests |
 
 Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issue).
 
@@ -854,10 +856,10 @@ Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issu
 
 **New Features:**
 
-1. **FUSION.rules Enhanced Rule System** — Project-level rule file with priority above CLAUDE.md. Supports:
+1. **FUSION.rules Enhanced Rule System** — Project-level rule file with priority above FUSION.md. Supports:
    - `denied_tools` frontmatter — block specific tools (e.g., `WebSearch`, `Bash`)
    - `default_template` frontmatter — auto-assign workflow template to new sessions
-   - Priority: Global `~/.fusion-code/FUSION.rules` → Project `FUSION.rules` → `CLAUDE.md`
+   - Priority: Global `~/.fusion-code/FUSION.rules` → Project `FUSION.rules` → `FUSION.md`
    - Runtime registry: `isToolDenied()`, `parseFusionRulesFrontmatter()`, `mergeFusionRulesConfigs()`
    - Tool execution gate: denied tools return error before `validateInput()`
 
@@ -869,8 +871,8 @@ Verified: 312 pass, 2 flaky (pre-existing fusion-mlx-adapter test isolation issu
 |---|---|
 | `src/utils/fusionRules.ts` | NEW — FUSION.rules runtime registry and config extraction |
 | `src/utils/memory/types.ts` | MODIFIED — added `FusionRules` to MemoryType |
-| `src/utils/claudemd.ts` | MODIFIED — loads FUSION.rules before CLAUDE.md in getMemoryFiles() |
-| `src/utils/claudemdPortable.ts` | MODIFIED — FUSION.rules loading for API server + parseFusionRulesConfig |
+| `src/utils/projectMd.ts` | MODIFIED — loads FUSION.rules before FUSION.md in getMemoryFiles() |
+| `src/utils/projectMdPortable.ts` | MODIFIED — FUSION.rules loading for API server + parseFusionRulesConfig |
 | `src/services/tools/toolExecution.ts` | MODIFIED — denied-tools gate before validateInput() |
 | `src/tools/MultiEditTool/` | NEW — MultiEditTool, types, prompt, constants |
 | `src/tools.ts` | MODIFIED — registered MultiEdit in getAllBaseTools(), CORE_TOOLS, FULL_TOOLS |
@@ -944,13 +946,13 @@ fusion-code is **derived from [Claude Code](https://github.com/anthropics/claude
 | Stream resume | `streamResume.ts` — mid-generation stream drop recovery via `Last-Event-ID` replay + state-continuation merge, instead of restarting the turn |
 | Model-size tool filtering | `utils/mlxToolTiers.ts` — tool set tiered by model parameter count (≤2B / ≤9B / full) so small local models are not drowned in 30+ tool schemas |
 | Trajectory training export | `services/trajectory/` — session JSONL to SFT/DPO/GRPO dataset pipeline feeding fusion-trainer |
-| FUSION.rules | Enhanced rule file (priority above CLAUDE.md) with `denied_tools` and `default_template` frontmatter |
+| FUSION.rules | Enhanced rule file (priority above FUSION.md) with `denied_tools` and `default_template` frontmatter |
 | Plugin supply-chain verification | Archive sources pin `sha256`; missing pin fails under strict mode (fail-visible) |
 | Anti-sycophancy | verificationAgent prompt hardening against agree-with-the-user failure modes |
 | LLM adapter seam | `services/llm/` — provider-neutral client replacing the Anthropic SDK; any Anthropic-compatible endpoint via direct connect |
 | fusion-memory integration | Cross-session long-term memory (retrieve + commit) against fm-server (`:11435`) |
 
-Residual upstream references (`.claude/` config paths, Anthropic OAuth endpoints for firstParty cloud auth, upstream documentation links) are compatibility shims and are inventoried in [docs/upstream-provenance.md](./docs/upstream-provenance.md).
+Residual upstream references (`.fusion-code/` config paths, Anthropic OAuth endpoints for firstParty cloud auth, upstream documentation links) are compatibility shims and are inventoried in [docs/upstream-provenance.md](./docs/upstream-provenance.md).
 
 ---
 

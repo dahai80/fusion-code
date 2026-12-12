@@ -49,15 +49,52 @@ const FIRSTPARTY_MAX_OUTPUT: Record<string, number> = {
 	"3-7-sonnet": 64_000,
 };
 
-function firstPartySupportsStructuredOutput(canonical: string): boolean {
-	return (
-		canonical.includes("claude-sonnet-4-6") ||
-		canonical.includes("claude-sonnet-4-5") ||
-		canonical.includes("claude-opus-4-1") ||
-		canonical.includes("claude-opus-4-5") ||
-		canonical.includes("claude-opus-4-6") ||
-		canonical.includes("claude-haiku-4-5")
+// Semantic model-id detection (de-branding #419): replaces hardcoded substring
+// heuristics with structured family/generation parsing. Canonical forms:
+// "claude-3-opus" / "claude-3-5-sonnet" (gen-3 scheme) and
+// "claude-opus-4-6" / "claude-sonnet-4" (gen-4 scheme). Either way the first
+// numeric segment is the major generation and the second (if present) the minor.
+interface ParsedModelId {
+	family: "opus" | "sonnet" | "haiku" | null;
+	major: number | null;
+	minor: number | null;
+}
+
+const MODEL_FAMILIES = ["opus", "sonnet", "haiku"] as const;
+
+function parseModelId(canonical: string): ParsedModelId {
+	const lower = canonical.toLowerCase();
+	let family: ParsedModelId["family"] = null;
+	for (const f of MODEL_FAMILIES) {
+		if (lower.includes(f)) {
+			family = f;
+			break;
+		}
+	}
+	const numbers = [...lower.matchAll(/(?:^|-)(\d+)(?=$|-)/g)].map((m) =>
+		Number.parseInt(m[1] ?? "0", 10),
 	);
+	const major = numbers[0] ?? null;
+	const minor = numbers[1] ?? null;
+	return { family, major, minor };
+}
+
+// Model version as a comparable number (e.g. 4-5 -> 4.5); null when unparsable.
+function modelVersion(parsed: ParsedModelId): number | null {
+	if (parsed.major === null) return null;
+	return parsed.major + (parsed.minor ?? 0) / 10;
+}
+
+// Legacy-generation claude models (3.x) lack thinking/ISP/context-management.
+// Unknown families (third-party ids behind a proxy) are treated as modern.
+function isLegacyGeneration(parsed: ParsedModelId): boolean {
+	return parsed.family !== null && parsed.major !== null && parsed.major < 4;
+}
+
+function firstPartySupportsStructuredOutput(canonical: string): boolean {
+	const parsed = parseModelId(canonical);
+	const version = modelVersion(parsed);
+	return parsed.family !== null && version !== null && version >= 4.1;
 }
 
 export class MlxCapabilityProvider implements LlmCapability {
@@ -96,20 +133,12 @@ export class MlxCapabilityProvider implements LlmCapability {
 		return false;
 	}
 	supportsISP(): boolean {
-		// Mirrors modelSupportsISP() 3P fallback (MLX is neither foundry nor
-		// firstParty): sonnet-4/opus-4 only. Local model ids never match → false.
-		return (
-			this.modelId.includes("claude-opus-4") ||
-			this.modelId.includes("claude-sonnet-4")
-		);
+		// Local models do not expose the interleaved-thinking protocol.
+		return false;
 	}
 	supportsContextManagement(): boolean {
-		// Mirrors modelSupportsContextManagement() 3P fallback: +haiku-4.
-		return (
-			this.modelId.includes("claude-opus-4") ||
-			this.modelId.includes("claude-sonnet-4") ||
-			this.modelId.includes("claude-haiku-4")
-		);
+		// Local models do not expose the server-side context-management API.
+		return false;
 	}
 	maxInputTokens(): number {
 		return this.caps.maxContextTokens;
@@ -133,8 +162,8 @@ export class FirstPartyCapabilityProvider implements LlmCapability {
 		return true;
 	}
 	supportsVision(): boolean {
-		// Claude 3+ models support image input. No consumer migrated yet; this
-		// is a forward-looking fact for the ctx.fs/vision seam (PR #4+).
+		// Current-generation models support image input. No consumer migrated
+		// yet; this is a forward-looking fact for the ctx.fs/vision seam (PR #4+).
 		return true;
 	}
 	supportsToolCalling(): boolean {
@@ -144,16 +173,16 @@ export class FirstPartyCapabilityProvider implements LlmCapability {
 		return firstPartySupportsStructuredOutput(this.canonical);
 	}
 	supportsThinking(): boolean {
-		// Mirrors modelSupportsThinking() 1P branch: all non-claude-3- models.
-		return !this.canonical.includes("claude-3-");
+		// Mirrors modelSupportsThinking() 1P branch: all non-legacy models.
+		return !isLegacyGeneration(parseModelId(this.canonical));
 	}
 	supportsISP(): boolean {
-		// Mirrors modelSupportsISP() 1P branch: all non-claude-3- models.
-		return !this.canonical.includes("claude-3-");
+		// Mirrors modelSupportsISP() 1P branch: all non-legacy models.
+		return !isLegacyGeneration(parseModelId(this.canonical));
 	}
 	supportsContextManagement(): boolean {
-		// Mirrors modelSupportsContextManagement() 1P branch: all non-claude-3-.
-		return !this.canonical.includes("claude-3-");
+		// Mirrors modelSupportsContextManagement() 1P branch: all non-legacy.
+		return !isLegacyGeneration(parseModelId(this.canonical));
 	}
 	maxInputTokens(): number {
 		return DEFAULT_MAX_INPUT;
@@ -194,36 +223,40 @@ export class GatewayCapabilityProvider implements LlmCapability {
 		return this.provider === "foundry";
 	}
 	supportsThinking(): boolean {
-		// Foundry mirrors 1P (all non-claude-3-). Bedrock/Vertex/OpenAI: only
-		// sonnet-4/opus-4 per modelSupportsThinking() 3P branch.
+		// Foundry mirrors 1P (all non-legacy). Bedrock/Vertex/OpenAI: current-gen
+		// sonnet/opus per modelSupportsThinking() 3P branch.
 		if (this.provider === "foundry") {
-			return !this.canonical.includes("claude-3-");
+			return !isLegacyGeneration(parseModelId(this.canonical));
 		}
+		const parsed = parseModelId(this.canonical);
 		return (
-			this.canonical.includes("sonnet-4") || this.canonical.includes("opus-4")
+			(parsed.family === "sonnet" || parsed.family === "opus") &&
+			parsed.major !== null &&
+			parsed.major >= 4
 		);
 	}
 	supportsISP(): boolean {
-		// Foundry mirrors 1P (all non-claude-3-). Bedrock/Vertex/OpenAI:
-		// sonnet-4/opus-4 per modelSupportsISP() 3P branch.
+		// Foundry mirrors 1P (all non-legacy). Bedrock/Vertex/OpenAI:
+		// current-gen sonnet/opus per modelSupportsISP() 3P branch.
 		if (this.provider === "foundry") {
-			return !this.canonical.includes("claude-3-");
+			return !isLegacyGeneration(parseModelId(this.canonical));
 		}
+		const parsed = parseModelId(this.canonical);
 		return (
-			this.canonical.includes("claude-opus-4") ||
-			this.canonical.includes("claude-sonnet-4")
+			(parsed.family === "sonnet" || parsed.family === "opus") &&
+			parsed.major !== null &&
+			parsed.major >= 4
 		);
 	}
 	supportsContextManagement(): boolean {
-		// Foundry mirrors 1P. Bedrock/Vertex/OpenAI: +haiku-4 per
+		// Foundry mirrors 1P. Bedrock/Vertex/OpenAI: +haiku per
 		// modelSupportsContextManagement() 3P branch.
 		if (this.provider === "foundry") {
-			return !this.canonical.includes("claude-3-");
+			return !isLegacyGeneration(parseModelId(this.canonical));
 		}
+		const parsed = parseModelId(this.canonical);
 		return (
-			this.canonical.includes("claude-opus-4") ||
-			this.canonical.includes("claude-sonnet-4") ||
-			this.canonical.includes("claude-haiku-4")
+			parsed.family !== null && parsed.major !== null && parsed.major >= 4
 		);
 	}
 	maxInputTokens(): number {

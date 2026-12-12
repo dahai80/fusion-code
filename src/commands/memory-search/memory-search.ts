@@ -5,7 +5,7 @@ import type {
 	LocalCommandCall,
 	LocalCommandResult,
 } from "../../types/command.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 interface MemoryHit {
 	filePath: string;
@@ -72,20 +72,20 @@ export const call: LocalCommandCall = async (args, _context) => {
 	const allHits: MemoryHit[] = [];
 
 	// Search fusion-code global memory
-	const fusionHome = getClaudeConfigHomeDir();
+	const fusionHome = getFusionConfigHomeDir();
 	const fusionMemoryDir = join(fusionHome, "memory");
 	allHits.push(...walkDir(fusionMemoryDir, query, fusionHome));
 
 	// Search claude-style project memory directories
-	const claudeProjectsDir = join(homedir(), ".claude", "projects");
-	if (existsSync(claudeProjectsDir)) {
+	const fusionProjectsDir = join(homedir(), ".fusion-code", "projects");
+	if (existsSync(fusionProjectsDir)) {
 		try {
-			const projects = readdirSync(claudeProjectsDir, { withFileTypes: true });
+			const projects = readdirSync(fusionProjectsDir, { withFileTypes: true });
 			for (const proj of projects) {
 				if (proj.isDirectory()) {
-					const memDir = join(claudeProjectsDir, proj.name, "memory");
+					const memDir = join(fusionProjectsDir, proj.name, "memory");
 					allHits.push(
-						...walkDir(memDir, query, join(claudeProjectsDir, proj.name)),
+						...walkDir(memDir, query, join(fusionProjectsDir, proj.name)),
 					);
 				}
 			}

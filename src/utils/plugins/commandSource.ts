@@ -122,7 +122,7 @@ export async function resolveCommandSource(
 /**
  * command source -> equivalent directory source (materialized form).
  * For when the addMarketplaceSource stub is filled in later: converts a command source to a directory
- * source that goes through the existing directory materialization path (reads .claude-plugin/marketplace.json).
+ * source that goes through the existing directory materialization path (reads .fusion-plugin/marketplace.json).
  */
 export async function commandSourceToDirectorySource(
 	source: CommandMarketplaceSource,

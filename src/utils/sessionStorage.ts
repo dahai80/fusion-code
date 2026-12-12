@@ -2,7 +2,7 @@ import { feature } from "bun:bundle";
 import type { UUID } from "node:crypto";
 import type { Dirent } from "node:fs";
 // Sync fs primitives for readFileTailSync — separate from fs/promises
-// imports above. Named (not wildcard) per CLAUDE.md style; no collisions
+// imports above. Named (not wildcard) per FUSION.md style; no collisions
 // with the async-suffixed names.
 import {
 	closeSync,
@@ -74,8 +74,9 @@ import { registerCleanup } from "./cleanupRegistry.js";
 import { updateSessionName } from "./concurrentSessions.js";
 import { getCwd } from "./cwd.js";
 import { logForDebugging } from "./debug.js";
+import { maybeAppendL2 } from "./l2Manifest.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import { isFsInaccessible } from "./errors.js";
 import type { FileHistorySnapshot } from "./fileHistory.js";
 import { formatFileSize } from "./format.js";
@@ -230,7 +231,7 @@ async function atomicWriteFile(
 }
 
 export function getProjectsDir(): string {
-	return join(getClaudeConfigHomeDir(), "projects");
+	return join(getFusionConfigHomeDir(), "projects");
 }
 
 export function getTranscriptPath(): string {
@@ -518,7 +519,7 @@ export function resetProjectFlushStateForTesting(): void {
 
 /**
  * Reset the entire Project singleton for testing.
- * This ensures tests with different CLAUDE_CONFIG_DIR values
+ * This ensures tests with different FUSION_CONFIG_DIR values
  * don't share stale sessionFile paths.
  */
 export function resetProjectForTesting(): void {
@@ -642,6 +643,9 @@ class Project {
 	}
 
 	private enqueueWrite(filePath: string, entry: Entry): Promise<void> {
+		// L2 event manifest sidecar (FUSION_CODE_L2_MANIFEST=1, default off):
+		// fire-and-forget, fail-open — never touches the queue below
+		maybeAppendL2(filePath, entry);
 		return new Promise<void>((resolve) => {
 			let queue = this.writeQueues.get(filePath);
 			if (!queue) {

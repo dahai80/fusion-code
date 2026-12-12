@@ -1,12 +1,12 @@
 // audit 1.1.1: pure async helper extracted from REPL.tsx onInit.
 // Behavior-equivalent to REPL.tsx:4522-4559. No React hooks, no JSX.
 // 3 steps: (1) void reverify() kicks off API key verification;
-//   (2) await getMemoryFiles() loads CLAUDE.md/rules, summarized via logForDebugging;
+//   (2) await getMemoryFiles() loads FUSION.md/rules, summarized via logForDebugging;
 //   (3) iterate memoryFiles → readFileState.current.set(path, FileState);
 //       when contentDiffersFromDisk, cache rawContent + isPartialView=true (Edit/Write require a prior Read).
 // ctx carries REPL closure deps (reverify + readFileState ref); the helper holds no React state.
 
-import { getMemoryFiles, type MemoryFileInfo } from "./claudemd.js";
+import { getMemoryFiles, type MemoryFileInfo } from "./projectMd.js";
 import { logForDebugging } from "./debug.js";
 import type { FileState, FileStateCache } from "./fileStateCache.js";
 
@@ -21,7 +21,7 @@ export async function applyOnInit(ctx: OnInitCtx): Promise<void> {
 	// bottom right corner of the screen if the API key is invalid.
 	void ctx.reverify();
 
-	// Populate readFileState with CLAUDE.md files at startup
+	// Populate readFileState with FUSION.md files at startup
 	const memoryFiles = await getMemoryFiles();
 	if (memoryFiles.length > 0) {
 		const fileList = memoryFiles
@@ -31,10 +31,10 @@ export async function applyOnInit(ctx: OnInitCtx): Promise<void> {
 			)
 			.join("\n");
 		logForDebugging(
-			`Loaded ${memoryFiles.length} CLAUDE.md/rules files:\n${fileList}`,
+			`Loaded ${memoryFiles.length} FUSION.md/rules files:\n${fileList}`,
 		);
 	} else {
-		logForDebugging("No CLAUDE.md/rules files found");
+		logForDebugging("No FUSION.md/rules files found");
 	}
 	for (const file of memoryFiles) {
 		// When the injected content doesn't match disk (stripped HTML comments,

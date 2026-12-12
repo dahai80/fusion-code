@@ -13,9 +13,8 @@
 
 import type { ClientRequest, IncomingMessage } from "node:http";
 import WebSocket from "ws";
-import { getOauthConfig } from "../constants/oauth.js";
 import {
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	isAnthropicAuthEnabled,
 } from "../utils/auth.js";
 import { logForDebugging } from "../utils/debug.js";
@@ -104,7 +103,7 @@ export function isVoiceStreamAvailable(): boolean {
 	if (!isAnthropicAuthEnabled()) {
 		return false;
 	}
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	return tokens !== null && tokens.accessToken !== null;
 }
 
@@ -116,31 +115,26 @@ export async function connectVoiceStream(
 ): Promise<VoiceStreamConnection | null> {
 	// Ensure OAuth token is fresh before connecting
 
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (!tokens?.accessToken) {
 		logForDebugging("[voice_stream] No OAuth token available");
 		return null;
 	}
 
-	// voice_stream is a private_api route, but /api/ws/ is also exposed on
-	// the api.anthropic.com listener (service_definitions.yaml private-api:
-	// visibility.external: true). We target that host instead of claude.ai
-	// because the claude.ai CF zone uses TLS fingerprinting and challenges
-	// non-browser clients (upstream#34094). Same private-api
-	// pod, same OAuth Bearer auth — just a CF zone that doesn't block us.
-	// Desktop dictation still uses claude.ai (Swift URLSession has a
-	// browser-class JA3 fingerprint, so CF lets it through).
-	const wsBaseUrl =
-		process.env.VOICE_STREAM_BASE_URL ||
-		getOauthConfig()
-			.BASE_API_URL.replace("https://", "wss://")
-			.replace("http://", "ws://");
-
-	if (process.env.VOICE_STREAM_BASE_URL) {
+	// voice_stream is a hosted-service call. No default provider: set
+	// VOICE_STREAM_BASE_URL (wss://) to a compatible streaming endpoint;
+	// without it, streaming STT is unavailable (callers fall back).
+	const wsBaseUrl = process.env.VOICE_STREAM_BASE_URL;
+	if (!wsBaseUrl) {
 		logForDebugging(
-			`[voice_stream] Using VOICE_STREAM_BASE_URL override: ${process.env.VOICE_STREAM_BASE_URL}`,
+			"[voice_stream] No VOICE_STREAM_BASE_URL configured; streaming STT unavailable",
 		);
+		return null;
 	}
+
+	logForDebugging(
+		`[voice_stream] Using VOICE_STREAM_BASE_URL: ${wsBaseUrl}`,
+	);
 
 	const params = new URLSearchParams({
 		encoding: "linear16",

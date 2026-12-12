@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { dirname, join } from "node:path";
 import { getSessionId } from "src/bootstrap/state.js";
-import type { ClientOptions } from "src/types/anthropic-protocol.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import type { ClientOptions } from "src/types/messages-protocol.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { jsonParse, jsonStringify } from "../../utils/slowOperations.js";
 
 function hashString(str: string): string {
@@ -58,7 +58,7 @@ export function addApiRequestToCache(requestData: unknown): void {
 
 export function getDumpPromptsPath(agentIdOrSessionId?: string): string {
 	return join(
-		getClaudeConfigHomeDir(),
+		getFusionConfigHomeDir(),
 		"dump-prompts",
 		`${agentIdOrSessionId ?? getSessionId()}.jsonl`,
 	);

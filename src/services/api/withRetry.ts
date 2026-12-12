@@ -1,7 +1,7 @@
 import { feature } from "bun:bundle";
 import type { QuerySource } from "src/constants/querySource.js";
-import type { APIError } from "src/types/anthropic-protocol.js";
 import type { SystemAPIErrorMessage } from "src/types/message.js";
+import type { APIError } from "src/types/messages-protocol.js";
 import { logForDebugging } from "src/utils/debug.js";
 import { logError } from "src/utils/log.js";
 import { createSystemAPIErrorMessage } from "src/utils/messages.js";
@@ -11,9 +11,9 @@ import {
 } from "src/utils/model/providers.js";
 import {
 	clearApiKeyHelperCache,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	handleOAuth401Error,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isEnterpriseSubscriber,
 } from "../../utils/auth.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
@@ -42,6 +42,7 @@ import {
 	isApiErrorLike,
 	isConnectionErrorLike,
 	isDeterministicError,
+	isTimeoutErrorLike,
 } from "../llm/errors.js";
 import { REPEATED_529_ERROR_MESSAGE } from "./errors.js";
 import { extractConnectionErrorDetails } from "./errorUtils.js";
@@ -70,6 +71,20 @@ const DEFAULT_MAX_RETRIES = 10;
 const FLOOR_OUTPUT_TOKENS = 3000;
 const MAX_529_RETRIES = 3;
 export const BASE_DELAY_MS = 500;
+
+// Headless deployments (console worker fleets, CI dispatch) hit the same
+// transient 529 cascades interactive sessions do, but a hard fail after 3
+// strikes converts a capacity blip into a failed task — reference agents
+// ride the same blip out with ~10 attempts. FUSION_CODE_MAX_529_RETRIES lets an
+// operator raise the budget for foreground/headless sources (capped at
+// DEFAULT_MAX_RETRIES so a stuck gateway still terminates the turn);
+// default stays 3 for interactive REPL use. Background sources keep bailing
+// immediately — the anti-amplification rationale is unchanged.
+export function getMax529Retries(): number {
+	const raw = parseInt(process.env.FUSION_CODE_MAX_529_RETRIES ?? "", 10);
+	if (!Number.isFinite(raw) || raw < 1) return MAX_529_RETRIES;
+	return Math.min(raw, DEFAULT_MAX_RETRIES);
+}
 
 // Foreground query sources where the user IS blocking on the result — these
 // retry on 529. Everything else (summaries, titles, suggestions, classifiers)
@@ -275,7 +290,7 @@ export async function* withRetry<T>(
 					(isApiErrorLike(lastError) && lastError.status === 401) ||
 					isOAuthTokenRevokedError(lastError)
 				) {
-					const failedAccessToken = getClaudeAIOAuthTokens()?.accessToken;
+					const failedAccessToken = getFusionAIOAuthTokens()?.accessToken;
 					if (failedAccessToken) {
 						await handleOAuth401Error(failedAccessToken);
 					}
@@ -361,7 +376,7 @@ export async function* withRetry<T>(
 				is529Error(error) || (isApiErrorLike(error) && error.status === 429);
 			if (isOverloadOrRateLimit) {
 				consecutive529Errors++;
-				if (consecutive529Errors >= MAX_529_RETRIES) {
+				if (consecutive529Errors >= getMax529Retries()) {
 					// Check if fallback model is specified
 					if (options.fallbackModel) {
 						logEvent("fusion_api_fallback_triggered", {
@@ -703,7 +718,10 @@ function handleGcpCredentialError(_error: unknown): boolean {
 	return false;
 }
 
-function shouldRetry(error: ApiErrorLike): boolean {
+// Exported for regression tests: the status-less-timeout branch must
+// stay reachable (a plain "The operation timed out." Error with no HTTP
+// status has to remain retryable).
+export function shouldRetry(error: ApiErrorLike): boolean {
 	// Persistent mode: 429/529 always retryable, bypass subscriber gates and
 	// x-should-retry header.
 	if (isPersistentRetryEnabled() && isTransientCapacityError(error)) {
@@ -741,7 +759,7 @@ function shouldRetry(error: ApiErrorLike): boolean {
 	// Enterprise users can retry because they typically use PAYG instead of rate limits.
 	if (
 		shouldRetryHeader === "true" &&
-		(!isClaudeAISubscriber() || isEnterpriseSubscriber())
+		(!isFusionAISubscriber() || isEnterpriseSubscriber())
 	) {
 		return true;
 	}
@@ -759,6 +777,18 @@ function shouldRetry(error: ApiErrorLike): boolean {
 		return true;
 	}
 
+	// Status-less transport timeouts (local fetch aborts surface as a plain
+	// Error "The operation timed out." with no HTTP status) must stay
+	// retryable: they are the most transient error class, and refusing them
+	// killed the agent session on the first stalled engine response
+	// (observed 2026-11-27: bench task died at retry attempt 1/11 because
+	// the status-less timeout fell through to the `!error.status` gate).
+	// Only fires when no HTTP status is present — status-carrying errors
+	// keep their existing rules below (408/409/5xx).
+	if (!error.status && isTimeoutErrorLike(error)) {
+		return true;
+	}
+
 	if (!error.status) return false;
 
 	// Retry on request timeouts.
@@ -767,10 +797,10 @@ function shouldRetry(error: ApiErrorLike): boolean {
 	// Retry on lock timeouts.
 	if (error.status === 409) return true;
 
-	// Retry on rate limits, but not for ClaudeAI Subscription users
+	// Retry on rate limits, but not for FusionAI Subscription users
 	// Enterprise users can retry because they typically use PAYG instead of rate limits
 	if (error.status === 429) {
-		return !isClaudeAISubscriber() || isEnterpriseSubscriber();
+		return !isFusionAISubscriber() || isEnterpriseSubscriber();
 	}
 
 	// Clear API key cache on 401 and allow retry.

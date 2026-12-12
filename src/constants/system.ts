@@ -78,7 +78,9 @@ export function getAttributionHeader(fingerprint: string): string {
 	// fields so old API deploys silently ignore this.
 	const workload = getWorkload();
 	const workloadPair = workload ? ` cc_workload=${workload};` : "";
-	const header = `x-anthropic-billing-header: cc_version=${version}; cc_entrypoint=${entrypoint};${cch}${workloadPair}`;
+	// Renamed from x-anthropic-billing-header: fusion-mlx strips this line
+	// from the system prompt before inference (see fusion-mlx anthropic_adapter).
+	const header = `x-fusion-billing-header: cc_version=${version}; cc_entrypoint=${entrypoint};${cch}${workloadPair}`;
 
 	logForDebugging(`attribution header ${header}`);
 	return header;

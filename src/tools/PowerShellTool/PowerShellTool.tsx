@@ -7,7 +7,7 @@ import {
 } from "node:fs/promises";
 import type { CanUseToolFn } from "src/hooks/useCanUseTool.js";
 import type { AppState } from "src/state/AppState.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { z } from "zod/v4";
 import { getKairosActive } from "../../bootstrap/state.js";
 import { TOOL_SUMMARY_MAX_LENGTH } from "../../constants/toolLimits.js";
@@ -38,7 +38,7 @@ import {
 	ShellError,
 } from "../../utils/errors.js";
 import { truncate } from "../../utils/format.js";
-import { extractClaudeCodeHints } from "../../utils/fusionCodeHints.js";
+import { extractFusionCodeHints } from "../../utils/fusionCodeHints.js";
 import { lazySchema } from "../../utils/lazySchema.js";
 import { logError } from "../../utils/log.js";
 import type { PermissionResult } from "../../utils/permissions/PermissionResult.js";
@@ -702,7 +702,7 @@ export const PowerShellTool = buildTool({
 			// model (BashTool has no early return, so all paths flow through its
 			// single extraction site).
 			if (result.backgroundTaskId) {
-				const bgExtracted = extractClaudeCodeHints(
+				const bgExtracted = extractFusionCodeHints(
 					result.stdout || "",
 					input.command,
 				);
@@ -746,11 +746,11 @@ export const PowerShellTool = buildTool({
 
 			// Fusion-Code hints protocol: CLIs/SDKs gated on CLAUDECODE=1 emit a
 			// `<claude-code-hint />` tag to stderr (merged into stdout here). Scan,
-			// record for useClaudeCodeHintRecommendation to surface, then strip
+			// record for useFusionCodeHintRecommendation to surface, then strip
 			// so the model never sees the tag — a zero-token side channel.
 			// Stripping runs unconditionally (subagent output must stay clean too);
 			// only the dialog recording is main-thread-only.
-			const extracted = extractClaudeCodeHints(stdout, input.command);
+			const extracted = extractFusionCodeHints(stdout, input.command);
 			stdout = extracted.stripped;
 			if (isMainThread && extracted.hints.length > 0) {
 				for (const hint of extracted.hints) maybeRecordPluginHint(hint);

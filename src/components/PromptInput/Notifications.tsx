@@ -9,7 +9,7 @@ import {
 import { logEvent } from "src/services/analytics/index.js";
 import { useAppState } from "src/state/AppState.js";
 import { useVoiceState } from "../../context/voice.js";
-import { useClaudeAiLimits } from "../../hooks/claudeAiLimitsHook.js";
+import { useFusionAiLimits } from "../../hooks/fusionAiLimitsHook.js";
 import type { VerificationStatus } from "../../hooks/useApiKeyVerification.js";
 import { useIdeConnectionStatus } from "../../hooks/useIdeConnectionStatus.js";
 import type { IDESelection } from "../../hooks/useIdeSelection.js";
@@ -106,7 +106,7 @@ export function Notifications(t0) {
 	const { status: ideStatus } = useIdeConnectionStatus(mcpClients);
 	const notifications = useAppState(_temp);
 	const { addNotification, removeNotification } = useNotifications();
-	const claudeAiLimits = useClaudeAiLimits();
+	const fusionAiLimits = useFusionAiLimits();
 	let t5;
 	let t6;
 	if ($[5] !== addNotification) {
@@ -139,7 +139,7 @@ export function Notifications(t0) {
 		!shouldShowIdeSelection ||
 		isAutoUpdating ||
 		autoUpdaterResult?.status !== "success";
-	const isInOverageMode = claudeAiLimits.isUsingOverage;
+	const isInOverageMode = fusionAiLimits.isUsingOverage;
 	let t7;
 	if ($[8] === Symbol.for("react.memo_cache_sentinel")) {
 		t7 = getSubscriptionType();

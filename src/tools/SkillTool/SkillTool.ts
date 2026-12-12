@@ -16,7 +16,7 @@ import type {
 	ValidationResult,
 } from "src/Tool.js";
 import { buildTool, type ToolDef } from "src/Tool.js";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { Command } from "src/types/command.js";
 import type {
 	AssistantMessage,
@@ -161,7 +161,7 @@ async function executeForkedSkill(
 			"fork" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		invocation_trigger: (queryDepth > 0
 			? "nested-skill"
-			: "claude-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+			: "fusion-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		query_depth: queryDepth,
 		...(parentAgentId && {
 			parent_agent_id:
@@ -690,7 +690,7 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
 				"inline" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 			invocation_trigger: (queryDepth > 0
 				? "nested-skill"
-				: "claude-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+				: "fusion-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 			query_depth: queryDepth,
 			...(parentAgentId && {
 				parent_agent_id:
@@ -1058,7 +1058,7 @@ async function executeRemoteSkill(
 			"remote" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		invocation_trigger: (queryDepth > 0
 			? "nested-skill"
-			: "claude-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+			: "fusion-proactive") as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		query_depth: queryDepth,
 		...(parentAgentId && {
 			parent_agent_id:

@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { c as _c } from "react/compiler-runtime";
 import { ERROR_MESSAGE_USER_ABORT } from "src/services/compact/index.js";
 import { isRateLimitErrorMessage } from "src/services/rateLimitMessages.js";
-import type { TextBlockParam } from "src/types/anthropic-protocol.js";
+import type { TextBlockParam } from "src/types/messages-protocol.js";
 import { BLACK_CIRCLE } from "../../constants/figures.js";
 import { Box, NoSelect, Text } from "../../ink.js";
 import {
@@ -141,8 +141,8 @@ export function AssistantTextMessage(t0) {
 				t2 = (
 					<MessageResponse height={1}>
 						<Text color="error">
-							Credit balance too low · Add funds:
-							https://platform.claude.com/settings/billing
+							Credit balance too low · Add funds at your
+							provider's billing page.
 						</Text>
 					</MessageResponse>
 				);

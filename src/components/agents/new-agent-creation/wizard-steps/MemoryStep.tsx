@@ -38,7 +38,7 @@ export function MemoryStep() {
 		t1 = isUserScope
 			? [
 					{
-						label: "User scope (~/.claude/agent-memory/) (Recommended)",
+						label: "User scope (~/.fusion-code/agent-memory/) (Recommended)",
 						value: "user",
 					},
 					{
@@ -46,17 +46,17 @@ export function MemoryStep() {
 						value: "none",
 					},
 					{
-						label: "Project scope (.claude/agent-memory/)",
+						label: "Project scope (.fusion-code/agent-memory/)",
 						value: "project",
 					},
 					{
-						label: "Local scope (.claude/agent-memory-local/)",
+						label: "Local scope (.fusion-code/agent-memory-local/)",
 						value: "local",
 					},
 				]
 			: [
 					{
-						label: "Project scope (.claude/agent-memory/) (Recommended)",
+						label: "Project scope (.fusion-code/agent-memory/) (Recommended)",
 						value: "project",
 					},
 					{
@@ -64,11 +64,11 @@ export function MemoryStep() {
 						value: "none",
 					},
 					{
-						label: "User scope (~/.claude/agent-memory/)",
+						label: "User scope (~/.fusion-code/agent-memory/)",
 						value: "user",
 					},
 					{
-						label: "Local scope (.claude/agent-memory-local/)",
+						label: "Local scope (.fusion-code/agent-memory-local/)",
 						value: "local",
 					},
 				];

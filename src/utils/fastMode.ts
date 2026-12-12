@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getOauthConfig, OAUTH_BETA_HEADER } from "src/constants/oauth.js";
+import { OAUTH_BETA_HEADER } from "src/constants/oauth.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
 import {
 	getIsNonInteractiveSession,
@@ -12,7 +12,7 @@ import {
 } from "../services/analytics/index.js";
 import {
 	getAnthropicApiKey,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	handleOAuth401Error,
 	hasProfileScope,
 } from "./auth.js";
@@ -131,7 +131,7 @@ export function getFastModeUnavailableReason(): string | null {
 			}
 		}
 		const authType: AuthType =
-			getClaudeAIOAuthTokens() !== null ? "oauth" : "api-key";
+			getFusionAIOAuthTokens() !== null ? "oauth" : "api-key";
 		const reason = getDisabledReasonMessage(orgStatus.reason, authType);
 		logForDebugging(`Fast mode unavailable: ${reason}`);
 		return reason;
@@ -368,7 +368,14 @@ type FastModeResponse = {
 async function fetchFastModeStatus(
 	auth: { accessToken: string } | { apiKey: string },
 ): Promise<FastModeResponse> {
-	const endpoint = `${getOauthConfig().BASE_API_URL}/api/claude_code_penguin_mode`;
+	// Hosted-service call: no default provider. Set FUSION_FAST_MODE_STATUS_URL
+	// (e.g. an Anthropic-protocol-compatible proxy) to enable the org-level
+	// status check; without it fast mode stays on local preference only.
+	const baseUrl = process.env.FUSION_FAST_MODE_STATUS_URL;
+	if (!baseUrl) {
+		throw new Error("No fast mode status endpoint configured");
+	}
+	const endpoint = `${baseUrl}/api/fusion_code_penguin_mode`;
 	const headers: Record<string, string> =
 		"accessToken" in auth
 			? {
@@ -427,7 +434,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
 	// API key auth is unaffected.
 	const apiKey = getAnthropicApiKey();
 	const hasUsableOAuth =
-		getClaudeAIOAuthTokens()?.accessToken && hasProfileScope();
+		getFusionAIOAuthTokens()?.accessToken && hasProfileScope();
 	if (!hasUsableOAuth && !apiKey) {
 		const isAnt = process.env.USER_TYPE === "ant";
 		const cachedEnabled = getGlobalConfig().penguinModeOrgEnabled === true;
@@ -446,7 +453,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
 	lastPrefetchAt = now;
 
 	const fetchWithCurrentAuth = async (): Promise<FastModeResponse> => {
-		const currentTokens = getClaudeAIOAuthTokens();
+		const currentTokens = getFusionAIOAuthTokens();
 		const auth =
 			currentTokens?.accessToken && hasProfileScope()
 				? { accessToken: currentTokens.accessToken }
@@ -472,7 +479,7 @@ export async function prefetchFastModeStatus(): Promise<void> {
 							typeof err.response?.data === "string" &&
 							err.response.data.includes("OAuth token has been revoked")));
 				if (isAuthError) {
-					const failedAccessToken = getClaudeAIOAuthTokens()?.accessToken;
+					const failedAccessToken = getFusionAIOAuthTokens()?.accessToken;
 					if (failedAccessToken) {
 						await handleOAuth401Error(failedAccessToken);
 						status = await fetchWithCurrentAuth();

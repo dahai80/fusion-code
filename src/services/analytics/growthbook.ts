@@ -336,7 +336,7 @@ async function processRemoteEvalPayload(
 	// Empty object is truthy — without the length check, `{features: {}}`
 	// (transient server bug, truncated response) would pass, clear the maps
 	// below, return true, and syncRemoteEvalToDisk would wholesale-write `{}`
-	// to disk: total flag blackout for every process sharing ~/.claude.json.
+	// to disk: total flag blackout for every process sharing ~/.fusion-code.json.
 	if (!payload?.features || Object.keys(payload.features).length === 0) {
 		return false;
 	}
@@ -535,10 +535,14 @@ const getGrowthBookClient = memoize(
 				`GrowthBook: Creating client with clientKey=${clientKey}, attributes: ${jsonStringify(attributes)}`,
 			);
 		}
-		const baseUrl =
-			process.env.USER_TYPE === "ant"
-				? process.env.FUSION_CODE_GB_BASE_URL || "https://api.anthropic.com/"
-				: "https://api.anthropic.com/";
+		// No hosted default: telemetry requires an explicit FUSION_CODE_GB_BASE_URL.
+		const baseUrl = process.env.FUSION_CODE_GB_BASE_URL;
+		if (!baseUrl) {
+			logForDebugging(
+				"GrowthBook: no FUSION_CODE_GB_BASE_URL configured; client disabled",
+			);
+			return null;
+		}
 
 		// Skip auth if trust hasn't been established yet
 		// This prevents executing apiKeyHelper commands before the trust dialog

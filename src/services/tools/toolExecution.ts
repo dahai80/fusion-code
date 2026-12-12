@@ -11,11 +11,12 @@ import {
 	mcpToolDetailsForAnalytics,
 	sanitizeToolNameForAnalytics,
 } from "src/services/analytics/index.js";
+import { recordEditDecision } from "src/services/outcome/outcomeCapture.js";
 import type {
 	ContentBlockParam,
 	ToolResultBlockParam,
 	ToolUseBlock,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import {
 	addToToolDuration,
 	getCodeEditToolDecisionCounter,
@@ -286,7 +287,7 @@ export type McpServerType =
 	| "sdk"
 	| "sse-ide"
 	| "ws-ide"
-	| "claudeai-proxy"
+	| "fusionai-proxy"
 	| undefined;
 
 function findMcpServerConnection(
@@ -1299,6 +1300,30 @@ async function checkPermissionsAndCallTool(
 				getCodeEditToolDecisionCounter()?.add(1, attributes),
 			);
 		}
+	}
+
+	// Outcome capture (#431): emit accept/reject signals for code-editing
+	// tools. Consent-gated (FUSION_CODE_OUTCOME_CAPTURE=1); fail-open no-op
+	// otherwise. "ask" decisions are neither accepted nor rejected yet.
+	try {
+		if (isCodeEditingTool(tool.name) && permissionDecision.behavior !== "ask") {
+			const inputRecord = processedInput as Record<string, unknown>;
+			const editPath =
+				typeof inputRecord.file_path === "string"
+					? inputRecord.file_path
+					: typeof inputRecord.notebook_path === "string"
+						? inputRecord.notebook_path
+						: undefined;
+			void recordEditDecision({
+				editId: toolUseID,
+				allowed: permissionDecision.behavior === "allow",
+				latencyFromProposalMs: permissionDurationMs,
+				path: editPath,
+				source: "permission",
+			});
+		}
+	} catch {
+		// Fail-open: outcome capture never blocks tool execution.
 	}
 
 	// Add message if permission was granted/denied by PermissionRequest hook

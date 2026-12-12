@@ -160,11 +160,36 @@ function parseSession(
 	return { steps, toolUseCount, toolErrorCount };
 }
 
-// Label: no tool_result.is_error anywhere → positive; any error → self_correction
+// Label: eval verify verdict (when present) overrides tool hygiene;
+// otherwise no tool_result.is_error anywhere → positive, any error →
+// self_correction (issue #460).
 function labelTrajectory(
 	toolErrorCount: number,
+	verifyVerdict?: boolean,
 ): "positive" | "self_correction" {
+	if (verifyVerdict === true) return "positive";
+	if (verifyVerdict === false) return "self_correction";
 	return toolErrorCount === 0 ? "positive" : "self_correction";
+}
+
+// Eval harness transcripts (fusion-eval#62) append a
+// `fusion_eval_turn_summary` event as the final line carrying the verify
+// verdict. Scan the already-parsed events backwards — the summary is the
+// tail by construction, so no second file read is needed. Returns
+// undefined when the transcript carries no summary verdict (normal
+// fusion-code sessions) so tool-hygiene labeling stays untouched.
+export function extractVerifyVerdict(events: RawEvent[]): boolean | undefined {
+	for (let i = events.length - 1; i >= 0; i--) {
+		const event = events[i] as RawEvent & {
+			verify_passed?: unknown;
+		};
+		if (event?.type !== "fusion_eval_turn_summary") continue;
+		if (typeof event.verify_passed === "boolean") {
+			return event.verify_passed;
+		}
+		return undefined;
+	}
+	return undefined;
 }
 
 // Enumerate all session jsonl files (including subagents)
@@ -296,7 +321,10 @@ export async function collectTrajectories(
 		);
 		if (steps.length === 0) continue;
 
-		const label = labelTrajectory(toolErrorCount);
+		const label = labelTrajectory(
+			toolErrorCount,
+			extractVerifyVerdict(events),
+		);
 		const traj: CollectedTrajectory = {
 			source: f.file,
 			sessionId: f.sessionId,

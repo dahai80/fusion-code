@@ -32,7 +32,7 @@ const inputSchema = lazySchema(() =>
 			.string()
 			.optional()
 			.describe(
-				"Name of a predefined workflow (built-in or from .claude/workflows/).",
+				"Name of a predefined workflow (built-in or from .fusion-code/workflows/).",
 			),
 		args: z
 			.unknown()
@@ -132,7 +132,7 @@ async function resolveScriptSource(input: {
 		const { homedir } = await import("node:os");
 		const { join } = await import("node:path");
 		const { access } = await import("node:fs/promises");
-		const dir = join(homedir(), ".claude", "workflows");
+		const dir = join(homedir(), ".fusion-code", "workflows");
 		for (const ext of [".js", ".ts", ".mjs", ".yaml", ".yml"]) {
 			const filePath = join(dir, input.name + ext);
 			try {

@@ -9,7 +9,7 @@ import type {
 	BetaToolUseBlock,
 	ContentBlockParam,
 	ToolResultBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { SDKAssistantMessageError } from "../entrypoints/agentSdkTypes.js";
 import type { PermissionMode } from "./permissions.js";
 

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { gracefulShutdownSync } from "../utils/gracefulShutdown.js";
 
-// Set the Fusion-Code config dir to ~/.fusion-code to avoid clashing with Claude Code
+// Set the Fusion-Code config dir to ~/.fusion-code to avoid clashing with other agent CLIs
 // P3-16: only assign the default when unset — an unconditional top-level assignment would
 // overwrite env preset by users/tests, and turning an import into global state without
 // restore breaks test isolation. Downstream readers all fall back via `?? join(homedir(),...)`,
@@ -34,28 +34,8 @@ try {
 	// Non-critical: stdout is not writable in some environments (e.g. worker thread); Ink degrades gracefully
 }
 
-// Map FUSION_* env vars to ANTHROPIC_* (SDK compatibility)
-// @anthropic-ai/sdk internally reads ANTHROPIC_API_KEY and other env vars
-if (process.env.FUSION_CLIENT_KEY && !process.env.ANTHROPIC_API_KEY) {
-	process.env.ANTHROPIC_API_KEY = process.env.FUSION_CLIENT_KEY;
-}
-// FUSION_BASE_URL maps only when ANTHROPIC_BASE_URL is unset (consistent with other vars)
-// To force an override, set ANTHROPIC_BASE_URL directly
-if (process.env.FUSION_BASE_URL && !process.env.ANTHROPIC_BASE_URL) {
-	process.env.ANTHROPIC_BASE_URL = process.env.FUSION_BASE_URL;
-}
-if (process.env.FUSION_AUTH_TOKEN && !process.env.ANTHROPIC_AUTH_TOKEN) {
-	process.env.ANTHROPIC_AUTH_TOKEN = process.env.FUSION_AUTH_TOKEN;
-}
-if (process.env.FUSION_BETAS && !process.env.ANTHROPIC_BETAS) {
-	process.env.ANTHROPIC_BETAS = process.env.FUSION_BETAS;
-}
-if (process.env.FUSION_LOG && !process.env.ANTHROPIC_LOG) {
-	process.env.ANTHROPIC_LOG = process.env.FUSION_LOG;
-}
-if (process.env.FUSION_MODEL && !process.env.ANTHROPIC_MODEL) {
-	process.env.ANTHROPIC_MODEL = process.env.FUSION_MODEL;
-}
+// FUSION_* -> ANTHROPIC_* SDK-compat mapping removed: the SDK and all
+// ANTHROPIC_* env reads are gone (de-brand #419). FUSION_* vars are read directly.
 // FUSION_FALLBACK_MODEL is resolved in main.tsx via resolveFallbackModel()
 
 // Define MACRO global for development (normally injected by bun build --define)
@@ -229,7 +209,7 @@ async function main(): Promise<void> {
 	}
 
 	// Fast-path for `claude ps|logs|attach|kill` and `--bg`/`--background`.
-	// Session management against the ~/.claude/sessions/ registry. Flag
+	// Session management against the ~/.fusion-code/sessions/ registry. Flag
 	// literals are inlined so bg.js only loads when actually dispatching.
 	if (
 		feature("BG_SESSIONS") &&
@@ -272,6 +252,17 @@ async function main(): Promise<void> {
 		gracefulShutdownSync(0);
 		// gracefulShutdownSync exits asynchronously (natural loop drain) — return
 		// so control does not fall through into the commander arg parser below.
+		return;
+	}
+
+	// Fast-path for `fusion-code outcome ...`: issue #431 — outcome capture
+	// export hook for the fusion-bench mining consumer.
+	if (args[0] === "outcome") {
+		profileCheckpoint("cli_outcome_path");
+		const { outcomeMain } = await import("../cli/handlers/outcome.js");
+		await outcomeMain(args.slice(1));
+		gracefulShutdownSync(0);
+		// See trajectory fast-path: return so the commander parser never runs.
 		return;
 	}
 

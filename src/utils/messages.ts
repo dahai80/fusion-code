@@ -19,7 +19,7 @@ import type {
 	ToolUseBlock,
 	ToolUseBlockParam,
 	BetaUsage as Usage,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
 import { companionIntroText } from "../buddy/prompt.js";
 import { NO_CONTENT_MESSAGE } from "../constants/messages.js";
@@ -117,7 +117,7 @@ import type {
 	BetaRedactedThinkingBlock,
 	BetaThinkingBlock,
 	BetaToolUseBlock,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { DeepImmutable } from "src/types/utils.js";
 import { getStrictToolResultPairing } from "../bootstrap/state.js";
 import type { SpinnerMode } from "../components/Spinner.js";
@@ -559,6 +559,25 @@ export function createUserInterruptionMessage({
 				text: content,
 			},
 		],
+	});
+}
+
+/**
+ * Final-turn budget nudge injected into the last remaining turn when a
+ * maxTurns limit is configured. Small local models tend to spend the whole
+ * budget writing/editing and reach the cap without ever running the
+ * verifier (8B bench: every failing task ends on a tool call with no test
+ * run). The nudge tells the model to stop starting new work and verify now.
+ */
+export function createFinalTurnNudgeMessage(): UserMessage {
+	return createUserMessage({
+		content: [
+			{
+				type: "text",
+				text: "This is the final turn of the turn budget. Do not start new work. Run the verification (tests, build, or a command that exercises the change) now and report the result.",
+			},
+		],
+		isMeta: true,
 	});
 }
 

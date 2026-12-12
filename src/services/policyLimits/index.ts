@@ -19,16 +19,15 @@ import { join } from "node:path";
 import axios from "axios";
 import {
 	CLAUDE_AI_INFERENCE_SCOPE,
-	getOauthConfig,
 	OAUTH_BETA_HEADER,
 } from "../../constants/oauth.js";
 import {
 	getAnthropicApiKeyWithSource,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 } from "../../utils/auth.js";
 import { registerCleanup } from "../../utils/cleanupRegistry.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { classifyAxiosError } from "../../utils/errors.js";
 import { safeParseJSON } from "../../utils/json.js";
 import {
@@ -116,14 +115,17 @@ export function initializePolicyLimitsLoadingPromise(): void {
  * Get the path to the policy limits cache file
  */
 function getCachePath(): string {
-	return join(getClaudeConfigHomeDir(), CACHE_FILENAME);
+	return join(getFusionConfigHomeDir(), CACHE_FILENAME);
 }
 
 /**
- * Get the policy limits API endpoint
+ * Get the policy limits API endpoint. Hosted-service call: there is no default
+ * provider. Set FUSION_POLICY_LIMITS_URL (e.g. to an Anthropic-protocol-
+ * compatible proxy endpoint) to enable policy limits; without it the service
+ * fails open (no restrictions applied).
  */
-function getPolicyLimitsEndpoint(): string {
-	return `${getOauthConfig().BASE_API_URL}/api/claude_code/policy_limits`;
+function getPolicyLimitsEndpoint(): string | undefined {
+	return process.env.FUSION_POLICY_LIMITS_URL;
 }
 
 /**
@@ -187,7 +189,7 @@ export function isPolicyLimitsEligible(): boolean {
 	}
 
 	// For OAuth users, check if they have Claude.ai tokens
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (!tokens?.accessToken) {
 		return false;
 	}
@@ -244,7 +246,7 @@ function getAuthHeaders(): {
 	}
 
 	// Fall back to OAuth tokens (for Claude.ai users)
-	const oauthTokens = getClaudeAIOAuthTokens();
+	const oauthTokens = getFusionAIOAuthTokens();
 	if (oauthTokens?.accessToken) {
 		return {
 			headers: {
@@ -313,6 +315,13 @@ async function fetchPolicyLimits(
 		}
 
 		const endpoint = getPolicyLimitsEndpoint();
+		if (!endpoint) {
+			return {
+				success: false,
+				error: "No policy limits endpoint configured",
+				skipRetry: true,
+			};
+		}
 		const headers: Record<string, string> = {
 			...authHeaders.headers,
 			"User-Agent": getFusionCodeUserAgent(),

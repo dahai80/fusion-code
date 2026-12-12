@@ -6,7 +6,7 @@ import type {
 	Base64ImageSource,
 	ContentBlockParam,
 	ToolResultBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import { getCwd } from "src/utils/cwd.js";
 import { pathInAllowedWorkingPath } from "src/utils/permissions/filesystem.js";
 import { setCwd } from "src/utils/Shell.js";

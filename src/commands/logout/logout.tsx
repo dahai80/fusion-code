@@ -4,7 +4,7 @@ import { Text } from "../../ink.js";
 import { refreshGrowthBookAfterAuthChange } from "../../services/analytics/index.js";
 import { clearPolicyLimitsCache } from "../../services/policyLimits/index.js";
 // flushTelemetry is loaded lazily to avoid pulling in ~1.1MB of OpenTelemetry at startup
-import { getClaudeAIOAuthTokens, removeApiKey } from "../../utils/auth.js";
+import { getFusionAIOAuthTokens, removeApiKey } from "../../utils/auth.js";
 import { clearBetasCaches } from "../../utils/betas.js";
 import { saveGlobalConfig } from "../../utils/config.js";
 import { gracefulShutdownSync } from "../../utils/gracefulShutdown.js";
@@ -48,7 +48,7 @@ export async function performLogout({
 // clearing anything memoized that must be invalidated when user/session/auth changes
 export async function clearAuthRelatedCaches(): Promise<void> {
 	// Clear the OAuth token cache
-	getClaudeAIOAuthTokens.cache?.clear?.();
+	getFusionAIOAuthTokens.cache?.clear?.();
 	clearTrustedDeviceTokenCache();
 	clearBetasCaches();
 	clearToolSchemaCache();
@@ -65,7 +65,7 @@ export async function call(): Promise<React.ReactNode> {
 		clearOnboarding: true,
 	});
 	const message = (
-		<Text>Successfully logged out from your Anthropic account.</Text>
+		<Text>Successfully logged out from your account.</Text>
 	);
 	setTimeout(() => {
 		gracefulShutdownSync(0, "logout");

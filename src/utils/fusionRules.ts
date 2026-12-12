@@ -91,8 +91,8 @@ export function mergeFusionRulesConfigs(
 			...new Set([...merged.deniedTools, ...config.deniedTools]),
 		];
 		// P2-13: defaultTemplate switched to first-wins (earliest occurrence wins).
-		// configs order = [global, project, ...] (claudemd assembles in descending priority order).
-		// The original last-wins let project override global, opposite to the CLAUDE.md doc priority
+		// configs order = [global, project, ...] (fusionmd assembles in descending priority order).
+		// The original last-wins let project override global, opposite to the FUSION.md doc priority
 		// (global highest). first-wins makes global win, aligning with the docs.
 		if (config.defaultTemplate && !merged.defaultTemplate) {
 			merged.defaultTemplate = config.defaultTemplate;

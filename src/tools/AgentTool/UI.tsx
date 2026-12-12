@@ -11,7 +11,7 @@ import type {
 	BetaUsage,
 	ToolResultBlockParam,
 	ToolUseBlockParam,
-} from "src/types/anthropic-protocol.js";
+} from "src/types/messages-protocol.js";
 import type { z } from "zod/v4";
 import { AgentProgressLine } from "../../components/AgentProgressLine.js";
 import { FallbackToolUseErrorMessage } from "../../components/FallbackToolUseErrorMessage.js";

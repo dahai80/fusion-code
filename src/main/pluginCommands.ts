@@ -1,4 +1,4 @@
-// `claude plugin` / `plugins` subcommand group registration, extracted from
+// `fusion-code plugin` / `plugins` subcommand group registration, extracted from
 // main.tsx (issue #133). Pure registration; actions delegate to
 // ../cli/handlers/plugins.js via dynamic import.
 
@@ -73,7 +73,7 @@ export function registerPluginCommands(program: CommanderCommand): void {
 		.addOption(coworkOption())
 		.option(
 			"--sparse <paths...>",
-			"Limit checkout to specific directories via git sparse-checkout (for monorepos). Example: --sparse .claude-plugin plugins",
+			"Limit checkout to specific directories via git sparse-checkout (for monorepos). Example: --sparse .fusion-plugin plugins",
 		)
 		.option(
 			"--scope <scope>",
@@ -184,7 +184,7 @@ export function registerPluginCommands(program: CommanderCommand): void {
 		)
 		.option(
 			"--keep-data",
-			"Preserve the plugin's persistent data directory (~/.claude/plugins/data/{id}/)",
+			"Preserve the plugin's persistent data directory (~/.fusion-code/plugins/data/{id}/)",
 		)
 		.addOption(coworkOption())
 		.action(

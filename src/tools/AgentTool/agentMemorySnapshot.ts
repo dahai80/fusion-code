@@ -26,7 +26,7 @@ type SyncedMeta = z.infer<ReturnType<typeof syncedMetaSchema>>;
 
 /**
  * Returns the path to the snapshot directory for an agent in the current project.
- * e.g., <cwd>/.claude/agent-memory-snapshots/<agentType>/
+ * e.g., <cwd>/.fusion-code/agent-memory-snapshots/<agentType>/
  */
 export function getSnapshotDirForAgent(agentType: string): string {
 	return join(getCwd(), ".fusion-code", SNAPSHOT_BASE, agentType);

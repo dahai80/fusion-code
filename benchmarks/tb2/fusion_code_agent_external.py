@@ -1,0 +1,413 @@
+import asyncio
+import json
+import logging
+import os
+import shlex
+from pathlib import Path
+
+from harbor.agents.base import BaseAgent
+from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
+
+logger = logging.getLogger(__name__)
+
+# TB2 spike S1 external-mode adapter (fusion-code#390). TB2 task images are
+# linux/amd64; the Bun-compiled fusion binary crashes under Docker Desktop
+# qemu emulation (bun JIT). So the agent loop runs on the HOST (arm64 native)
+# and every shell command is proxied into the task container through
+# FUSION_CODE_SHELL_PREFIX (src/utils/bash/shellPrefix.ts) wrapping
+# `docker exec -i <cid> bash -c`. File tools operate on a host mirror of the
+# container repo dir; the mirror is bind-mounted into the container at both
+# its host path and the container repo path (see spike-s1.sh), so shell and
+# file operations stay consistent.
+
+
+class FusionCodeExternal(BaseAgent):
+    @staticmethod
+    def name() -> str:
+        return "fusion-code-external"
+
+    def version(self) -> str | None:
+        return os.environ.get("FUSION_CODE_TB2_VERSION", "spike-external")
+
+    async def setup(self, environment: BaseEnvironment) -> None:
+        # Host-mode agent: nothing to install inside the container. The task
+        # image already carries git and the repo (baked at build time).
+        logger.info("external agent: no in-container setup needed")
+
+    async def _resolve_container(self, environment: BaseEnvironment) -> str:
+        # The docker env runs compose with project name = sanitized session_id
+        # (harbor/environments/docker/docker.py). Resolve the main service
+        # container id the same way.
+        from harbor.environments.docker.docker import (
+            _sanitize_docker_compose_project_name,
+        )
+
+        # The agent session_id ends in "__agent"; the docker env registers its
+        # compose project under the env session "<trial>__env" (verified live:
+        # container fix-git__<id>__env-main-1, project fix-git__<id>__env).
+        base = self.session_id
+        if base.endswith("__agent"):
+            base = base[: -len("__agent")]
+        project = _sanitize_docker_compose_project_name(f"{base}__env")
+        proc = await asyncio.create_subprocess_exec(
+            "docker",
+            "ps",
+            "-q",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--filter",
+            "label=com.docker.compose.service=main",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await proc.communicate()
+        cid = stdout.decode().strip().splitlines()[0].strip() if stdout.strip() else ""
+        if not cid:
+            raise RuntimeError(
+                f"cannot resolve main container for compose project {project!r}: "
+                f"{stderr.decode().strip()}"
+            )
+        logger.info("resolved task container %s (project %s)", cid, project)
+        return cid
+
+    def _write_exec_wrapper(self, cid: str, shell_dir: Path) -> Path:
+        # formatShellPrefixCommand splits the prefix at the last " -" and
+        # single-quotes the executable part, so a multi-word command like
+        # "docker exec -i <cid> bash" would collapse into one broken word.
+        # A single-file wrapper keeps the prefix a single word.
+        wrapper = shell_dir / "fc-exec"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            "exec docker exec -i "
+            f"{shlex.quote(cid)} bash \"$@\"\n"
+        )
+        wrapper.chmod(0o755)
+        logger.info("exec wrapper written: %s", wrapper)
+        return wrapper
+
+    def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
+        # The fusion-code process runs on the HOST, so it reaches the engine
+        # over plain localhost:11434 (no vpnkit/host.docker.internal hop).
+        env = {
+            "FUSION_MLX_BASE_URL": os.environ.get(
+                "FUSION_CODE_TB2_ENGINE_URL", "http://localhost:11434"
+            ),
+            "FUSION_AUTH_TOKEN": os.environ["FUSION_CODE_TB2_ENGINE_KEY"],
+            "FUSION_MODEL": os.environ.get(
+                "FUSION_CODE_TB2_MODEL", "Qwen3.8-27B-4bit-mtp"
+            ),
+            "FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
+            "TMPDIR": str(shell_dir),
+        }
+        # Eval-gate arm (#389 Gate B/C): route chat requests to the engine's
+        # (model, adapter) derived instance when an adapter is configured.
+        adapter_path = os.environ.get("FUSION_CODE_TB2_ADAPTER")
+        if adapter_path:
+            # Fail fast on model/adapter mismatch: the adapter's training
+            # base is the parent directory name of the adapter path
+            # (adapters/<BASE>/adapt-*), and FUSION_CODE_TB2_MODEL must be
+            # that base. A mismatch (e.g. 8B LoRA + default 27B) produces
+            # a shape-mismatch engine error and an OPEN circuit breaker
+            # that voids every trial in the run (observed 2026-12-05).
+            expected_model = Path(adapter_path).resolve().parent.name
+            actual_model = env["FUSION_MODEL"]
+            if actual_model != expected_model:
+                raise SystemExit(
+                    f"model/adapter mismatch: FUSION_CODE_TB2_MODEL="
+                    f"{actual_model!r} but adapter {adapter_path!r} was "
+                    f"trained on base {expected_model!r}; pass "
+                    f"MODEL={expected_model}"
+                )
+            env["FUSION_CODE_ADAPTERS"] = adapter_path
+            logger.info("adapter arm: FUSION_CODE_ADAPTERS=%s", adapter_path)
+        # #472 guidelines gate arm: inject mined procedural guidelines into
+        # the system prompt when a guidelines file is configured. Independent
+        # of the adapter arm — both env vars stack.
+        guidelines_path = os.environ.get("FUSION_CODE_GUIDELINES")
+        if guidelines_path:
+            env["FUSION_CODE_GUIDELINES"] = guidelines_path
+            logger.info(
+                "guidelines arm: FUSION_CODE_GUIDELINES=%s", guidelines_path
+            )
+        # Round-3 seed sweep: forward the inference-parameter knobs so a
+        # sweep can vary sampling without rebuilding. Unset = model defaults.
+        for knob in ("FUSION_MLX_TEMPERATURE", "FUSION_MLX_TOP_P"):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("inference knob: %s=%s", knob, value)
+        # Large-teacher arms (32B via mitm): a foreign-evicted 32B reload can
+        # stall the SSE stream past the 90s idle default, and a contended
+        # engine can wedge the scheduler slot past the 60s header-phase
+        # default, so the timeout knobs must be forwardable too.
+        # Unset = adapter defaults.
+        for knob in (
+            "FUSION_MLX_TIMEOUT_MS",
+            "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS",
+            "FUSION_MLX_WARMUP_TIMEOUT_MS",
+            # messages.ts stream watchdog (300s default) — a different knob
+            # from the adapter-level FUSION_MLX_STREAM_IDLE_TIMEOUT_MS.
+            "FUSION_STREAM_IDLE_TIMEOUT_MS",
+            # sseStream.ts budgets: 60s inter-chunk stall / 180s first-token
+            # defaults kill slow teacher models under contention; "0"
+            # disables them and leaves the 600s hard per-read backstop.
+            "FUSION_CODE_SSE_STALL_MS",
+            "FUSION_CODE_SSE_FIRST_TOKEN_MS",
+        ):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("timeout knob: %s=%s", knob, value)
+        # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
+        # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
+        # tools, so long tool chains batch through one script call and only
+        # the final expression enters context). Default off — the baseline
+        # arm keeps the plain per-tool-call loop.
+        if os.environ.get("BENCH_REPL_MODE") == "1":
+            env["FUSION_CODE_REPL"] = "1"
+            logger.info("script-mode arm: FUSION_CODE_REPL=1 (issue #450 measurement)")
+        return env
+
+    def _mirror_dir(self) -> Path:
+        return Path(os.environ["FUSION_CODE_TB2_MIRROR_DIR"]).resolve()
+
+    async def run(
+        self, instruction: str, environment: BaseEnvironment, context: AgentContext
+    ) -> None:
+        cid = await self._resolve_container(environment)
+        shell_dir = Path(
+            os.environ.get("FUSION_CODE_TB2_SHELL_DIR", "/tmp/tb2-shell")
+        )
+        shell_dir.mkdir(parents=True, exist_ok=True)
+        wrapper = self._write_exec_wrapper(cid, shell_dir)
+        mirror = self._mirror_dir()
+        if not mirror.is_dir():
+            raise RuntimeError(f"mirror dir missing: {mirror} (see spike-s1.sh)")
+        repo_path = os.environ.get("FUSION_CODE_TB2_REPO_PATH", "/app/personal-site")
+
+        binary = os.environ.get(
+            "FUSION_CODE_TB2_HOST_BINARY", str(Path.home() / ".local/bin/fusion-code")
+        )
+        env = self._engine_env(wrapper, shell_dir)
+        # The model sees host paths; tell it where the container repo lives so
+        # it does not cd into a path that only exists inside the container.
+        preamble = (
+            "You are running as an external agent: your file tools operate on "
+            f"the host workspace {mirror}, which is mirrored live into the task "
+            f"container at {repo_path}. Every shell command you run executes "
+            "inside the task container, where the same workspace is mounted at "
+            f"both {mirror} and {repo_path}. Use {mirror} as your working "
+            "directory.\n\n"
+        )
+        log_path = self.logs_dir / "fusion-code-stream.jsonl"
+        logger.info(
+            "launching host fusion-code: binary=%s cwd=%s log=%s",
+            binary,
+            mirror,
+            log_path,
+        )
+        with open(log_path, "w") as log_file:
+            proc = await asyncio.create_subprocess_exec(
+                binary,
+                "--verbose",
+                "--output-format=stream-json",
+                # TB2 tasks are throwaway containers with no network egress
+                # from the agent; same rationale as harness-gain run.ts:451.
+                "--dangerously-skip-permissions",
+                "-p",
+                cwd=str(mirror),
+                env=env,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=log_file,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            # Own timeout slightly below harbor's agent cap: kill the
+            # subprocess ourselves so run() returns, usage gets parsed, and
+            # the verifier still runs — instead of harbor cancelling run()
+            # with AgentTimeoutError and losing the metrics.
+            own_timeout = float(
+                os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "870")
+            )
+            # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
+            # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
+            # stoploss_eval.py). Without the weights file it is log-only
+            # (scores are logged, nothing is killed). A kill marks
+            # aborted_early in context.metadata so collect_results.py can
+            # report reclaimed GPU-seconds AND false-abort cost separately.
+            stoploss = self._stoploss_config(own_timeout)
+            comm_task = asyncio.create_task(
+                proc.communicate(preamble.encode() + instruction.encode())
+            )
+            aborted_early = False
+            elapsed = 0.0
+            poll_s = float(os.environ.get("BENCH_STOPLOSS_POLL_S", "30"))
+            while not comm_task.done():
+                await asyncio.sleep(min(poll_s, max(own_timeout - elapsed, 0.1)))
+                elapsed += poll_s
+                if stoploss is not None:
+                    self._stoploss_poll(stoploss, log_path, elapsed, proc)
+                    if stoploss["aborted"]:
+                        aborted_early = True
+                        break
+                if elapsed >= own_timeout:
+                    logger.error(
+                        "fusion-code exceeded own timeout of %ss; killing",
+                        own_timeout,
+                    )
+                    break
+            if not comm_task.done() or aborted_early:
+                proc.kill()
+                try:
+                    await asyncio.wait_for(comm_task, timeout=10)
+                except Exception:
+                    pass
+            else:
+                await comm_task
+        if proc.returncode not in (0, None) and not aborted_early:
+            logger.error(
+                "fusion-code exited with code %s; see %s", proc.returncode, log_path
+            )
+        if aborted_early:
+            context.metadata = {
+                **(context.metadata or {}),
+                "aborted_early": True,
+                "abort_time_s": round(elapsed, 1),
+            }
+        self._copy_l2_manifest(mirror)
+        self._populate_usage(context, log_path)
+
+    def _copy_l2_manifest(self, mirror: str) -> None:
+        # Copy the L2 event manifest sidecar (FUSION_CODE_L2_MANIFEST=1)
+        # for this run's cwd into logs_dir so stoploss_dataset.py can use
+        # it as the feature source. Best-effort: absent file = no-op.
+        try:
+            projects = Path.home() / ".fusion-code" / "projects"
+            encoded = str(mirror).replace("/", "-").replace("_", "-").strip("-")
+            candidates = [
+                p
+                for p in projects.rglob("*.events.jsonl")
+                if p.name.startswith(encoded[:40])
+            ]
+            if not candidates:
+                return
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            (self.logs_dir / "fusion-code-events.jsonl").write_bytes(
+                newest.read_bytes()
+            )
+            logger.info("copied L2 manifest %s", newest.name)
+        except Exception as error:
+            logger.warning("L2 manifest copy skipped: %s", error)
+
+    def _stoploss_config(self, own_timeout: float) -> dict | None:
+        if os.environ.get("BENCH_STOPLOSS") != "1":
+            return None
+        weights_path = os.environ.get("BENCH_STOPLOSS_MODEL", "")
+        weights = None
+        if weights_path:
+            try:
+                weights = json.loads(Path(weights_path).read_text())
+            except (OSError, json.JSONDecodeError) as error:
+                logger.error("stoploss weights unreadable (%s); watcher stays log-only", error)
+        return {
+            "weights": weights,
+            "threshold": float(os.environ.get("BENCH_STOPLOSS_THRESHOLD", weights.get("threshold", 0.5) if weights else "0.5")),
+            "cap_s": own_timeout,
+            "aborted": False,
+        }
+
+    def _stoploss_poll(
+        self,
+        config: dict,
+        log_path: Path,
+        elapsed: float,
+        proc: asyncio.subprocess.Process,
+    ) -> None:
+        from stoploss_lib import extract_features, score
+
+        try:
+            features = extract_features(log_path, config["cap_s"], elapsed)
+            if config["weights"] is None:
+                logger.info("stoploss log-only features: %s", features)
+                return
+            probability = score(features, config["weights"])
+            logger.info("stoploss p=%.3f threshold=%.2f features=%s", probability, config["threshold"], features)
+            if probability >= config["threshold"]:
+                logger.warning(
+                    "stoploss ABORT: p=%.3f >= %.2f at %ss (early kill, verifier still runs)",
+                    probability,
+                    config["threshold"],
+                    round(elapsed, 1),
+                )
+                config["aborted"] = True
+                proc.kill()
+        except Exception as error:
+            # Watcher must never take the trial down on its own failure.
+            logger.warning("stoploss poll skipped: %s", error)
+
+    def _populate_usage(self, context: AgentContext, log_path: Path) -> None:
+        # Best-effort: the stream-json result event carries usage
+        # (input_tokens includes cache reads per fusion-code's schema) plus
+        # per-model usage under modelUsage. Never fail the trial over this.
+        try:
+            lines = log_path.read_text(errors="replace").strip().splitlines()
+            for line in reversed(lines):
+                # Trailing non-JSON lines (terminal escape sequences, hook
+                # stderr) are normal — skip them per-line instead of letting
+                # one bad line abort the whole usage parse.
+                line = line.strip()
+                if not line.startswith("{"):
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if event.get("type") != "result":
+                    continue
+                usage = event.get("usage") or {}
+                if usage:
+                    context.n_input_tokens = usage.get("input_tokens") or usage.get(
+                        "prompt_tokens"
+                    )
+                    context.n_output_tokens = usage.get("output_tokens") or usage.get(
+                        "completion_tokens"
+                    )
+                    context.n_cache_tokens = (
+                        usage.get("cache_read_input_tokens") or 0
+                    ) + (usage.get("cache_creation_input_tokens") or 0)
+                model_usage = event.get("modelUsage") or {}
+                if model_usage:
+                    from harbor.models.agent.context import ModelUsage
+
+                    context.model_usage = {
+                        name: ModelUsage(
+                            n_input_tokens=m.get("inputTokens") or 0,
+                            n_output_tokens=m.get("outputTokens") or 0,
+                            n_cache_tokens=(m.get("cacheReadInputTokens") or 0)
+                            + (m.get("cacheCreationInputTokens") or 0),
+                            cost_usd=m.get("costUSD") or 0.0,
+                        )
+                        for name, m in model_usage.items()
+                    }
+                # Turn-rate telemetry: S1 showed ~28s/turn on the shared
+                # engine, which is what turns a 20-task run into hours. Keep
+                # it visible per trial.
+                num_turns = event.get("num_turns")
+                duration_ms = event.get("duration_ms")
+                if num_turns and duration_ms:
+                    context.metadata = {
+                        "num_turns": num_turns,
+                        "duration_s": round(duration_ms / 1000, 1),
+                        "seconds_per_turn": round(
+                            duration_ms / 1000 / num_turns, 1
+                        ),
+                    }
+                break
+        except Exception as error:
+            logger.warning("usage parsing skipped: %s", error)
+
+    def populate_context_post_run(self, context: AgentContext) -> None:
+        logger.info(
+            "fusion-code external trial done: session_id=%s", self.session_id
+        )

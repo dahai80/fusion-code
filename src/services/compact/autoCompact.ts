@@ -17,7 +17,7 @@ import { isFusionMlxProvider } from "../../utils/model/providers.js";
 import { extractReadFilesFromMessages } from "../../utils/queryHelpers.js";
 import { tokenCountWithEstimation } from "../../utils/tokens.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../analytics/growthbook.js";
-import { getMaxOutputTokensForModel } from "../api/claude.js";
+import { getMaxOutputTokensForModel } from "../api/messages.js";
 import { notifyCompaction } from "../api/promptCacheBreakDetection.js";
 import { setLastSummarizedMessageId } from "../SessionMemory/sessionMemoryUtils.js";
 import {

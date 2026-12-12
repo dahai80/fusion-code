@@ -11,7 +11,7 @@ export const MAX_TOOL_RESULT_HARD_CAP_BYTES = 1_000_000;
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ToolResultBlockParam } from "src/types/anthropic-protocol.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { getOriginalCwd, getSessionId } from "../bootstrap/state.js";
 import {
 	BYTES_PER_TOKEN,

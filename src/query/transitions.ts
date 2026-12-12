@@ -15,7 +15,9 @@ export type Terminal =
 	| { reason: "aborted_tools" }
 	| { reason: "hook_stopped" }
 	| { reason: "prompt_too_long" }
+	| { reason: "api_error" }
 	| { reason: "stop_hook_prevented" }
+	| { reason: "unverified" }
 	| { reason: "max_turns"; turnCount: number }
 	| { reason: "tool_error_loop"; turnCount: number }
 	| { reason: "max_duration"; turnCount: number };
@@ -28,4 +30,5 @@ export type Continue =
 	| { reason: "max_output_tokens_recovery"; attempt: number }
 	| { reason: "stop_hook_blocking" }
 	| { reason: "tool_call_text_recovery"; attempt: number }
+	| { reason: "verify_before_report"; attempt: number }
 	| { reason: "token_budget_continuation" };

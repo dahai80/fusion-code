@@ -72,6 +72,8 @@ export interface MLXChatCompletionRequest {
 		| "none"
 		| { type: "function"; function: { name: string } };
 	stop?: string | string[];
+	/** Optional LoRA adapter path (fusion-mlx routes a derived engine keyed by model+adapter). Set via FUSION_CODE_ADAPTERS. */
+	adapters?: string | null;
 	/** Enable reasoning/thinking (supported by Qwen3 etc.), auto-enabled for 27B+ models */
 	enable_thinking?: boolean;
 	/**
@@ -189,6 +191,12 @@ export interface MLXModelInfo {
 	owned_by: string;
 	max_input_tokens?: number;
 	max_output_tokens?: number;
+	// Engine /v1/models reports the native context window as
+	// `context_length` (observed 262144 for Qwen3.8-27B-4bit-mtp). Prior to
+	// 2026-11-27 only max_input_tokens was read, so every model fell back to
+	// the 32768 heuristic and ran with 1/8 of its real window — triggering
+	// constant compaction and core-tier tool reduction on agentic workloads.
+	context_length?: number;
 }
 
 // ─── Health Check ─────────────────────────────────────────────

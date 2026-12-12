@@ -11,11 +11,11 @@ import {
 	logEvent,
 } from "src/services/analytics/index.js";
 import {
-	getExternalClaudeMdIncludes,
+	getExternalFusionMdIncludes,
 	getMemoryFiles,
-	hasExternalClaudeMdIncludes,
+	hasExternalFusionMdIncludes,
 	type MemoryFileInfo,
-} from "src/utils/claudemd.js";
+} from "src/utils/projectMd.js";
 import { isEnvTruthy, isRunningOnHomespace } from "src/utils/envUtils.js";
 import { getUserMsgOptIn, setUserMsgOptIn } from "../../bootstrap/state.js";
 import type {
@@ -103,7 +103,7 @@ import {
 	type ChannelDowngradeChoice,
 	ChannelDowngradeDialog,
 } from "../ChannelDowngradeDialog.js";
-import { ClaudeMdExternalIncludesDialog } from "../ClaudeMdExternalIncludesDialog.js";
+import { FusionMdExternalIncludesDialog } from "../FusionMdExternalIncludesDialog.js";
 import { ConfigurableShortcutHint } from "../ConfigurableShortcutHint.js";
 import { Select } from "../CustomSelect/index.js";
 import { Byline } from "../design-system/Byline.js";
@@ -301,7 +301,7 @@ export function Config({
 	);
 	const memoryFiles = React.use(getMemoryFiles(true)) as MemoryFileInfo[];
 	const shouldShowExternalIncludesToggle =
-		hasExternalClaudeMdIncludes(memoryFiles);
+		hasExternalFusionMdIncludes(memoryFiles);
 	const autoUpdaterDisabledReason = getAutoUpdaterDisabledReason();
 	function onChangeMainModelConfig(value: string | null): void {
 		const previousModel = mainLoopModel;
@@ -1157,10 +1157,10 @@ export function Config({
 			? [
 					{
 						id: "showExternalIncludesDialog",
-						label: "External CLAUDE.md includes",
+						label: "External FUSION.md includes",
 						value: (() => {
 							const projectConfig = getCurrentProjectConfig();
-							if (projectConfig.hasClaudeMdExternalIncludesApproved) {
+							if (projectConfig.hasFusionMdExternalIncludesApproved) {
 								return "true";
 							} else {
 								return "false";
@@ -1174,7 +1174,7 @@ export function Config({
 				]
 			: []),
 		...(process.env.FUSION_CLIENT_KEY ||
-		(process.env.ANTHROPIC_API_KEY && !isRunningOnHomespace())
+		(process.env.FUSION_CLIENT_KEY && !isRunningOnHomespace())
 			? [
 					{
 						id: "apiKey",
@@ -1184,7 +1184,7 @@ export function Config({
 								<Text bold>
 									{normalizeApiKeyForConfig(
 										process.env.FUSION_CLIENT_KEY ||
-											process.env.ANTHROPIC_API_KEY,
+											process.env.FUSION_CLIENT_KEY,
 									)}
 								</Text>
 							</Text>
@@ -1192,11 +1192,11 @@ export function Config({
 						searchText: "Use custom API key",
 						value: Boolean(
 							process.env.FUSION_CLIENT_KEY ||
-								(process.env.ANTHROPIC_API_KEY &&
+								(process.env.FUSION_CLIENT_KEY &&
 									globalConfig.customApiKeyResponses?.approved?.includes(
 										normalizeApiKeyForConfig(
 											process.env.FUSION_CLIENT_KEY ||
-												process.env.ANTHROPIC_API_KEY,
+												process.env.FUSION_CLIENT_KEY,
 										),
 									)),
 						),
@@ -1226,11 +1226,11 @@ export function Config({
 								}
 								if (
 									process.env.FUSION_CLIENT_KEY ||
-									process.env.ANTHROPIC_API_KEY
+									process.env.FUSION_CLIENT_KEY
 								) {
 									const truncatedKey = normalizeApiKeyForConfig(
 										process.env.FUSION_CLIENT_KEY ||
-											process.env.ANTHROPIC_API_KEY,
+											process.env.FUSION_CLIENT_KEY,
 									);
 									if (useCustomKey) {
 										updated.customApiKeyResponses = {
@@ -1334,11 +1334,11 @@ export function Config({
 			},
 		);
 		// Check for API key changes
-		// On homespace, ANTHROPIC_API_KEY is preserved in process.env for child
+		// On homespace, FUSION_CLIENT_KEY is preserved in process.env for child
 		// processes but ignored by Fusion-Code itself (see auth.ts).
 		const effectiveApiKey = isRunningOnHomespace()
 			? undefined
-			: process.env.FUSION_CLIENT_KEY || process.env.ANTHROPIC_API_KEY;
+			: process.env.FUSION_CLIENT_KEY;
 		const initialUsingCustomKey = Boolean(
 			effectiveApiKey &&
 				initialConfig.current.customApiKeyResponses?.approved?.includes(
@@ -1947,12 +1947,12 @@ export function Config({
 				</>
 			) : showSubmenu === "ExternalIncludes" ? (
 				<>
-					<ClaudeMdExternalIncludesDialog
+					<FusionMdExternalIncludesDialog
 						onDone={() => {
 							setShowSubmenu(null);
 							setTabsHidden(false);
 						}}
-						externalIncludes={getExternalClaudeMdIncludes(memoryFiles)}
+						externalIncludes={getExternalFusionMdIncludes(memoryFiles)}
 					/>
 					<Text dimColor>
 						<Byline>

@@ -3,7 +3,7 @@ export const DESCRIPTION = `Cancel a cron job previously scheduled with CronCrea
 export function getPrompt(): string {
 	return `Cancel a cron job previously scheduled with CronCreate.
 
-Removes the job from .claude/scheduled_tasks.json (durable) or the in-memory
+Removes the job from .fusion-code/scheduled_tasks.json (durable) or the in-memory
 session store (session-only). The job will no longer fire.
 
 When to use:

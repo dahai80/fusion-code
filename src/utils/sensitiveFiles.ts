@@ -105,6 +105,13 @@ export async function isSymlinkBypassingSensitiveGate(
 	} catch (err) {
 		const code = (err as NodeJS.ErrnoException).code;
 		if (code === "ENOENT") return false; // target does not exist, not traversal
+		// A string longer than the filesystem's path limit cannot name a real
+		// file, so it cannot be a symlink either. Bench T07 (2026-11-28): the
+		// P0-2 deep-scan fed entire Write contents (>1KB, containing "/") into
+		// this gate; lstat threw ENAMETOOLONG and the fail-closed fallback
+		// denied every large Write — the agent then burned its whole budget
+		// bisecting which content fragment was "sensitive". Not traversal.
+		if (code === "ENAMETOOLONG") return false;
 		// Broken link (ELOOP/other) → real target undeterminable, reject fail-closed
 		if (code === "ELOOP" || code === "EINVAL" || code === "ENOTDIR") {
 			return true;

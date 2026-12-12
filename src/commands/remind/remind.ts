@@ -5,7 +5,7 @@ import type {
 	LocalCommandResult,
 } from "../../types/command.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 const REMINDER_TYPES = {
 	git: {
@@ -38,7 +38,7 @@ interface ReminderConfig {
 }
 
 function getConfigPath(): string {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	if (!existsSync(configDir)) {
 		mkdirSync(configDir, { recursive: true });
 	}

@@ -1,4 +1,4 @@
-import type { ToolUseBlock } from "src/types/anthropic-protocol.js";
+import type { ToolUseBlock } from "src/types/messages-protocol.js";
 import {
 	createUserMessage,
 	REJECT_MESSAGE,

@@ -13,7 +13,7 @@ import type {
 import { callIdeRpc } from "../services/mcp/index.js";
 import { getGlobalConfig, saveGlobalConfig } from "./config.js";
 import { env } from "./env.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import {
 	execFileNoThrow,
 	execFileNoThrowWithCwd,
@@ -290,7 +290,7 @@ export function getTerminalIdeType(): IdeType | null {
 }
 
 /**
- * Gets sorted IDE lockfiles from ~/.claude/ide directory
+ * Gets sorted IDE lockfiles from ~/.fusion-code/ide directory
  * @returns Array of full lockfile paths sorted by modification time (newest first)
  */
 export async function getSortedIdeLockfiles(): Promise<string[]> {
@@ -459,7 +459,7 @@ const getWindowsUserProfile = memoize(async (): Promise<string | undefined> => {
  * stat loop compounded startup latency.
  */
 export async function getIdeLockfilesPaths(): Promise<string[]> {
-	const paths: string[] = [join(getClaudeConfigHomeDir(), "ide")];
+	const paths: string[] = [join(getFusionConfigHomeDir(), "ide")];
 
 	if (getPlatform() !== "wsl") {
 		return paths;
@@ -847,8 +847,8 @@ export function hasAccessToIDEExtensionDiffFeature(
 
 const EXTENSION_ID =
 	process.env.USER_TYPE === "ant"
-		? "anthropic.claude-code-internal"
-		: "anthropic.claude-code";
+		? "anthropic.fusion-code-code-internal"
+		: "anthropic.fusion-code-code";
 
 export async function isIDEExtensionInstalled(
 	ideType: IdeType,
@@ -884,12 +884,12 @@ async function installIDEExtension(ideType: IdeType): Promise<string | null> {
 		if (command) {
 			let version = await getInstalledVSCodeExtensionVersion(command);
 			// If it's not installed or the version is older than the one we have bundled,
-			if (!version || lt(version, getClaudeCodeVersion())) {
+			if (!version || lt(version, getFusionCodeVersion())) {
 				// `code` may crash when invoked too quickly in succession
 				await sleep(500);
 				const result = await execFileNoThrowWithCwd(
 					command,
-					["--force", "--install-extension", "anthropic.claude-code"],
+					["--force", "--install-extension", "anthropic.fusion-code-code"],
 					{
 						env: getInstallationEnv(),
 					},
@@ -897,7 +897,7 @@ async function installIDEExtension(ideType: IdeType): Promise<string | null> {
 				if (result.code !== 0) {
 					throw new Error(`${result.code}: ${result.error} ${result.stderr}`);
 				}
-				version = getClaudeCodeVersion();
+				version = getFusionCodeVersion();
 			}
 			return version;
 		}
@@ -922,7 +922,7 @@ function getInstallationEnv(): NodeJS.ProcessEnv | undefined {
 	return undefined;
 }
 
-function getClaudeCodeVersion() {
+function getFusionCodeVersion() {
 	return MACRO.VERSION;
 }
 
@@ -939,7 +939,7 @@ async function getInstalledVSCodeExtensionVersion(
 	const lines = stdout?.split("\n") || [];
 	for (const line of lines) {
 		const [extensionId, version] = line.split("@");
-		if (extensionId === "anthropic.claude-code" && version) {
+		if (extensionId === "anthropic.fusion-code-code" && version) {
 			return version;
 		}
 	}

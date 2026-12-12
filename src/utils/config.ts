@@ -16,8 +16,8 @@ import { getCwd } from "../utils/cwd.js";
 import { registerCleanup } from "./cleanupRegistry.js";
 import { logForDebugging } from "./debug.js";
 import { logForDiagnosticsNoPII } from "./diagLogs.js";
-import { getGlobalClaudeFile } from "./env.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getGlobalFusionFile } from "./env.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import { ConfigParseError, getErrnoCode } from "./errors.js";
 import { writeFileSyncAndFlush } from "./file.js";
 import { getFsImplementation } from "./fsOperations.js";
@@ -111,8 +111,8 @@ export type ProjectConfig = {
 
 	hasCompletedProjectOnboarding?: boolean;
 	projectOnboardingSeenCount: number;
-	hasClaudeMdExternalIncludesApproved?: boolean;
-	hasClaudeMdExternalIncludesWarningShown?: boolean;
+	hasFusionMdExternalIncludesApproved?: boolean;
+	hasFusionMdExternalIncludesWarningShown?: boolean;
 	// MCP server approval fields - migrated to settings but kept for backward compatibility
 	enabledMcpjsonServers?: string[];
 	disabledMcpjsonServers?: string[];
@@ -142,8 +142,8 @@ const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
 	disabledMcpjsonServers: [],
 	hasTrustDialogAccepted: false,
 	projectOnboardingSeenCount: 0,
-	hasClaudeMdExternalIncludesApproved: false,
-	hasClaudeMdExternalIncludesWarningShown: false,
+	hasFusionMdExternalIncludesApproved: false,
+	hasFusionMdExternalIncludesWarningShown: false,
 };
 
 export type InstallMethod = "local" | "native" | "global" | "unknown";
@@ -203,7 +203,7 @@ export type GlobalConfig = {
 	// a connector the user has actually used is worth flagging when it breaks,
 	// but an org-configured connector that's been needs-auth since day one is
 	// something the user has demonstrably ignored and shouldn't nag about.
-	claudeAiMcpEverConnected?: string[];
+	fusionAiMcpEverConnected?: string[];
 	preferredNotifChannel: NotificationChannel;
 	/**
 	 * @deprecated. Use the Notification hook instead (docs/hooks.md).
@@ -400,7 +400,7 @@ export type GlobalConfig = {
 	agentPushNotifEnabled?: boolean;
 
 	// Fusion-Code usage tracking
-	claudeCodeFirstTokenDate?: string; // ISO timestamp of the user's first Fusion-Code OAuth token
+	fusionCodeFirstTokenDate?: string; // ISO timestamp of the user's first Fusion-Code OAuth token
 
 	// Model switch callout tracking (ant-only)
 	modelSwitchCalloutDismissed?: boolean; // Whether user chose "Don't show again"
@@ -506,7 +506,7 @@ export type GlobalConfig = {
 	// Fusion-Code hint protocol state (<claude-code-hint /> tags from CLIs/SDKs).
 	// Nested by hint type so future types (docs, mcp, ...) slot in without new
 	// top-level keys.
-	claudeCodeHints?: {
+	fusionCodeHints?: {
 		// Plugin IDs the user has already been prompted for. Show-once semantics:
 		// recorded regardless of yes/no response, never re-prompted. Capped at
 		// 100 entries to bound config growth — past that, hints stop entirely.
@@ -558,7 +558,7 @@ export type GlobalConfig = {
 	// Additional model options for the model picker (fetched during bootstrap).
 	additionalModelOptionsCache?: ModelOption[];
 
-	// Disk cache for /api/claude_code/organizations/metrics_enabled.
+	// Disk cache for /api/fusion_code/organizations/metrics_enabled.
 	// Org-level settings change rarely; persisting across processes avoids a
 	// cold API call on every `claude -p` invocation.
 	metricsStatusCache?: {
@@ -814,7 +814,7 @@ export function saveGlobalConfig(
 	let written: GlobalConfig | null = null;
 	try {
 		const didWrite = saveConfigWithLock(
-			getGlobalClaudeFile(),
+			getGlobalFusionFile(),
 			createDefaultGlobalConfig,
 			(current) => {
 				const config = updater(current);
@@ -844,7 +844,7 @@ export function saveGlobalConfig(
 		// getConfig returns defaults. Refuse to write those over a good cached
 		// config to avoid wiping auth. See GH #3117.
 		const currentConfig = getConfig(
-			getGlobalClaudeFile(),
+			getGlobalFusionFile(),
 			createDefaultGlobalConfig,
 		);
 		if (wouldLoseAuthState(currentConfig)) {
@@ -864,7 +864,7 @@ export function saveGlobalConfig(
 			...config,
 			projects: removeProjectHistory(currentConfig.projects),
 		};
-		saveConfig(getGlobalClaudeFile(), written, DEFAULT_GLOBAL_CONFIG);
+		saveConfig(getGlobalFusionFile(), written, DEFAULT_GLOBAL_CONFIG);
 		writeThroughGlobalConfigCache(written);
 	}
 }
@@ -881,7 +881,7 @@ let configCacheHits = 0;
 let configCacheMisses = 0;
 // Session-total count of actual disk writes to the global config file.
 // Exposed for ant-only dev diagnostics (see inc-4552) so anomalous write
-// rates surface in the UI before they corrupt ~/.claude.json.
+// rates surface in the UI before they corrupt ~/.fusion-code.json.
 let globalConfigWriteCount = 0;
 
 export function getGlobalConfigWriteCount(): number {
@@ -1001,7 +1001,7 @@ let freshnessWatcherStarted = false;
 function startGlobalConfigFreshnessWatcher(): void {
 	if (freshnessWatcherStarted || process.env.NODE_ENV === "test") return;
 	freshnessWatcherStarted = true;
-	const file = getGlobalClaudeFile();
+	const file = getGlobalFusionFile();
 	watchFile(
 		file,
 		{ interval: CONFIG_FRESHNESS_POLL_MS, persistent: false },
@@ -1065,12 +1065,12 @@ export function getGlobalConfig(): GlobalConfig {
 	try {
 		let stats: { mtimeMs: number; size: number } | null = null;
 		try {
-			stats = getFsImplementation().statSync(getGlobalClaudeFile());
+			stats = getFsImplementation().statSync(getGlobalFusionFile());
 		} catch {
 			// File doesn't exist
 		}
 		const config = migrateConfigFields(
-			getConfig(getGlobalClaudeFile(), createDefaultGlobalConfig),
+			getConfig(getGlobalFusionFile(), createDefaultGlobalConfig),
 		);
 		globalConfigCache = {
 			config,
@@ -1084,7 +1084,7 @@ export function getGlobalConfig(): GlobalConfig {
 	} catch {
 		// If anything goes wrong, fall back to uncached behavior
 		return migrateConfigFields(
-			getConfig(getGlobalClaudeFile(), createDefaultGlobalConfig),
+			getConfig(getGlobalFusionFile(), createDefaultGlobalConfig),
 		);
 	}
 }
@@ -1139,7 +1139,7 @@ function saveConfig<A extends object>(
 		encoding: "utf-8",
 		mode: 0o600,
 	});
-	if (file === getGlobalClaudeFile()) {
+	if (file === getGlobalFusionFile()) {
 		globalConfigWriteCount++;
 	}
 }
@@ -1187,7 +1187,7 @@ function saveConfigWithLock<A extends object>(
 
 		// Check for stale write - file changed since we last read it
 		// Only check for global config file since lastReadFileStats tracks that specific file
-		if (lastReadFileStats && file === getGlobalClaudeFile()) {
+		if (lastReadFileStats && file === getGlobalFusionFile()) {
 			try {
 				const currentStats = fs.statSync(file);
 				if (
@@ -1214,9 +1214,9 @@ function saveConfigWithLock<A extends object>(
 		// momentarily corrupted (concurrent writes, kill-during-write), this
 		// returns defaults -- we must not write those back over good config.
 		const currentConfig = getConfig(file, createDefault);
-		if (file === getGlobalClaudeFile() && wouldLoseAuthState(currentConfig)) {
+		if (file === getGlobalFusionFile() && wouldLoseAuthState(currentConfig)) {
 			logForDebugging(
-				"saveConfigWithLock: re-read config is missing auth that cache has; refusing to write to avoid wiping ~/.claude.json. See GH #3117.",
+				"saveConfigWithLock: re-read config is missing auth that cache has; refusing to write to avoid wiping ~/.fusion-code.json. See GH #3117.",
 				{ level: "error" },
 			);
 			logEvent("fusion_config_auth_loss_prevented", {});
@@ -1240,7 +1240,7 @@ function saveConfigWithLock<A extends object>(
 
 		// Create timestamped backup of existing config before writing
 		// We keep multiple backups to prevent data loss if a reset/corrupted config
-		// overwrites a good backup. Backups are stored in ~/.claude/backups/ to
+		// overwrites a good backup. Backups are stored in ~/.fusion-code/backups/ to
 		// keep the home directory clean.
 		try {
 			const fileBase = basename(file);
@@ -1313,7 +1313,7 @@ function saveConfigWithLock<A extends object>(
 			encoding: "utf-8",
 			mode: 0o600,
 		});
-		if (file === getGlobalClaudeFile()) {
+		if (file === getGlobalFusionFile()) {
 			globalConfigWriteCount++;
 		}
 		return true;
@@ -1341,7 +1341,7 @@ export function enableConfigs(): void {
 	configReadingAllowed = true;
 	// We only check the global config because currently all the configs share a file
 	getConfig(
-		getGlobalClaudeFile(),
+		getGlobalFusionFile(),
 		createDefaultGlobalConfig,
 		true /* throw on invalid */,
 	);
@@ -1353,15 +1353,15 @@ export function enableConfigs(): void {
 
 /**
  * Returns the directory where config backup files are stored.
- * Uses ~/.claude/backups/ to keep the home directory clean.
+ * Uses ~/.fusion-code/backups/ to keep the home directory clean.
  */
 function getConfigBackupDir(): string {
-	return join(getClaudeConfigHomeDir(), "backups");
+	return join(getFusionConfigHomeDir(), "backups");
 }
 
 /**
  * Find the most recent backup file for a given config file.
- * Checks ~/.claude/backups/ first, then falls back to the legacy location
+ * Checks ~/.fusion-code/backups/ first, then falls back to the legacy location
  * (next to the config file) for backwards compatibility.
  * Returns the full path to the most recent backup, or null if none exist.
  */
@@ -1426,7 +1426,7 @@ function getConfig<A>(
 
 	const fs = getFsImplementation();
 
-	// P2-16: stat-check the size before the synchronous read. A pathologically large ~/.claude.json
+	// P2-16: stat-check the size before the synchronous read. A pathologically large ~/.fusion-code.json
 	// (accumulated across many sessions) blocks the event loop + OOM. 5MB threshold: throw fail-visible
 	// when exceeded, not silently swallowed.
 	// Normal configs are <100KB; backup/restore paths re-read on demand — this guard covers all getConfig entry points.
@@ -1663,7 +1663,7 @@ export function saveCurrentProjectConfig(
 	let written: GlobalConfig | null = null;
 	try {
 		const didWrite = saveConfigWithLock(
-			getGlobalClaudeFile(),
+			getGlobalFusionFile(),
 			createDefaultGlobalConfig,
 			(current) => {
 				const currentProjectConfig =
@@ -1693,7 +1693,7 @@ export function saveCurrentProjectConfig(
 
 		// Same race window as saveGlobalConfig's fallback -- refuse to write
 		// defaults over good cached config. See GH #3117.
-		const config = getConfig(getGlobalClaudeFile(), createDefaultGlobalConfig);
+		const config = getConfig(getGlobalFusionFile(), createDefaultGlobalConfig);
 		if (wouldLoseAuthState(config)) {
 			logForDebugging(
 				"saveCurrentProjectConfig fallback: re-read config is missing auth that cache has; refusing to write. See GH #3117.",
@@ -1716,7 +1716,7 @@ export function saveCurrentProjectConfig(
 				[absolutePath]: newProjectConfig,
 			},
 		};
-		saveConfig(getGlobalClaudeFile(), written, DEFAULT_GLOBAL_CONFIG);
+		saveConfig(getGlobalFusionFile(), written, DEFAULT_GLOBAL_CONFIG);
 		writeThroughGlobalConfigCache(written);
 	}
 }
@@ -1789,13 +1789,13 @@ export function getMemoryPath(memoryType: MemoryType): string {
 
 	switch (memoryType) {
 		case "User":
-			return join(getClaudeConfigHomeDir(), "CLAUDE.md");
+			return join(getFusionConfigHomeDir(), "FUSION.md");
 		case "Local":
-			return join(cwd, "CLAUDE.local.md");
+			return join(cwd, "FUSION.local.md");
 		case "Project":
-			return join(cwd, "CLAUDE.md");
+			return join(cwd, "FUSION.md");
 		case "Managed":
-			return join(getManagedFilePath(), "CLAUDE.md");
+			return join(getManagedFilePath(), "FUSION.md");
 		case "AutoMem":
 			return getAutoMemEntrypoint();
 	}
@@ -1806,12 +1806,12 @@ export function getMemoryPath(memoryType: MemoryType): string {
 	return ""; // unreachable in external builds where TeamMem is not in MemoryType
 }
 
-export function getManagedClaudeRulesDir(): string {
+export function getManagedFusionRulesDir(): string {
 	return join(getManagedFilePath(), ".fusion-code", "rules");
 }
 
-export function getUserClaudeRulesDir(): string {
-	return join(getClaudeConfigHomeDir(), "rules");
+export function getUserFusionRulesDir(): string {
+	return join(getFusionConfigHomeDir(), "rules");
 }
 
 // Exported for testing only

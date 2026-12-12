@@ -94,7 +94,7 @@ export type EnabledVia =
 /** How a skill/command invocation was triggered. */
 export type InvocationTrigger =
 	| "user-slash"
-	| "claude-proactive"
+	| "fusion-proactive"
 	| "nested-skill";
 
 /** Where a skill invocation executes. */

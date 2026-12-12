@@ -18,7 +18,7 @@ import { getSessionEnvironmentScript } from "../sessionEnvironment.js";
 import { getSessionEnvVars } from "../sessionEnvVars.js";
 import {
 	ensureSocketInitialized,
-	getClaudeTmuxEnv,
+	getFusionTmuxEnv,
 	hasTmuxToolBeenUsed,
 } from "../tmuxSocket.js";
 import { windowsPathToPosixPath } from "../windowsPaths.js";
@@ -227,7 +227,7 @@ export async function createBashShellProvider(
 			) {
 				await ensureSocketInitialized();
 			}
-			const claudeTmuxEnv = getClaudeTmuxEnv();
+			const claudeTmuxEnv = getFusionTmuxEnv();
 			const env: Record<string, string> = {};
 			// CRITICAL: Override TMUX to isolate ALL tmux commands to Claude's socket.
 			// This is NOT the user's TMUX value - it points to Claude's isolated socket.

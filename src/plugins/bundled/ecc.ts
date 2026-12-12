@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { registerBuiltinPlugin } from "../builtinPlugins.js";
 
-// Builtin plugin: ecc (Every Claude Code)
+// Builtin plugin: ecc
 // Importers: src/plugins/bundled/index.ts → registerEccPlugin()
 // API: registerBuiltinPlugin(BuiltinPluginDefinition) — name, description, isAvailable, defaultEnabled
 // ECC is 78MB marketplace with 278 skills — too large to embed in binary.
@@ -17,12 +17,12 @@ const ECC_REPO_URL = "https://github.com/affaan-m/ECC.git";
 const ECC_MARKETPLACE_DIR = "ecc";
 
 export function getEccInstallPath(): string {
-	const configHome = getClaudeConfigHomeDir();
+	const configHome = getFusionConfigHomeDir();
 	return join(configHome, "plugins", "marketplaces", ECC_MARKETPLACE_DIR);
 }
 
 export function isEccInstalled(): boolean {
-	return existsSync(join(getEccInstallPath(), ".claude-plugin", "plugin.json"));
+	return existsSync(join(getEccInstallPath(), ".fusion-plugin", "plugin.json"));
 }
 
 export { ECC_REPO_URL };

@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 import { logError } from "../../utils/log.js";
 import type {
 	NormalizedVisualFeedback,
@@ -39,7 +39,7 @@ export type {
 
 /** Report persistence dir: ~/.fusion-code/visual-feedback/ */
 export function getVisualFeedbackDir(): string {
-	return join(getClaudeConfigHomeDir(), "visual-feedback");
+	return join(getFusionConfigHomeDir(), "visual-feedback");
 }
 
 /** Current canonical protocol version (osagent-native shape). */

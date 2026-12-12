@@ -502,7 +502,7 @@ const usePostCompactSurvey = (..._args: unknown[]) => ({
 function FeedbackSurvey(_props: Record<string, unknown>) {
 	return null;
 } // log: accept any props to fix TS2322
-import { PluginHintMenu } from "src/components/ClaudeCodeHint/PluginHintMenu.js";
+import { PluginHintMenu } from "src/components/FusionCodeHint/PluginHintMenu.js";
 import {
 	DesktopUpsellStartup,
 	shouldShowDesktopUpsellStartup,
@@ -524,7 +524,7 @@ import { useRateLimitWarningNotification } from "src/hooks/notifs/useRateLimitWa
 import { useSettingsErrors } from "src/hooks/notifs/useSettingsErrors.js";
 import { useTeammateLifecycleNotification } from "src/hooks/notifs/useTeammateShutdownNotification.js";
 import { useAwaySummary } from "src/hooks/useAwaySummary.js";
-import { useClaudeCodeHintRecommendation } from "src/hooks/useClaudeCodeHintRecommendation.js";
+import { useFusionCodeHintRecommendation } from "src/hooks/useFusionCodeHintRecommendation.js";
 import { useFileHistorySnapshotInit } from "src/hooks/useFileHistorySnapshotInit.js";
 import { useLspPluginRecommendation } from "src/hooks/useLspPluginRecommendation.js";
 import {
@@ -763,7 +763,7 @@ export function REPL({
 
 	// Note: standaloneAgentContext is initialized in main.tsx (via initialState) or
 	// ResumeConversation.tsx (via setAppState before rendering REPL) to avoid
-	// useEffect-based state initialization on mount (per CLAUDE.md guidelines)
+	// useEffect-based state initialization on mount (per FUSION.md guidelines)
 
 	// Local state for commands (hot-reloadable when skill files change)
 	const [localCommands, setLocalCommands] = useState(initialCommands);
@@ -873,7 +873,7 @@ export function REPL({
 	const {
 		recommendation: hintRecommendation,
 		handleResponse: handleHintResponse,
-	} = useClaudeCodeHintRecommendation();
+	} = useFusionCodeHintRecommendation();
 
 	// Memoize the combined initial tools array to prevent reference changes
 	const combinedInitialTools = useMemo(() => {
@@ -1886,7 +1886,7 @@ export function REPL({
 				// Skipped for in-session /branch: the existing ref is already correct
 				// (branch preserves tool_use_ids), so there's no need to reconstruct.
 				// createFork() does write content-replacement entries to the forked
-				// JSONL with the fork's sessionId, so `claude -r {forkId}` also works.
+				// JSONL with the fork's sessionId, so `fusion-code -r {forkId}` also works.
 				if (contentReplacementStateRef.current && entrypoint !== "fork") {
 					// audit 1.1.1 slice #61: reconstruct body moved out to resumeContentReplacementCheck.ts (resume chunked-extraction #1).
 					reconstructResumeContentReplacement({
@@ -1937,8 +1937,8 @@ export function REPL({
 	// before onQuery builds its own context, and discovery on turn N must
 	// still attribute a SkillTool call on turn N+k. Cleared in clearConversation.
 	const discoveredSkillNamesRef = useRef(new Set<string>());
-	// Session-level dedup for nested_memory CLAUDE.md attachments.
-	// readFileState is a 100-entry LRU; once it evicts a CLAUDE.md path,
+	// Session-level dedup for nested_memory FUSION.md attachments.
+	// readFileState is a 100-entry LRU; once it evicts a FUSION.md path,
 	// the next discovery cycle re-injects it. Cleared in clearConversation.
 	const loadedNestedMemoryPathsRef = useRef(new Set<string>());
 
@@ -3485,7 +3485,7 @@ export function REPL({
 	// empty to non-empty, not on every length change -- otherwise a render loop
 	// (concurrent onQuery thrashing, etc.) spams saveGlobalConfig, which hits
 	// ELOCKED under concurrent sessions and falls back to unlocked writes.
-	// That write storm is the primary trigger for ~/.claude.json corruption
+	// That write storm is the primary trigger for ~/.fusion-code.json corruption
 	// (GH #3117).
 	const hasCountedQueueUseRef = useRef(false);
 	// audit 1.1.1 slice #44: effect body moved out to queueUseCountCheck.ts (PURE-ROUTING-SUB-BLOCK).
@@ -3647,7 +3647,7 @@ export function REPL({
 		onSubmitMessage: handleIncomingPrompt,
 	});
 
-	// Scheduled tasks from .claude/scheduled_tasks.json (CronCreate/Delete/List)
+	// Scheduled tasks from .fusion-code/scheduled_tasks.json (CronCreate/Delete/List)
 	if (feature("AGENT_TRIGGERS")) {
 		// Assistant mode bypasses the isLoading gate (the proactive tick →
 		// Sleep → tick loop would otherwise starve the scheduler).

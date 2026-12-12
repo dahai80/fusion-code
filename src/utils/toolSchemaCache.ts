@@ -1,4 +1,4 @@
-import type { BetaTool } from "src/types/anthropic-protocol.js";
+import type { BetaTool } from "src/types/messages-protocol.js";
 
 // Session-scoped cache of rendered tool schemas. Tool schemas render at server
 // position 2 (before system prompt), so any byte-level change busts the entire

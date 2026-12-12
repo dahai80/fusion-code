@@ -1,5 +1,5 @@
 import { feature } from "bun:bundle";
-import type { ContentBlockParam } from "src/types/anthropic-protocol.js";
+import type { ContentBlockParam } from "src/types/messages-protocol.js";
 import type { Permutations } from "src/types/utils.js";
 import { getSessionId } from "../bootstrap/state.js";
 import type { AppState } from "../state/AppState.js";

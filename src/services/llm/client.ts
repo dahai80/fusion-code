@@ -18,7 +18,7 @@
 // Anthropic-compatible endpoint.
 
 import { getSessionId } from "../../bootstrap/state.js";
-import type { SdkFetch } from "../../types/anthropic-protocol.js";
+import type { SdkFetch } from "../../types/messages-protocol.js";
 import { getAnthropicApiKey } from "../../utils/auth.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { getUserAgent } from "../../utils/http.js";
@@ -100,7 +100,7 @@ export interface LlmClient {
 	): Promise<BetaMessageLike>;
 	// Non-streaming raw response: POST /v1/messages (stream:false), returns
 	// Response + request_id.
-	// For reading rate-limit headers (claudeAiLimits' asResponse() path).
+	// For reading rate-limit headers (fusionAiLimits' asResponse() path).
 	createMessageRaw(
 		params: Record<string, unknown>,
 		opts: MessageRequestOpts,

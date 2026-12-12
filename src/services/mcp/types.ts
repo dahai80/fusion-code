@@ -14,7 +14,7 @@ export const ConfigScopeSchema = lazySchema(() =>
 		"project",
 		"dynamic",
 		"enterprise",
-		"claudeai",
+		"fusionai",
 		"managed",
 	]),
 );
@@ -25,7 +25,7 @@ export const TransportSchema = lazySchema(() =>
 );
 export type Transport = z.infer<ReturnType<typeof TransportSchema>>;
 
-// Per-server tool allow/deny list (matches Claude Code .mcp.json).
+// Per-server tool allow/deny list (matches the .mcp.json convention).
 // allowedTools: whitelist of tool names; only listed tools are exposed.
 // disabledTools: blacklist of tool names hidden from the agent.
 // Both support `*` suffix wildcard (e.g. "read_*"). Matched against the

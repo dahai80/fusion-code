@@ -131,8 +131,8 @@ async function handleCreate(outputDir: string, cwd: string): Promise<string> {
 		logForDebugging("session-pack: no project templates dir");
 	}
 
-	// Collect rules (FUSION.rules + CLAUDE.md)
-	const ruleFiles = ["FUSION.rules", "CLAUDE.md"];
+	// Collect rules (FUSION.rules + FUSION.md)
+	const ruleFiles = ["FUSION.rules", "FUSION.md"];
 	for (const rf of ruleFiles) {
 		// Global
 		try {

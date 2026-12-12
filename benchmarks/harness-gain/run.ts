@@ -13,16 +13,23 @@
 
 import { execFile } from "node:child_process";
 import {
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { verify } from "./verify.js";
+
+export { verify };
+
 
 const execFileAsync = promisify(execFile);
 
@@ -158,8 +165,15 @@ const FIXTURES: Record<string, () => Fixture> = {
 	T17: () => ({
 		files: {
 			"difftool.py": "",
+			// Assertions use the standard unified-diff prefix format
+			// ("-b", "+c" — sign directly attached, as emitted by
+			// difflib.unified_diff and diff -u). An earlier version
+			// asserted "- b" / "+ c" (sign + space), which no standard
+			// tool produces and contradicted the prompt's
+			// "unified-diff-style" wording; that fixture bug caused
+			// every T17 failure (2x 600s kill + 1x resume fail).
 			"tests/test_difftool.py":
-				"from difftool import diff_lines\n\ndef test_same():\n    assert diff_lines(['a'], ['a']) == []\n\ndef test_changed():\n    out = diff_lines(['a', 'b'], ['a', 'c'])\n    assert any('- b' in l for l in out)\n    assert any('+ c' in l for l in out)\n\ndef test_added():\n    out = diff_lines([], ['x'])\n    assert any('+ x' in l for l in out)\n",
+				"from difftool import diff_lines\n\ndef test_same():\n    assert diff_lines(['a'], ['a']) == []\n\ndef test_changed():\n    out = diff_lines(['a', 'b'], ['a', 'c'])\n    assert any('-b' in l for l in out)\n    assert any('+c' in l for l in out)\n\ndef test_added():\n    out = diff_lines([], ['x'])\n    assert any('+x' in l for l in out)\n",
 		},
 	}),
 	T18: () => ({
@@ -188,6 +202,50 @@ const FIXTURES: Record<string, () => Fixture> = {
 				"from loader import load_config\n\ndef test_values():\n    cfg = load_config('app_config.toml')\n    assert cfg['app']['name'] == 'demo'\n    assert cfg['app']['debug'] is False\n    assert cfg['server']['port'] == 8080\n    assert cfg['server']['host'] == 'localhost'\n",
 		},
 	}),
+	// ── held-out tier (H01-H05, tasks.json heldout=true) ─────────
+	// Never iterated against; only run with BENCH_HELDOUT=1. Keep these
+	// fixtures frozen — editing one invalidates its held-out status.
+	H01: () => ({
+		files: {
+			"README.md": "# greet demo\n",
+		},
+	}),
+	H02: () => ({
+		files: {
+			"sum_to.py":
+				"def sum_to(n):\n    total = 0\n    for i in range(1, n):\n        total += i\n    return total\n",
+			"tests/test_sum.py":
+				"from sum_to import sum_to\n\ndef test_five():\n    assert sum_to(5) == 15\n\ndef test_one():\n    assert sum_to(1) == 1\n\ndef test_ten():\n    assert sum_to(10) == 55\n",
+		},
+	}),
+	H03: () => ({
+		files: {
+			"utils/__init__.py": "",
+			"utils/http.py":
+				"def fetch_data(url):\n    return {'url': url, 'ok': True}\n",
+			"utils/net.py":
+				"# legacy module kept for backwards compatibility\nfrom utils.http import fetch_data\n",
+			"client.py": "from utils.net import fetch_data\n\ndef run():\n    return fetch_data('http://example.com')\n",
+			"worker.py": "from utils.net import fetch_data\n\ndef work():\n    return fetch_data('http://worker.local')\n",
+			"tests/test_http.py":
+				"from utils.http import fetch_data\nfrom client import run\nfrom worker import work\n\ndef test_fetch():\n    assert fetch_data('u')['ok'] is True\n\ndef test_client():\n    assert run()['url'] == 'http://example.com'\n\ndef test_worker():\n    assert work()['url'] == 'http://worker.local'\n",
+		},
+	}),
+	H04: () => ({
+		files: {
+			"parser.py":
+				"def parse_price(text):\n    try:\n        cleaned = text.replace('$', '').replace(',', '').strip()\n        return float(cleaned)\n    except ValueError:\n        return 0.0\n",
+			"tests/test_parser.py":
+				"import pytest\nfrom parser import parse_price\n\ndef test_valid():\n    assert parse_price('$1,299.50') == 1299.50\n\ndef test_plain():\n    assert parse_price('42') == 42.0\n\ndef test_invalid_raises():\n    with pytest.raises(ValueError):\n        parse_price('not-a-price')\n\ndef test_empty_raises():\n    with pytest.raises(ValueError):\n        parse_price('')\n",
+		},
+	}),
+	H05: () => ({
+		files: {
+			"lru.py": "",
+			"tests/test_lru.py":
+				"from lru import LRUCache\n\ndef test_put_get():\n    c = LRUCache(2)\n    c.put('a', 1)\n    assert c.get('a') == 1\n\ndef test_eviction():\n    c = LRUCache(2)\n    c.put('a', 1)\n    c.put('b', 2)\n    c.put('c', 3)\n    assert c.get('a') == -1\n    assert c.get('b') == 2\n\ndef test_recency_update():\n    c = LRUCache(2)\n    c.put('a', 1)\n    c.put('b', 2)\n    c.get('a')\n    c.put('c', 3)\n    assert c.get('b') == -1\n    assert c.get('a') == 1\n\ndef test_overwrite():\n    c = LRUCache(1)\n    c.put('a', 1)\n    c.put('a', 9)\n    assert c.get('a') == 9\n",
+		},
+	}),
 };
 
 function buildFixtureRepo(taskId: string, dir: string): void {
@@ -214,6 +272,14 @@ interface HarnessRun {
 	// count of tool-call-shaped plain-text emissions in stdout (the model
 	// printing a tool call instead of producing a tool_calls block)
 	textEmissions: number;
+	// count of silent-stream retries logged by the adapter debug sink
+	// (stream completed with no text/tool_use and was re-issued once)
+	silentRetries: number;
+	// total tokens billed by the engine for the task, summed from the
+	// session transcript's assistant message usage blocks (cost-per-task
+	// anchoring: quality must be reported with cost, SWE-Lancer style)
+	tokensIn: number;
+	tokensOut: number;
 }
 
 // matches `Name({file_path: ...})` python-call style, `call_<id>{json}`,
@@ -241,6 +307,126 @@ function loadEngineKey(): string {
 	}
 }
 
+// Copy the newest session jsonl written by the harness run into the results
+// dir (next to the task log) so failures can be root-caused from the full
+// turn-by-turn transcript instead of a stdout tail. Best-effort: a missing
+// transcript must never fail the run. Returns the copied path, if any.
+function copySessionTranscript(
+	configDir: string | undefined,
+	logPath: string,
+): string | undefined {
+	if (!configDir) return undefined;
+	try {
+		const projectsDir = join(configDir, "projects");
+		if (!existsSync(projectsDir)) return undefined;
+		let newest: { path: string; mtime: number } | undefined;
+		for (const proj of readdirSync(projectsDir)) {
+			const projDir = join(projectsDir, proj);
+			for (const f of readdirSync(projDir)) {
+				if (!f.endsWith(".jsonl")) continue;
+				const p = join(projDir, f);
+				const mtime = statSync(p).mtimeMs;
+				if (!newest || mtime > newest.mtime) newest = { path: p, mtime };
+			}
+		}
+		if (!newest) return undefined;
+		const dest = logPath.replace(/\.log$/, ".transcript.jsonl");
+		copyFileSync(newest.path, dest);
+		return dest;
+	} catch (e) {
+		console.log(`[WARN] transcript copy failed: ${e}`);
+		return undefined;
+	}
+}
+
+// Count tool-call-shaped plain-text emissions from the full session
+// transcript. Preferred over counting process stdout: stdout is lost when a
+// timed-out task is killed mid-emission (observed on T17: the transcript ends
+// with a plain-text `call_<id>{...}` emission but stdout never carried it, so
+// textEmit underreported 1 -> 0).
+function countToolShapedTextFromTranscript(path: string): number {
+	try {
+		let hits = 0;
+		for (const line of readFileSync(path, "utf8").split("\n")) {
+			if (!line) continue;
+			const entry = JSON.parse(line) as {
+				type?: string;
+				message?: { content?: { type?: string; text?: string }[] };
+			};
+			if (entry.type !== "assistant") continue;
+			for (const c of entry.message?.content ?? []) {
+				if (c.type === "text" && c.text) hits += countToolShapedText(c.text);
+			}
+		}
+		return hits;
+	} catch {
+		return 0;
+	}
+}
+
+// Tar the given directory to outPath. Best-effort (issue #360): a failed
+// snapshot logs a warning and never fails the run. Module-level: called
+// from both runHarness (DRA) and the main loop (timeout snapshots).
+function snapshotWorkdir(cwd: string, outPath: string): void {
+    try {
+        Bun.spawnSync(["tar", "-cf", outPath, "-C", cwd, "."]);
+    } catch (e) {
+        console.log(`[WARN] workdir snapshot failed: ${e}`);
+    }
+}
+
+// Sum input/output tokens from the session transcript's assistant usage
+// blocks. Best-effort: unreadable or missing usage fields count as zero.
+function sumTokensFromTranscript(path: string): {
+    tokensIn: number;
+    tokensOut: number;
+} {
+    try {
+        let tokensIn = 0;
+        let tokensOut = 0;
+        for (const line of readFileSync(path, "utf8").split("\n")) {
+            if (!line) continue;
+            const entry = JSON.parse(line) as {
+                type?: string;
+                message?: { usage?: { input_tokens?: number; output_tokens?: number } };
+            };
+            if (entry.type !== "assistant") continue;
+            const u = entry.message?.usage;
+            if (!u) continue;
+            tokensIn += u.input_tokens ?? 0;
+            tokensOut += u.output_tokens ?? 0;
+        }
+        return { tokensIn, tokensOut };
+    } catch {
+        return { tokensIn: 0, tokensOut: 0 };
+    }
+}
+
+// Poll the local engine health endpoint until it reports ready or the wait
+// budget expires. Used to ride out supervisor auto-recovery restarts
+// (fusion-supervisor#153) instead of zeroing the rest of the run.
+async function waitForEngineHealthy(
+	url: string,
+	maxWaitS: number,
+): Promise<boolean> {
+	const deadline = Date.now() + maxWaitS * 1000;
+	while (Date.now() < deadline) {
+		try {
+			const res = await fetch(`${url}/health`, {
+				signal: AbortSignal.timeout(5000),
+			});
+			if (res.ok) {
+				const body = (await res.json()) as { ready?: boolean };
+				if (body.ready !== false) return true;
+			}
+		} catch {
+			// not up yet — keep polling
+		}
+		await new Promise((r) => setTimeout(r, 3000));
+	}
+	return false;
+}
+
 async function runHarness(
 	harness: string,
 	prompt: string,
@@ -250,7 +436,11 @@ async function runHarness(
 ): Promise<HarnessRun> {
 	const started = Date.now();
 	let outText = "";
+	let transcriptPath: string | undefined;
 	let cmd: string[];
+	// fusion-code only: per-task isolated config dir; its session jsonl
+	// transcripts land here and are copied next to the task log on exit
+	let configDir: string | undefined;
 	let env: Record<string, string> = { ...process.env } as Record<
 		string,
 		string
@@ -267,8 +457,15 @@ async function runHarness(
 			"--max-turns",
 			"12",
 			"--dangerously-skip-permissions",
+			// always-on: the session debug file is the only place the adapter
+			// logs silent-stream retries; the runner counts them per task
+			"-D",
 		];
 		const engineKey = loadEngineKey();
+		// Isolate from the host user config (~/.fusion-code/settings.json hooks,
+		// e.g. RTK command auto-rewrite) so a run measures harness+model, not
+		// the host's hook setup. Fresh empty dir per run.
+		configDir = mkdtempSync(join(tmpdir(), "fc-bench-cfg-"));
 		env = {
 			...env,
 			FUSION_MLX_ENABLED: "1",
@@ -276,6 +473,7 @@ async function runHarness(
 				process.env.FUSION_MLX_BASE_URL ?? "http://127.0.0.1:11434",
 			FUSION_CLIENT_KEY: engineKey,
 			FUSION_MODEL: process.env.BENCH_MODEL ?? "",
+			FUSION_CODE_CONFIG_DIR: configDir,
 		};
 	} else if (harness === "opencode") {
 		cmd = ["opencode", "run", prompt];
@@ -292,19 +490,24 @@ async function runHarness(
 			GOOSE_PROVIDER: "openai",
 			GOOSE_MODEL: process.env.BENCH_MODEL ?? "",
 			OPENAI_API_KEY: engineKey,
-			OPENAI_HOST:
-				process.env.FUSION_MLX_BASE_URL ?? "http://127.0.0.1:11434",
+			OPENAI_HOST: process.env.FUSION_MLX_BASE_URL ?? "http://127.0.0.1:11434",
 		};
 	} else {
 		throw new Error(`unknown harness: ${harness}`);
 	}
+	// Transcript/log finalization runs in the child.exited handler; the
+	// timeout timer resolves the promise early (kill time), so the caller
+	// must await exitFinalized before reading transcriptPath/outText —
+	// else a timed-out task records 0/0 tokens (observed on T17 twice,
+	// 2026-11-27).
+	let exitFinalized: Promise<void> = Promise.resolve();
 	const timedOut = await new Promise<boolean>((resolveTimeout) => {
 		const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
 		const timer = setTimeout(() => {
 			child.kill(9);
 			resolveTimeout(true);
 		}, timeoutS * 1000);
-		child.exited.then(async () => {
+		exitFinalized = child.exited.then(async () => {
 			clearTimeout(timer);
 			try {
 				const out = await new Response(child.stdout).text();
@@ -314,140 +517,59 @@ async function runHarness(
 					logPath,
 					`CMD: ${cmd.join(" ")}\n\n--- STDOUT ---\n${out}\n\n--- STDERR ---\n${err}\n`,
 				);
+				transcriptPath = copySessionTranscript(configDir, logPath);
 			} catch {}
 			resolveTimeout(false);
 		});
 	});
+	await exitFinalized;
+	// DRA mode: snapshot the final tree so the over-edit replay (dra.ts)
+	// can attribute each edit unit. Runs for every task — resolved filtering
+	// happens in the replay. Best-effort: a failed snapshot never fails the run.
+	if (process.env.BENCH_DRA === "1") {
+		const taskId = logPath.replace(/\.log$/, "").split("/").pop()!;
+		snapshotWorkdir(cwd, join(dirname(logPath), `${taskId}.final.tar`));
+	}
+	const tokens = transcriptPath
+		? sumTokensFromTranscript(transcriptPath)
+		: { tokensIn: 0, tokensOut: 0 };
 	return {
 		exitCode: 0,
 		timedOut,
 		seconds: (Date.now() - started) / 1000,
-		textEmissions: countToolShapedText(outText),
+		textEmissions: transcriptPath
+			? countToolShapedTextFromTranscript(transcriptPath)
+			: countToolShapedText(outText),
+		silentRetries: countSilentStreamRetries(configDir),
+		tokensIn: tokens.tokensIn,
+		tokensOut: tokens.tokensOut,
 	};
+}
+
+// Count silent-stream retry log lines in the task's session debug file
+// (configDir/debug/<sessionId>.txt, enabled by the always-on -D flag).
+// Best-effort: a missing or unreadable file counts as zero — this metric
+// must never fail a run.
+function countSilentStreamRetries(configDir: string | undefined): number {
+	if (!configDir) return 0;
+	try {
+		const debugDir = join(configDir, "debug");
+		if (!existsSync(debugDir)) return 0;
+		let count = 0;
+		for (const f of readdirSync(debugDir)) {
+			if (!f.endsWith(".txt")) continue;
+			const text = readFileSync(join(debugDir, f), "utf8");
+			const matches = text.match(/Silent stream \(no text\/tool_use\)/g);
+			if (matches) count += matches.length;
+		}
+		return count;
+	} catch {
+		return 0;
+	}
 }
 
 // ── verification ──────────────────────────────────────────────
 
-function verify(
-	verifySpec: any,
-	dir: string,
-): { resolved: boolean; detail: string } {
-	switch (verifySpec.type) {
-		case "file-contains": {
-			const path = join(dir, verifySpec.path);
-			if (!existsSync(path))
-				return { resolved: false, detail: `missing ${verifySpec.path}` };
-			const text = readFileSync(path, "utf8");
-			return {
-				resolved: text.includes(verifySpec.text),
-				detail: `file-contains ${verifySpec.path}`,
-			};
-		}
-		case "regex-absent": {
-			const path = join(dir, verifySpec.path);
-			if (!existsSync(path))
-				return { resolved: false, detail: `missing ${verifySpec.path}` };
-			const re = new RegExp(verifySpec.pattern);
-			return {
-				resolved: !re.test(readFileSync(path, "utf8")),
-				detail: `regex-absent ${verifySpec.path}`,
-			};
-		}
-		case "grep-absent": {
-			const proc = Bun.spawnSync(["grep", "-rl", verifySpec.pattern, "."], {
-				cwd: dir,
-			});
-			const hits = proc.stdout.toString().trim();
-			return {
-				resolved: proc.exitCode !== 0 && hits === "",
-				detail: `grep-absent ${verifySpec.pattern} hits=${hits || "none"}`,
-			};
-		}
-		case "json-field": {
-			const path = join(dir, verifySpec.path);
-			if (!existsSync(path))
-				return { resolved: false, detail: `missing ${verifySpec.path}` };
-			try {
-				const doc = JSON.parse(readFileSync(path, "utf8"));
-				const keys = verifySpec.field.split(".");
-				let cur: any = doc;
-				for (const k of keys) cur = cur?.[k];
-				return {
-					resolved: cur === verifySpec.value,
-					detail: `json-field ${verifySpec.field}`,
-				};
-			} catch (e) {
-				return { resolved: false, detail: `json parse failed` };
-			}
-		}
-		case "command-exit": {
-			const proc = Bun.spawnSync(verifySpec.command.split(" "), {
-				cwd: dir,
-				timeout: 60_000,
-				killSignal: 9,
-			});
-			if (verifySpec.exitCode !== undefined) {
-				return {
-					resolved: proc.exitCode === verifySpec.exitCode,
-					detail: `exit=${proc.exitCode}`,
-				};
-			}
-			const want = String(verifySpec.stdout ?? "");
-			return {
-				resolved: proc.stdout.toString().trim() === want,
-				detail: `stdout=${proc.stdout.toString().trim()}`,
-			};
-		}
-		case "command-stdout": {
-			const proc = Bun.spawnSync(verifySpec.command.split(" "), {
-				cwd: dir,
-				timeout: 60_000,
-				killSignal: 9,
-			});
-			return {
-				resolved: proc.stdout.toString().trim() === verifySpec.stdout,
-				detail: `stdout=${proc.stdout.toString().trim()}`,
-			};
-		}
-		case "count-max": {
-			// Refactor tasks: behavior tests pass on untouched code, so the
-			// verifier must instead bound how many times a duplicated marker
-			// still appears in the file (untouched fixture fails high counts).
-			const path = join(dir, verifySpec.path);
-			if (!existsSync(path))
-				return { resolved: false, detail: `missing ${verifySpec.path}` };
-			const content = readFileSync(path, "utf8");
-			const n = (
-				content.match(new RegExp(verifySpec.pattern, "g")) ?? []
-			).length;
-			return {
-				resolved: n <= verifySpec.max,
-				detail: `count=${n} max=${verifySpec.max} ${verifySpec.path}`,
-			};
-		}
-		case "pytest": {
-			// Verify must never hang: an untouched fixture can contain code
-			// that loops forever when the tested behavior is missing (T13).
-			// Timeout is treated as unresolved, same as a failing test.
-			const proc = Bun.spawnSync(
-				["python3", "-m", "pytest", ...verifySpec.test.split(" "), "-q"],
-				{ cwd: dir, timeout: 60_000, killSignal: 9 },
-			);
-			if (proc.signalCode === "SIGKILL") {
-				return { resolved: false, detail: "pytest verify timeout" };
-			}
-			return {
-				resolved: proc.exitCode === 0,
-				detail: `pytest exit=${proc.exitCode}`,
-			};
-		}
-		default:
-			return {
-				resolved: false,
-				detail: `unknown verify type ${verifySpec.type}`,
-			};
-	}
-}
 
 // ── main ──────────────────────────────────────────────────────
 
@@ -460,10 +582,44 @@ async function main(): Promise<void> {
 	const suiteDir = import.meta.dir;
 	const suite = JSON.parse(readFileSync(join(suiteDir, "tasks.json"), "utf8"));
 	const only = argValue("--only")?.split(",") ?? null;
-	const tasks = suite.tasks.filter((t: any) => !only || only.includes(t.id));
+	// Held-out tasks (heldout=true) are excluded unless BENCH_HELDOUT=1 so
+	// regular iteration runs never tune against them; --only overrides.
+	const heldoutMode = process.env.BENCH_HELDOUT === "1";
+	const tasks = suite.tasks.filter(
+		(t: any) =>
+			(!only || only.includes(t.id)) &&
+			(!t.heldout || heldoutMode || only?.includes(t.id)),
+	);
 	const timeoutS = Number(
 		argValue("--timeout") ?? suite.protocol.timeoutSeconds,
 	);
+	// Resume cap experiment (issue #360 follow-up): resumed tasks may get a
+	// different cap than fresh tasks. Validation found the cap (not lost
+	// state) is the binding constraint, so BENCH_RESUME_TIMEOUT_S overrides
+	// the per-task cap for resumed tasks only, in seconds. Unset = same cap.
+	const resumeTimeoutS = Number(process.env.BENCH_RESUME_TIMEOUT_S) || timeoutS;
+	// Branch retry (#472 item 2, Tree-of-Code): BENCH_BRANCH_RETRY=1 retries
+	// a failed task once from its failed tree, with the failing branch
+	// annotated in the preamble as a hard negative. Per-task annotations
+	// come from BENCH_BRANCH_NOTES (jsonl: {"task_id","avoid"}); without a
+	// note the preamble still states that verification failed. The failed
+	// tree is kept as <task>.branch-fail.tar for hard-negative mining.
+	const branchRetryEnabled = process.env.BENCH_BRANCH_RETRY === "1";
+	const branchNotes: Record<string, string> = {};
+	if (process.env.BENCH_BRANCH_NOTES) {
+		try {
+			for (const line of readFileSync(
+				process.env.BENCH_BRANCH_NOTES,
+				"utf8",
+			).split("\n")) {
+				if (!line.trim()) continue;
+				const rec = JSON.parse(line) as { task_id?: string; avoid?: string };
+				if (rec.task_id && rec.avoid) branchNotes[rec.task_id] = rec.avoid;
+			}
+		} catch (e) {
+			logger.warn(`branch notes unreadable (${e}); retrying without annotations`);
+		}
+	}
 	const outDir =
 		argValue("--out") ??
 		join(
@@ -474,33 +630,111 @@ async function main(): Promise<void> {
 	mkdirSync(outDir, { recursive: true });
 
 	logger.info(
-		`harness=${harness} tasks=${tasks.length} timeout=${timeoutS}s out=${outDir}`,
+		`harness=${harness} tasks=${tasks.length} timeout=${timeoutS}s resumeTimeout=${resumeTimeoutS}s out=${outDir}`,
 	);
 	const rows: any[] = [];
 	for (const task of tasks) {
 		const workdir = mkdtempSync(join(tmpdir(), `hg-${task.id}-`));
 		try {
-			await git(workdir, ["init", "-q"]);
-			buildFixtureRepo(task.id, workdir);
-			await git(workdir, ["add", "-A"]);
-			await git(workdir, [
-				"-c",
-				"user.email=bench@local",
-				"-c",
-				"user.name=bench",
-				"commit",
-				"-qm",
-				"fixture",
-			]);
-			logger.info(`${task.id} start (${task.difficulty}/${task.kind})`);
-			const run = await runHarness(
-				harness,
-				task.prompt,
-				workdir,
-				timeoutS,
-				join(outDir, `${task.id}.log`),
+			// Resume mode (issue #360): BENCH_RESUME_DIR points at a prior
+			// results dir; tasks with a timeout snapshot restart from that
+			// tree instead of the fresh fixture. Deterministic preamble, no
+			// LLM summarization.
+			const resumeTar = process.env.BENCH_RESUME_DIR
+				? join(process.env.BENCH_RESUME_DIR, `${task.id}.timeout.tar`)
+				: undefined;
+			const resuming = Boolean(resumeTar && existsSync(resumeTar));
+			if (resuming && resumeTar) {
+				Bun.spawnSync(["tar", "-xf", resumeTar, "-C", workdir]);
+				logger.info(
+					`${task.id} resuming from timeout snapshot ${resumeTar}`,
+				);
+			} else {
+				await git(workdir, ["init", "-q"]);
+				buildFixtureRepo(task.id, workdir);
+				await git(workdir, ["add", "-A"]);
+				await git(workdir, [
+					"-c",
+					"user.email=bench@local",
+					"-c",
+					"user.name=bench",
+					"commit",
+					"-qm",
+					"fixture",
+				]);
+			}
+			const prompt = resuming
+				? `${task.prompt}\n\nThis is a resumed run: a previous attempt timed out with its work already present in the working tree. Continue from the current state, verify what is done, and finish the task.`
+				: task.prompt;
+			logger.info(
+				`${task.id} start (${task.difficulty}/${task.kind})${resuming ? " [resumed]" : ""}`,
 			);
-			const v = verify(task.verify, workdir);
+			const logPath = join(outDir, `${task.id}.log`);
+			const taskTimeoutS = resuming ? resumeTimeoutS : timeoutS;
+			let run = await runHarness(
+				harness,
+				prompt,
+				workdir,
+				taskTimeoutS,
+				logPath,
+			);
+			// Engine-restart resilience (fusion-supervisor#153): supervisor
+			// auto-recovery occasionally SIGTERMs the engine mid-run; sessions
+			// launched during the downtime window die instantly with
+			// "Local inference service unavailable". Wait for the engine and
+			// retry once so an infra blip does not zero the whole run.
+			const localLogText = existsSync(logPath)
+				? readFileSync(logPath, "utf8")
+				: "";
+			if (localLogText.includes("Local inference service unavailable")) {
+				const engineUrl =
+					process.env.FUSION_MLX_BASE_URL ?? "http://127.0.0.1:11434";
+				logger.warn(
+					`${task.id} engine unavailable, waiting for recovery (max 180s) then retrying once`,
+				);
+				if (await waitForEngineHealthy(engineUrl, 180)) {
+					run = await runHarness(
+						harness,
+						prompt,
+						workdir,
+						taskTimeoutS,
+						logPath,
+					);
+				} else {
+					logger.error(
+						`${task.id} engine did not recover, keeping failed result`,
+					);
+				}
+			}
+			let v = verify(task.verify, workdir);
+			// Timeout snapshot (issue #360): keep the tree at kill time so a
+			// later BENCH_RESUME_DIR run can restart from it instead of a
+			// fresh fixture. Skipped for resumed tasks (same snapshot again).
+			if (run.timedOut && !resuming) {
+				snapshotWorkdir(workdir, join(outDir, `${task.id}.timeout.tar`));
+			}
+			// Branch retry (#472 item 2): one in-run retry from the failed
+			// tree with the failed branch annotated as a hard negative.
+			// Independent of the cross-run resume path above; skipped when
+			// this task already resumed (it is itself a retry).
+			let branchRetried = false;
+			if (branchRetryEnabled && !v.resolved && !resuming) {
+				snapshotWorkdir(workdir, join(outDir, `${task.id}.branch-fail.tar`));
+				const avoid = branchNotes[task.id];
+				const retryPrompt = `${task.prompt}\n\nThis is a branch retry: a previous attempt on this task failed verification.${avoid ? ` The failed approach, which you must not repeat: ${avoid}` : " Inspect the current state to see where it stopped."} The failed attempt's work is present in the working tree. Either repair it or take a different approach.`;
+				logger.info(
+					`${task.id} branch retry (${avoid ? "annotated" : "unannotated"})`,
+				);
+				run = await runHarness(
+					harness,
+					retryPrompt,
+					workdir,
+					resumeTimeoutS,
+					join(outDir, `${task.id}.branch-retry.log`),
+				);
+				v = verify(task.verify, workdir);
+				branchRetried = true;
+			}
 			const row = {
 				id: task.id,
 				difficulty: task.difficulty,
@@ -508,12 +742,18 @@ async function main(): Promise<void> {
 				resolved: v.resolved,
 				verifyDetail: v.detail,
 				timedOut: run.timedOut,
+				resumed: resuming,
+				branchRetried,
 				wallSeconds: Math.round(run.seconds * 10) / 10,
 				textEmissions: run.textEmissions,
+				silentRetries: run.silentRetries,
+				tokensIn: run.tokensIn,
+				tokensOut: run.tokensOut,
+				heldout: Boolean(task.heldout),
 			};
 			rows.push(row);
 			logger.info(
-				`${task.id} resolved=${v.resolved} wall=${row.wallSeconds}s textEmit=${row.textEmissions}`,
+				`${task.id} resolved=${v.resolved} wall=${row.wallSeconds}s textEmit=${row.textEmissions} silentRetry=${row.silentRetries} tokens=${row.tokensIn}/${row.tokensOut}`,
 			);
 		} catch (e) {
 			logger.error(`${task.id} failed: ${e}`);
@@ -523,7 +763,14 @@ async function main(): Promise<void> {
 		}
 	}
 	const resolvedCount = rows.filter((r) => r.resolved).length;
+	// Held-out breakdown (SWE-Bench Pro practice): reported separately so
+	// milestone claims can cite a score that never drove iteration.
+	const heldoutRows = rows.filter((r) => r.heldout);
+	const heldoutResolved = heldoutRows.filter((r) => r.resolved).length;
 	const emissionTotal = rows.reduce((s, r) => s + (r.textEmissions ?? 0), 0);
+	const silentRetryTotal = rows.reduce((s, r) => s + (r.silentRetries ?? 0), 0);
+	const tokensInTotal = rows.reduce((s, r) => s + (r.tokensIn ?? 0), 0);
+	const tokensOutTotal = rows.reduce((s, r) => s + (r.tokensOut ?? 0), 0);
 	const summary = {
 		harness,
 		model: process.env.BENCH_MODEL ?? "unset",
@@ -534,7 +781,15 @@ async function main(): Promise<void> {
 		resolveRate: rows.length
 			? Math.round((resolvedCount / rows.length) * 1000) / 1000
 			: 0,
+		heldoutTotal: heldoutRows.length,
+		heldoutResolved,
+		heldoutRate: heldoutRows.length
+			? Math.round((heldoutResolved / heldoutRows.length) * 1000) / 1000
+			: null,
 		textEmissions: emissionTotal,
+		silentRetries: silentRetryTotal,
+		tokensIn: tokensInTotal,
+		tokensOut: tokensOutTotal,
 		rows,
 	};
 	writeFileSync(
@@ -546,4 +801,6 @@ async function main(): Promise<void> {
 	);
 }
 
-main();
+if (import.meta.main) {
+	main();
+}

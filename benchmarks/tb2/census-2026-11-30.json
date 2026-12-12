@@ -1,0 +1,704 @@
+[
+ {
+  "task": "adaptive-rejection-sampler",
+  "allow_internet": "true",
+  "image": "alexgshaw/adaptive-rejection-sampler:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "bn-fit-modify",
+  "allow_internet": "true",
+  "image": "alexgshaw/bn-fit-modify:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "break-filter-js-from-html",
+  "allow_internet": "true",
+  "image": "alexgshaw/break-filter-js-from-html:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install",
+   "wget"
+  ]
+ },
+ {
+  "task": "build-cython-ext",
+  "allow_internet": "true",
+  "image": "alexgshaw/build-cython-ext:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "build-pmars",
+  "allow_internet": "true",
+  "image": "alexgshaw/build-pmars:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "build-pov-ray",
+  "allow_internet": "true",
+  "image": "alexgshaw/build-pov-ray:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "wget"
+  ]
+ },
+ {
+  "task": "caffe-cifar-10",
+  "allow_internet": "true",
+  "image": "alexgshaw/caffe-cifar-10:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "wget"
+  ]
+ },
+ {
+  "task": "cancel-async-tasks",
+  "allow_internet": "true",
+  "image": "alexgshaw/cancel-async-tasks:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "chess-best-move",
+  "allow_internet": "true",
+  "image": "alexgshaw/chess-best-move:20251031",
+  "net_hints": [
+   "curl"
+  ]
+ },
+ {
+  "task": "circuit-fibsqrt",
+  "allow_internet": "true",
+  "image": "alexgshaw/circuit-fibsqrt:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "cobol-modernization",
+  "allow_internet": "true",
+  "image": "alexgshaw/cobol-modernization:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "code-from-image",
+  "allow_internet": "true",
+  "image": "alexgshaw/code-from-image:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "compile-compcert",
+  "allow_internet": "true",
+  "image": "alexgshaw/compile-compcert:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "configure-git-webserver",
+  "allow_internet": "true",
+  "image": "alexgshaw/configure-git-webserver:20251031",
+  "net_hints": [
+   "curl"
+  ]
+ },
+ {
+  "task": "constraints-scheduling",
+  "allow_internet": "true",
+  "image": "alexgshaw/constraints-scheduling:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "count-dataset-tokens",
+  "allow_internet": "true",
+  "image": "alexgshaw/count-dataset-tokens:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "crack-7z-hash",
+  "allow_internet": "true",
+  "image": "alexgshaw/crack-7z-hash:20251031",
+  "net_hints": [
+   "apt-get install",
+   "git clone"
+  ]
+ },
+ {
+  "task": "custom-memory-heap-crash",
+  "allow_internet": "true",
+  "image": "alexgshaw/custom-memory-heap-crash:20251031",
+  "net_hints": [
+   "apt-get install",
+   "wget"
+  ]
+ },
+ {
+  "task": "db-wal-recovery",
+  "allow_internet": "true",
+  "image": "alexgshaw/db-wal-recovery:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "distribution-search",
+  "allow_internet": "true",
+  "image": "alexgshaw/distribution-search:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "dna-assembly",
+  "allow_internet": "true",
+  "image": "alexgshaw/dna-assembly:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "dna-insert",
+  "allow_internet": "true",
+  "image": "alexgshaw/dna-insert:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "extract-elf",
+  "allow_internet": "true",
+  "image": "alexgshaw/extract-elf:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "extract-moves-from-video",
+  "allow_internet": "true",
+  "image": "alexgshaw/extract-moves-from-video:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "feal-differential-cryptanalysis",
+  "allow_internet": "true",
+  "image": "alexgshaw/feal-differential-cryptanalysis:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "feal-linear-cryptanalysis",
+  "allow_internet": "true",
+  "image": "alexgshaw/feal-linear-cryptanalysis:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "filter-js-from-html",
+  "allow_internet": "true",
+  "image": "alexgshaw/filter-js-from-html:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "financial-document-processor",
+  "allow_internet": "true",
+  "image": "alexgshaw/financial-document-processor:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "fix-code-vulnerability",
+  "allow_internet": "true",
+  "image": "alexgshaw/fix-code-vulnerability:20251031",
+  "net_hints": [
+   "apt-get install",
+   "git clone",
+   "pip install"
+  ]
+ },
+ {
+  "task": "fix-git",
+  "allow_internet": "true",
+  "image": "alexgshaw/fix-git:20251031",
+  "net_hints": [
+   "apt-get install",
+   "git clone"
+  ]
+ },
+ {
+  "task": "fix-ocaml-gc",
+  "allow_internet": "true",
+  "image": "alexgshaw/fix-ocaml-gc:20251031",
+  "net_hints": [
+   "git clone"
+  ]
+ },
+ {
+  "task": "gcode-to-text",
+  "allow_internet": "true",
+  "image": "alexgshaw/gcode-to-text:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "git-leak-recovery",
+  "allow_internet": "true",
+  "image": "alexgshaw/git-leak-recovery:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "git-multibranch",
+  "allow_internet": "true",
+  "image": "alexgshaw/git-multibranch:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "gpt2-codegolf",
+  "allow_internet": "true",
+  "image": "alexgshaw/gpt2-codegolf:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "headless-terminal",
+  "allow_internet": "true",
+  "image": "alexgshaw/headless-terminal:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "hf-model-inference",
+  "allow_internet": "true",
+  "image": "alexgshaw/hf-model-inference:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "install-windows-3.11",
+  "allow_internet": "true",
+  "image": "alexgshaw/install-windows-3.11:20251031",
+  "net_hints": [
+   "apt-get install",
+   "wget"
+  ]
+ },
+ {
+  "task": "kv-store-grpc",
+  "allow_internet": "true",
+  "image": "alexgshaw/kv-store-grpc:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "large-scale-text-editing",
+  "allow_internet": "true",
+  "image": "alexgshaw/large-scale-text-editing:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "largest-eigenval",
+  "allow_internet": "true",
+  "image": "alexgshaw/largest-eigenval:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "llm-inference-batching-scheduler",
+  "allow_internet": "true",
+  "image": "alexgshaw/llm-inference-batching-scheduler:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "log-summary-date-ranges",
+  "allow_internet": "true",
+  "image": "alexgshaw/log-summary-date-ranges:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "mailman",
+  "allow_internet": "true",
+  "image": "alexgshaw/mailman:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "make-doom-for-mips",
+  "allow_internet": "true",
+  "image": "alexgshaw/make-doom-for-mips:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "git clone"
+  ]
+ },
+ {
+  "task": "make-mips-interpreter",
+  "allow_internet": "true",
+  "image": "alexgshaw/make-mips-interpreter:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "git clone"
+  ]
+ },
+ {
+  "task": "mcmc-sampling-stan",
+  "allow_internet": "true",
+  "image": "alexgshaw/mcmc-sampling-stan:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "merge-diff-arc-agi-task",
+  "allow_internet": "true",
+  "image": "alexgshaw/merge-diff-arc-agi-task:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "model-extraction-relu-logits",
+  "allow_internet": "true",
+  "image": "alexgshaw/model-extraction-relu-logits:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "modernize-scientific-stack",
+  "allow_internet": "true",
+  "image": "alexgshaw/modernize-scientific-stack:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "pip install",
+   "wget"
+  ]
+ },
+ {
+  "task": "mteb-leaderboard",
+  "allow_internet": "true",
+  "image": "alexgshaw/mteb-leaderboard:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install",
+   "wget"
+  ]
+ },
+ {
+  "task": "mteb-retrieve",
+  "allow_internet": "true",
+  "image": "alexgshaw/mteb-retrieve:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install",
+   "wget"
+  ]
+ },
+ {
+  "task": "multi-source-data-merger",
+  "allow_internet": "true",
+  "image": "alexgshaw/multi-source-data-merger:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "nginx-request-logging",
+  "allow_internet": "true",
+  "image": "alexgshaw/nginx-request-logging:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl",
+   "pip install"
+  ]
+ },
+ {
+  "task": "openssl-selfsigned-cert",
+  "allow_internet": "true",
+  "image": "alexgshaw/openssl-selfsigned-cert:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "overfull-hbox",
+  "allow_internet": "true",
+  "image": "alexgshaw/overfull-hbox:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "password-recovery",
+  "allow_internet": "true",
+  "image": "alexgshaw/password-recovery:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "path-tracing",
+  "allow_internet": "true",
+  "image": "alexgshaw/path-tracing:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "path-tracing-reverse",
+  "allow_internet": "true",
+  "image": "alexgshaw/path-tracing-reverse:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "polyglot-c-py",
+  "allow_internet": "true",
+  "image": "alexgshaw/polyglot-c-py:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "polyglot-rust-c",
+  "allow_internet": "true",
+  "image": "alexgshaw/polyglot-rust-c:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "portfolio-optimization",
+  "allow_internet": "true",
+  "image": "alexgshaw/portfolio-optimization:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "protein-assembly",
+  "allow_internet": "true",
+  "image": "alexgshaw/protein-assembly:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "prove-plus-comm",
+  "allow_internet": "true",
+  "image": "alexgshaw/prove-plus-comm:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "pypi-server",
+  "allow_internet": "true",
+  "image": "alexgshaw/pypi-server:20251031",
+  "net_hints": [
+   "curl",
+   "pip install"
+  ]
+ },
+ {
+  "task": "pytorch-model-cli",
+  "allow_internet": "true",
+  "image": "alexgshaw/pytorch-model-cli:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "pytorch-model-recovery",
+  "allow_internet": "true",
+  "image": "alexgshaw/pytorch-model-recovery:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "qemu-alpine-ssh",
+  "allow_internet": "true",
+  "image": "alexgshaw/qemu-alpine-ssh:20251031",
+  "net_hints": [
+   "apt-get install",
+   "wget"
+  ]
+ },
+ {
+  "task": "qemu-startup",
+  "allow_internet": "true",
+  "image": "alexgshaw/qemu-startup:20251031",
+  "net_hints": [
+   "apt-get install",
+   "wget"
+  ]
+ },
+ {
+  "task": "query-optimize",
+  "allow_internet": "true",
+  "image": "alexgshaw/query-optimize:20251031",
+  "net_hints": [
+   "apt-get install",
+   "curl"
+  ]
+ },
+ {
+  "task": "raman-fitting",
+  "allow_internet": "true",
+  "image": "alexgshaw/raman-fitting:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "regex-chess",
+  "allow_internet": "true",
+  "image": "alexgshaw/regex-chess:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "regex-log",
+  "allow_internet": "true",
+  "image": "alexgshaw/regex-log:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "reshard-c4-data",
+  "allow_internet": "true",
+  "image": "alexgshaw/reshard-c4-data:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "rstan-to-pystan",
+  "allow_internet": "true",
+  "image": "alexgshaw/rstan-to-pystan:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "sam-cell-seg",
+  "allow_internet": "true",
+  "image": "alexgshaw/sam-cell-seg:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "sanitize-git-repo",
+  "allow_internet": "true",
+  "image": "alexgshaw/sanitize-git-repo:20251031",
+  "net_hints": [
+   "apt-get install",
+   "git clone"
+  ]
+ },
+ {
+  "task": "schemelike-metacircular-eval",
+  "allow_internet": "true",
+  "image": "alexgshaw/schemelike-metacircular-eval:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "sparql-university",
+  "allow_internet": "true",
+  "image": "alexgshaw/sparql-university:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "sqlite-db-truncate",
+  "allow_internet": "true",
+  "image": "alexgshaw/sqlite-db-truncate:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "sqlite-with-gcov",
+  "allow_internet": "true",
+  "image": "alexgshaw/sqlite-with-gcov:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "torch-pipeline-parallelism",
+  "allow_internet": "true",
+  "image": "alexgshaw/torch-pipeline-parallelism:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "torch-tensor-parallelism",
+  "allow_internet": "true",
+  "image": "alexgshaw/torch-tensor-parallelism:20251031",
+  "net_hints": []
+ },
+ {
+  "task": "train-fasttext",
+  "allow_internet": "true",
+  "image": "alexgshaw/train-fasttext:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install",
+   "wget"
+  ]
+ },
+ {
+  "task": "tune-mjcf",
+  "allow_internet": "true",
+  "image": "alexgshaw/tune-mjcf:20251031",
+  "net_hints": [
+   "pip install"
+  ]
+ },
+ {
+  "task": "video-processing",
+  "allow_internet": "true",
+  "image": "alexgshaw/video-processing:20251031",
+  "net_hints": [
+   "apt-get install",
+   "pip install"
+  ]
+ },
+ {
+  "task": "vulnerable-secret",
+  "allow_internet": "true",
+  "image": "alexgshaw/vulnerable-secret:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "winning-avg-corewars",
+  "allow_internet": "true",
+  "image": "alexgshaw/winning-avg-corewars:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ },
+ {
+  "task": "write-compressor",
+  "allow_internet": "true",
+  "image": "alexgshaw/write-compressor:20251031",
+  "net_hints": [
+   "apt-get install"
+  ]
+ }
+]
