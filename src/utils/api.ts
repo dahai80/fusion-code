@@ -279,7 +279,7 @@ function logStripOnce(stripped: string[]): void {
 
 /**
  * Log stats about first block for analyzing prefix matching config
- * (see https://console.statsig.com/4aF3Ewatb6xPVpCwxb5nA3/dynamic_configs/claude_cli_system_prompt_prefixes)
+ * (upstream: statsig dynamic-config "claude_cli_system_prompt_prefixes", machinery removed in this fork)
  */
 export function logAPIPrefix(systemPrompt: SystemPrompt): void {
 	const [firstSyspromptBlock] = splitSysPromptPrefix(systemPrompt);
@@ -298,7 +298,7 @@ export function logAPIPrefix(systemPrompt: SystemPrompt): void {
 
 /**
  * Split system prompt blocks by content type for API matching and cache control.
- * See https://console.statsig.com/4aF3Ewatb6xPVpCwxb5nA3/dynamic_configs/claude_cli_system_prompt_prefixes
+ * Upstream reference: statsig dynamic-config "claude_cli_system_prompt_prefixes" (removed here)
  *
  * Behavior depends on feature flags and options:
  *
@@ -552,7 +552,7 @@ export async function logContextMetrics(
 
 	logEvent("fusion_context_size", {
 		git_status_size: gitStatusSize,
-		claude_md_size: fusionMdSize,
+		fusion_md_size: fusionMdSize,
 		total_context_size: totalContextSize,
 		project_file_count_rounded: fileCount,
 		mcp_tools_count: mcpToolsCount,

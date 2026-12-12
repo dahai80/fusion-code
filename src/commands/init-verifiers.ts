@@ -162,7 +162,7 @@ Based on the areas detected in Phase 1, you may need to create multiple verifier
 
 ## Phase 4: Generate Verifier Skill
 
-**All verifier skills are created in the project root's \`.fusion-code/skills/\` directory.** This ensures they are automatically loaded when Claude runs in the project.
+**All verifier skills are created in the project root's \`.fusion-code/skills/\` directory.** This ensures they are automatically loaded when Fusion Code runs in the project.
 
 Write the skill file to \`.fusion-code/skills/<verifier-name>/SKILL.md\`.
 

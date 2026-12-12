@@ -168,8 +168,8 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
 				<Box flexDirection="column" marginLeft={3}>
 					<Text color="warning">
 						· Trying to use{" "}
-						{authTokenInfo.source === "claude.ai"
-							? "claude.ai"
+						{authTokenInfo.source === "fusion.ai"
+							? "fusion.ai"
 							: authTokenInfo.source}
 						?{" "}
 						{apiKeySource === "FUSION_CLIENT_KEY"
@@ -180,7 +180,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
 					</Text>
 					<Text color="warning">
 						· Trying to use {apiKeySource}?{" "}
-						{authTokenInfo.source === "claude.ai"
+						{authTokenInfo.source === "fusion.ai"
 							? "fusion-code /logout to sign out of claude.ai."
 							: `Unset the ${authTokenInfo.source} environment variable.`}
 					</Text>

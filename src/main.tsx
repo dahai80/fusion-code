@@ -4405,7 +4405,7 @@ async function logFusionInit({
 	try {
 		logEvent("fusion_init", {
 			entrypoint:
-				"claude" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+				"fusion-code" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 			hasInitialPrompt,
 			hasStdin,
 			verbose,

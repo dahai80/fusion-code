@@ -396,7 +396,7 @@ export const SettingsSchema = lazySchema(() =>
 				.record(z.string(), z.string())
 				.optional()
 				.describe(
-					'Override mapping from Anthropic model ID (e.g. "claude-opus-4-6") to provider-specific ' +
+					'Override mapping from model ID (e.g. "claude-opus-4-6") to provider-specific ' +
 						"model ID (e.g. a Foundry deployment name). Typically set in managed settings by " +
 						"enterprise administrators.",
 				),
@@ -875,7 +875,7 @@ export const SettingsSchema = lazySchema(() =>
 							.string()
 							.optional()
 							.describe(
-								"Display name for the assistant, shown in the claude.ai session list",
+								"Display name for the assistant, shown in the remote session list",
 							),
 					}
 				: {}),
@@ -909,7 +909,7 @@ export const SettingsSchema = lazySchema(() =>
 				.optional()
 				.describe(
 					"Teams/Enterprise allowlist of channel plugins. When set, " +
-						"replaces the default Anthropic allowlist — admins decide which " +
+						"replaces the default allowlist — admins decide which " +
 						"plugins may push inbound messages. Undefined falls back to the default. " +
 						"Requires channelsEnabled: true.",
 				),

@@ -2,12 +2,12 @@ import figures from "figures";
 import { logError } from "src/utils/log.js";
 import { callIdeRpc } from "../services/mcp/client.js";
 import type { MCPServerConnection } from "../services/mcp/types.js";
-import { ClaudeError } from "../utils/errors.js";
+import { FusionCodeError } from "../utils/errors.js";
 import { normalizePathForComparison, pathsEqual } from "../utils/file.js";
 import { getConnectedIdeClient } from "../utils/ide.js";
 import { jsonParse } from "../utils/slowOperations.js";
 
-class DiagnosticsTrackingError extends ClaudeError {}
+class DiagnosticsTrackingError extends FusionCodeError {}
 
 const MAX_DIAGNOSTICS_SUMMARY_CHARS = 4000;
 
@@ -233,13 +233,13 @@ export class DiagnosticTrackingService {
 			const baselineDiagnostics = this.baseline.get(normalizedPath) || [];
 
 			// Get the _fusion_fs_right file if it exists
-			const claudeFsRightFile =
+			const fsRightFile =
 				diagnosticsForClaudeFsRightUrisWithBaselinesMap.get(normalizedPath);
 
 			// Determine which file to use based on the state of right file diagnostics
 			let fileToUse = file;
 
-			if (claudeFsRightFile) {
+			if (fsRightFile) {
 				const previousRightDiagnostics =
 					this.rightFileDiagnosticsState.get(normalizedPath);
 
@@ -250,16 +250,16 @@ export class DiagnosticTrackingService {
 					!previousRightDiagnostics ||
 					!this.areDiagnosticArraysEqual(
 						previousRightDiagnostics,
-						claudeFsRightFile.diagnostics,
+						fsRightFile.diagnostics,
 					)
 				) {
-					fileToUse = claudeFsRightFile;
+					fileToUse = fsRightFile;
 				}
 
 				// Update our tracking of right file diagnostics
 				this.rightFileDiagnosticsState.set(
 					normalizedPath,
-					claudeFsRightFile.diagnostics,
+					fsRightFile.diagnostics,
 				);
 			}
 

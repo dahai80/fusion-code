@@ -1,6 +1,6 @@
 /**
  * Utilities for managing shell configuration files (like .bashrc, .zshrc)
- * Used for managing claude aliases and PATH entries
+ * Used for managing legacy upstream `claude` aliases and PATH entries
  */
 
 import { open, readFile, stat } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { getFusionConfigHomeDir } from "./envUtils.js";
 import { isFsInaccessible } from "./errors.js";
 
-export const CLAUDE_ALIAS_REGEX = /^\s*alias\s+claude\s*=/;
+export const LEGACY_ALIAS_REGEX = /^\s*alias\s+claude\s*=/;
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -37,19 +37,19 @@ export function getShellConfigPaths(
 }
 
 /**
- * Filter out installer-created claude aliases from an array of lines
- * Only removes aliases pointing to $HOME/.fusion-code/local/claude
+ * Filter out installer-created legacy `claude` aliases from an array of lines
+ * Only removes aliases pointing at the legacy upstream install path
  * Preserves custom user aliases that point to other locations
  * Returns the filtered lines and whether our default installer alias was found
  */
-export function filterClaudeAliases(lines: string[]): {
+export function filterLegacyAliases(lines: string[]): {
 	filtered: string[];
 	hadAlias: boolean;
 } {
 	let hadAlias = false;
 	const filtered = lines.filter((line) => {
-		// Check if this is a claude alias
-		if (CLAUDE_ALIAS_REGEX.test(line)) {
+		// Check if this is a legacy claude alias (upstream installer)
+		if (LEGACY_ALIAS_REGEX.test(line)) {
 			// Extract the alias target - handle spaces, quotes, and various formats
 			// First try with quotes
 			let match = line.match(/alias\s+claude\s*=\s*["']([^"']+)["']/);
@@ -118,7 +118,7 @@ export async function writeFileLines(
  * Returns the alias target if found, null otherwise
  * @param options Optional overrides for testing (env, homedir)
  */
-export async function findClaudeAlias(
+export async function findLegacyAlias(
 	options?: ShellConfigOptions,
 ): Promise<string | null> {
 	const configs = getShellConfigPaths(options);
@@ -128,7 +128,7 @@ export async function findClaudeAlias(
 		if (!lines) continue;
 
 		for (const line of lines) {
-			if (CLAUDE_ALIAS_REGEX.test(line)) {
+			if (LEGACY_ALIAS_REGEX.test(line)) {
 				// Extract the alias target
 				const match = line.match(/alias\s+claude=["']?([^"'\s]+)/);
 				if (match?.[1]) {
@@ -146,10 +146,10 @@ export async function findClaudeAlias(
  * Returns the alias target if valid, null otherwise
  * @param options Optional overrides for testing (env, homedir)
  */
-export async function findValidClaudeAlias(
+export async function findValidLegacyAlias(
 	options?: ShellConfigOptions,
 ): Promise<string | null> {
-	const aliasTarget = await findClaudeAlias(options);
+	const aliasTarget = await findLegacyAlias(options);
 	if (!aliasTarget) return null;
 
 	const home = options?.homedir ?? osHomedir();

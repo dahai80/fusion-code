@@ -304,7 +304,7 @@ export function isToolSearchEnabledOptimistic(): boolean {
 		if (!loggedOptimistic) {
 			loggedOptimistic = true;
 			logForDebugging(
-				`[ToolSearch:optimistic] disabled: FUSION_BASE_URL=${process.env.FUSION_BASE_URL} is not a first-party Anthropic host. Set ENABLE_TOOL_SEARCH=true (or auto / auto:N) if your proxy forwards tool_reference blocks.`,
+				`[ToolSearch:optimistic] disabled: FUSION_BASE_URL=${process.env.FUSION_BASE_URL} is not a first-party host. Set ENABLE_TOOL_SEARCH=true (or auto / auto:N) if your proxy forwards tool_reference blocks.`,
 			);
 		}
 		return false;
@@ -419,7 +419,7 @@ export async function isToolSearchEnabled(
 	if (!modelSupportsToolReference(model)) {
 		logForDebugging(
 			`Tool search disabled for model '${model}': model does not support tool_reference blocks. ` +
-				`This feature is only available on Claude Sonnet 4+, Opus 4+, and newer models.`,
+				`This feature is only available on Sonnet 4+, Opus 4+, and newer models.`,
 		);
 		logModeDecision(false, "standard", "model_unsupported");
 		return false;

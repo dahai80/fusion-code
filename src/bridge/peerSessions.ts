@@ -1,6 +1,6 @@
 // log: stub for TS2307 — peerSessions feature-gated module
 
-export type InterClaudeMessageResult = {
+export type InterAgentMessageResult = {
 	ok: boolean;
 	error?: string;
 };
@@ -8,7 +8,7 @@ export type InterClaudeMessageResult = {
 export async function postInterFusionMessage(
 	_to: string,
 	_message: unknown,
-): Promise<InterClaudeMessageResult> {
+): Promise<InterAgentMessageResult> {
 	// log: stub — no-op in non-internal builds
 	return { ok: false, error: "peerSessions not available" };
 }

@@ -578,7 +578,7 @@ function resolveOptionModel(value?: string): string | undefined {
 function EffortLevelIndicator(t0) {
 	const $ = _c(5);
 	const { effort } = t0;
-	const t1 = effort ? "claude" : "subtle";
+	const t1 = effort ? "brand" : "subtle";
 	const t2 = effort ?? "low";
 	let t3;
 	if ($[0] !== t2) {
