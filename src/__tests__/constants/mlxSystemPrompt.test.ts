@@ -80,8 +80,8 @@ mock.module("../../tools/FileWriteTool/prompt.js", () => ({
 }));
 mock.module("../../tools/FileEditTool/constants.js", () => ({
 	FILE_EDIT_TOOL_NAME: "Edit",
-	CLAUDE_FOLDER_PERMISSION_PATTERN: "/.fusion-code/**",
-	GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN: "~/.fusion-code/**",
+	FUSION_FOLDER_PERMISSION_PATTERN: "/.fusion-code/**",
+	GLOBAL_FUSION_FOLDER_PERMISSION_PATTERN: "~/.fusion-code/**",
 	FILE_UNEXPECTEDLY_MODIFIED_ERROR: "",
 }));
 mock.module("../../tools/GlobTool/prompt.js", () => ({

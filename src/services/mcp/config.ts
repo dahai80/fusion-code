@@ -38,7 +38,6 @@ import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	logEvent,
 } from "../analytics/index.js";
-import { fetchFusionAIMcpConfigsIfEligible } from "./fusionai.js";
 import { expandEnvVarsInString } from "./envExpansion.js";
 import {
 	type ConfigScope,
@@ -193,7 +192,7 @@ export function unwrapCcrProxyUrl(url: string): string {
 /**
  * Compute a dedup signature for an MCP server config.
  * Two configs with the same signature are considered "the same server" for
- * plugin deduplication. Ignores env (plugins always inject CLAUDE_PLUGIN_ROOT)
+ * plugin deduplication. Ignores env (plugins always inject FUSION_PLUGIN_ROOT)
  * and headers (same URL = same server regardless of auth).
  * Returns null only for configs with neither command nor url (sdk type).
  */
@@ -258,50 +257,6 @@ export function dedupPluginMcpServers(
 			continue;
 		}
 		seenPluginSigs.set(sig, name);
-		servers[name] = config;
-	}
-	return { servers, suppressed };
-}
-
-/**
- * Filter claude.ai connectors, dropping any whose signature matches an enabled
- * manually-configured server. Manual wins: a user who wrote .mcp.json or ran
- * `fusion-code mcp add` expressed higher intent than a connector toggled in the web UI.
- *
- * Connector keys are `claude.ai <DisplayName>` so they never key-collide with
- * manual servers in the merge — this content-based check catches the case where
- * both point at the same underlying URL (e.g. `mcp__slack__*` and
- * `mcp__claude_ai_Slack__*` both hitting mcp.slack.com, ~600 chars/turn wasted).
- *
- * Only enabled manual servers count as dedup targets — a disabled manual server
- * mustn't suppress its connector twin, or neither runs.
- */
-export function dedupFusionAiMcpServers(
-	fusionAiServers: Record<string, ScopedMcpServerConfig>,
-	manualServers: Record<string, ScopedMcpServerConfig>,
-): {
-	servers: Record<string, ScopedMcpServerConfig>;
-	suppressed: Array<{ name: string; duplicateOf: string }>;
-} {
-	const manualSigs = new Map<string, string>();
-	for (const [name, config] of Object.entries(manualServers)) {
-		if (isMcpServerDisabled(name)) continue;
-		const sig = getMcpServerSignature(config);
-		if (sig && !manualSigs.has(sig)) manualSigs.set(sig, name);
-	}
-
-	const servers: Record<string, ScopedMcpServerConfig> = {};
-	const suppressed: Array<{ name: string; duplicateOf: string }> = [];
-	for (const [name, config] of Object.entries(fusionAiServers)) {
-		const sig = getMcpServerSignature(config);
-		const manualDup = sig !== null ? manualSigs.get(sig) : undefined;
-		if (manualDup !== undefined) {
-			logForDebugging(
-				`Suppressing claude.ai connector "${name}": duplicates manually-configured "${manualDup}"`,
-			);
-			suppressed.push({ name, duplicateOf: manualDup });
-			continue;
-		}
 		servers[name] = config;
 	}
 	return { servers, suppressed };
@@ -1061,16 +1016,12 @@ export function getMcpConfigByName(name: string): ScopedMcpServerConfig | null {
  * Get Fusion-Code MCP configurations (excludes claude.ai servers from the
  * returned set — they're fetched separately and merged by callers).
  * This is fast: only local file reads; no awaited network calls on the
- * critical path. The optional extraDedupTargets promise (e.g. the in-flight
  * claude.ai connector fetch) is awaited only after loadAllPluginsCacheOnly() completes,
  * so the two overlap rather than serialize.
  * @returns Fusion-Code server configurations with appropriate scopes
  */
 export async function getFusionCodeMcpConfigs(
 	dynamicServers: Record<string, ScopedMcpServerConfig> = {},
-	extraDedupTargets: Promise<
-		Record<string, ScopedMcpServerConfig>
-	> = Promise.resolve({}),
 ): Promise<{
 	servers: Record<string, ScopedMcpServerConfig>;
 	errors: PluginError[];
@@ -1176,14 +1127,12 @@ export async function getFusionCodeMcpConfigs(
 	// Only servers that will actually connect are valid dedup targets — a
 	// disabled manual server mustn't suppress a plugin server, or neither runs
 	// (manual is skipped by name at connection time; plugin was removed here).
-	const extraTargets = await extraDedupTargets;
 	const enabledManualServers: Record<string, ScopedMcpServerConfig> = {};
 	for (const [name, config] of Object.entries({
 		...userServers,
 		...approvedProjectServers,
 		...localServers,
 		...dynamicServers,
-		...extraTargets,
 	})) {
 		if (
 			!isMcpServerDisabled(name) &&
@@ -1272,34 +1221,11 @@ export async function getAllMcpConfigs(): Promise<{
 	servers: Record<string, ScopedMcpServerConfig>;
 	errors: PluginError[];
 }> {
-	// In enterprise mode, don't load claude.ai servers (enterprise has exclusive control)
-	if (doesEnterpriseMcpConfigExist()) {
-		return getFusionCodeMcpConfigs();
-	}
-
-	// Kick off the claude.ai fetch before getFusionCodeMcpConfigs so it overlaps
-	// with loadAllPluginsCacheOnly() inside. Memoized — the awaited call below is a cache hit.
-	const fusionaiPromise = fetchFusionAIMcpConfigsIfEligible();
-	const { servers: fusionCodeServers, errors } = await getFusionCodeMcpConfigs(
-		{},
-		fusionaiPromise,
-	);
-	const { allowed: fusionaiMcpServers } = filterMcpServersByPolicy(
-		(await fusionaiPromise) as Record<string, ScopedMcpServerConfig>,
-	);
-
-	// Suppress claude.ai connectors that duplicate an enabled manual server.
-	// Keys never collide (`slack` vs `claude.ai Slack`) so the merge below
-	// won't catch this — need content-based dedup by URL signature.
-	const { servers: dedupedFusionAi } = dedupFusionAiMcpServers(
-		fusionaiMcpServers,
-		fusionCodeServers,
-	);
-
-	// Merge with claude.ai having lowest precedence
-	const servers = Object.assign({}, dedupedFusionAi, fusionCodeServers);
-
-	return { servers, errors };
+	// claude.ai MCP connectors removed with the cloud account stack — all
+	// scopes are local (enterprise exclusive mode is handled inside
+	// getFusionCodeMcpConfigs). Kept as a separate entry point because
+	// callers want the slower full sweep (getAll* semantics).
+	return getFusionCodeMcpConfigs();
 }
 
 /**

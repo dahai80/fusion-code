@@ -13,7 +13,7 @@ const UIPRO_SKILL_DIR = join(
 	"skills",
 	"ui-ux-pro-max",
 );
-const UIPRO_CLAUDE_DIR = join(
+const UIPRO_CONFIG_DIR = join(
 	process.env.HOME || "",
 	".fusion-code",
 	"skills",
@@ -30,12 +30,12 @@ export function isUiproInstalled(): boolean {
 }
 
 function installFromFusionDir(): boolean {
-	if (!existsSync(join(UIPRO_CLAUDE_DIR, "SKILL.md"))) return false;
+	if (!existsSync(join(UIPRO_CONFIG_DIR, "SKILL.md"))) return false;
 	try {
 		mkdirSync(UIPRO_SKILL_DIR, { recursive: true });
-		cpSync(UIPRO_CLAUDE_DIR, UIPRO_SKILL_DIR, { recursive: true });
+		cpSync(UIPRO_CONFIG_DIR, UIPRO_SKILL_DIR, { recursive: true });
 		logForDebugging(
-			`[Plugin:uipro] copied from ${UIPRO_CLAUDE_DIR} to ${UIPRO_SKILL_DIR}`,
+			`[Plugin:uipro] copied from ${UIPRO_CONFIG_DIR} to ${UIPRO_SKILL_DIR}`,
 		);
 		return true;
 	} catch (e) {

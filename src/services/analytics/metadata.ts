@@ -715,8 +715,8 @@ export async function getEventMetadata(
 		...(process.env.FUSION_CODE_ENTRYPOINT && {
 			entrypoint: process.env.FUSION_CODE_ENTRYPOINT,
 		}),
-		...(process.env.CLAUDE_AGENT_SDK_VERSION && {
-			agentSdkVersion: process.env.CLAUDE_AGENT_SDK_VERSION,
+		...(process.env.FUSION_AGENT_SDK_VERSION && {
+			agentSdkVersion: process.env.FUSION_AGENT_SDK_VERSION,
 		}),
 		isInteractive: String(getIsInteractive()),
 		clientType: getClientType(),

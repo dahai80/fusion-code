@@ -1088,7 +1088,7 @@ async function executeRemoteSkill(
 	const { content: bodyContent } = parseFrontmatter(content, skillPath);
 
 	// Inject base directory header + ${FUSION_SKILL_DIR}/${FUSION_SESSION_ID}
-	// (legacy ${CLAUDE_SKILL_DIR}/${CLAUDE_SESSION_ID} aliases also substituted)
+	// (legacy ${FUSION_SKILL_DIR}/${FUSION_SESSION_ID} aliases also substituted)
 	// substitution (matches loadSkillsDir.ts) so the model can resolve relative
 	// refs like ./schemas/foo.json against the cache dir.
 	const skillDir = dirname(skillPath);
@@ -1097,14 +1097,14 @@ async function executeRemoteSkill(
 	let finalContent = `Base directory for this skill: ${normalizedDir}\n\n${bodyContent}`;
 	finalContent = finalContent.replace(/\$\{FUSION_SKILL_DIR\}/g, normalizedDir);
 	// Legacy upstream token alias.
-	finalContent = finalContent.replace(/\$\{CLAUDE_SKILL_DIR\}/g, normalizedDir);
+	finalContent = finalContent.replace(/\$\{FUSION_SKILL_DIR\}/g, normalizedDir);
 	finalContent = finalContent.replace(
 		/\$\{FUSION_SESSION_ID\}/g,
 		getSessionId(),
 	);
 	// Legacy upstream token alias.
 	finalContent = finalContent.replace(
-		/\$\{CLAUDE_SESSION_ID\}/g,
+		/\$\{FUSION_SESSION_ID\}/g,
 		getSessionId(),
 	);
 

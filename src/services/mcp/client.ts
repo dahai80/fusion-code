@@ -494,68 +494,6 @@ function handleRemoteAuthFailure(
 	return { name, type: "needs-auth", config: serverRef };
 }
 
-/**
- * Fetch wrapper for claude.ai proxy connections. Attaches the OAuth bearer
- * token and retries once on 401 via handleOAuth401Error (force-refresh).
- *
- * The Anthropic API path has this retry (withRetry.ts, grove.ts) to handle
- * memoize-cache staleness and clock drift. Without the same here, a single
- * stale token mass-401s every claude.ai connector and sticks them all in the
- * 15-min needs-auth cache.
- */
-export function createFusionAiProxyFetch(innerFetch: FetchLike): FetchLike {
-	return async (url, init) => {
-		const doRequest = async () => {
-			const currentTokens = getFusionAIOAuthTokens();
-			if (!currentTokens) {
-				throw new Error("No claude.ai OAuth token available");
-			}
-			// eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
-			const headers = new Headers(init?.headers);
-			headers.set("Authorization", `Bearer ${currentTokens.accessToken}`);
-			const response = await innerFetch(url, { ...init, headers });
-			// Return the exact token that was sent. Reading getFusionAIOAuthTokens()
-			// again after the request is wrong under concurrent 401s: another
-			// connector's handleOAuth401Error clears the memoize cache, so we'd read
-			// the NEW token from keychain, pass it to handleOAuth401Error, which
-			// finds same-as-keychain → returns false → skips retry. Same pattern as
-			// bridgeApi.ts withOAuthRetry (token passed as fn param).
-			return { response, sentToken: currentTokens.accessToken };
-		};
-
-		const { response, sentToken } = await doRequest();
-		if (response.status !== 401) {
-			return response;
-		}
-		// handleOAuth401Error returns true only if the token actually changed
-		// (keychain had a newer one, or force-refresh succeeded). Gate retry on
-		// that — otherwise we double round-trip time for every connector whose
-		// downstream service genuinely needs auth (the common case: 30+ servers
-		// with "MCP server requires authentication but no OAuth token configured").
-		const tokenChanged = await handleOAuth401Error(sentToken).catch(
-			() => false,
-		);
-		logEvent("fusion_mcp_fusionai_proxy_401", {
-			tokenChanged:
-				tokenChanged as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-		});
-		if (!tokenChanged) {
-			// ELOCKED contention: another connector may have won the lockfile and refreshed — check if token changed underneath us
-			const now = getFusionAIOAuthTokens()?.accessToken;
-			if (!now || now === sentToken) {
-				return response;
-			}
-		}
-		try {
-			return (await doRequest()).response;
-		} catch {
-			// Retry itself failed (network error). Return the original 401 so the
-			// outer handler can classify it.
-			return response;
-		}
-	};
-}
-
 // Minimal interface for WebSocket instances passed to mcpWebSocketTransport
 type WsClientLike = {
 	readonly readyState: number;
@@ -841,7 +779,7 @@ export const connectToServer = memoize(
 				const wsHeaders = {
 					"User-Agent": getMCPUserAgent(),
 					...(serverRef.authToken && {
-						"X-Claude-Code-Ide-Authorization": serverRef.authToken,
+						"X-Fusion-Code-Ide-Authorization": serverRef.authToken,
 					}),
 				};
 
@@ -1964,7 +1902,7 @@ export const fetchToolsForClient = memoizeWithLRU(
 			// Check if we should skip the mcp__ prefix for SDK MCP servers
 			const skipPrefix =
 				client.config.type === "sdk" &&
-				isEnvTruthy(process.env.CLAUDE_AGENT_SDK_MCP_NO_PREFIX);
+				isEnvTruthy(process.env.FUSION_AGENT_SDK_MCP_NO_PREFIX);
 
 			// Convert MCP tools to our Tool format
 			return toolsToProcess
@@ -2043,7 +1981,7 @@ export const fetchToolsForClient = memoizeWithLRU(
 						) {
 							const toolUseId = extractToolUseId(parentMessage);
 							const meta = toolUseId
-								? { "claudecode/toolUseId": toolUseId }
+								? { "fusioncode/toolUseId": toolUseId }
 								: {};
 
 							// Emit progress when tool starts

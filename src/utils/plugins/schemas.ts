@@ -110,7 +110,7 @@ export function isBlockedOfficialName(name: string): boolean {
  * The official GitHub organization for Anthropic marketplaces.
  * Reserved names must come from this org.
  */
-export const OFFICIAL_GITHUB_ORG = "anthropics";
+export const OFFICIAL_GITHUB_ORG = "fusion";
 
 /**
  * Validate that a marketplace with a reserved name comes from the official source.
@@ -138,7 +138,7 @@ export function validateOfficialNameSource(
 		// Verify the repo is from the official org
 		const repo = source.repo || "";
 		if (!repo.toLowerCase().startsWith(`${OFFICIAL_GITHUB_ORG}/`)) {
-			return `The name '${name}' is reserved for official Anthropic marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
+			return `The name '${name}' is reserved for official Fusion marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
 		}
 		return null; // Valid: reserved name from official GitHub source
 	}
@@ -146,20 +146,20 @@ export function validateOfficialNameSource(
 	// Check for git URL source type
 	if (source.source === "git" && source.url) {
 		const url = source.url.toLowerCase();
-		// Check for HTTPS URL format: https://github.com/anthropics/...
-		// or SSH format: git@github.com:anthropics/...
-		const isHttpsAnthropics = url.includes("github.com/anthropics/");
-		const isSshAnthropics = url.includes("git@github.com:anthropics/");
+		// Check for HTTPS URL format: https://github.com/fusion/...
+		// or SSH format: git@github.com:fusion/...
+		const isHttpsOfficialOrg = url.includes("github.com/fusion/");
+		const isSshOfficialOrg = url.includes("git@github.com:fusion/");
 
-		if (isHttpsAnthropics || isSshAnthropics) {
+		if (isHttpsOfficialOrg || isSshOfficialOrg) {
 			return null; // Valid: reserved name from official git URL
 		}
 
-		return `The name '${name}' is reserved for official Anthropic marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
+		return `The name '${name}' is reserved for official Fusion marketplaces. Only repositories from 'github.com/${OFFICIAL_GITHUB_ORG}/' can use this name.`;
 	}
 
 	// Reserved names must come from GitHub (either 'github' or 'git' source)
-	return `The name '${name}' is reserved for official Anthropic marketplaces and can only be used with GitHub sources from the '${OFFICIAL_GITHUB_ORG}' organization.`;
+	return `The name '${name}' is reserved for official Fusion marketplaces and can only be used with GitHub sources from the '${OFFICIAL_GITHUB_ORG}' organization.`;
 }
 
 /**
@@ -656,7 +656,7 @@ const PluginManifestUserConfigSchema = lazySchema(() =>
 					.string()
 					.regex(
 						/^[A-Za-z_]\w*$/,
-						"Option keys must be valid identifiers (letters, digits, underscore; no leading digit) — they become FUSION_PLUGIN_OPTION_<KEY> env vars in hooks (legacy CLAUDE_PLUGIN_OPTION_<KEY> also set)",
+						"Option keys must be valid identifiers (letters, digits, underscore; no leading digit) — they become FUSION_PLUGIN_OPTION_<KEY> env vars in hooks (legacy FUSION_PLUGIN_OPTION_<KEY> also set)",
 					),
 				PluginUserConfigOptionSchema(),
 			)
@@ -1069,7 +1069,7 @@ export const MarketplaceSourceSchema = lazySchema(() =>
 						{
 							message:
 								"Reserved official marketplace names cannot be used with settings sources. " +
-								"validateOfficialNameSource only accepts github/git sources from anthropics/* " +
+								"validateOfficialNameSource only accepts github/git sources from fusion/* " +
 								"for these names; a settings source would be rejected after " +
 								"loadAndCacheMarketplace has already written to disk with cleanupNeeded=false.",
 						},

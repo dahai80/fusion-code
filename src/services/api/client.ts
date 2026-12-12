@@ -69,16 +69,16 @@ export async function getAnthropicClient({
 		`${model ?? "(no-model)"} isFusionMlx=${isFusionMlxProvider(model)}`,
 	);
 	const remoteSessionId = process.env.FUSION_CODE_REMOTE_SESSION_ID;
-	const clientApp = process.env.CLAUDE_AGENT_SDK_CLIENT_APP;
+	const clientApp = process.env.FUSION_AGENT_SDK_CLIENT_APP;
 	const customHeaders = getCustomHeaders();
 	const defaultHeaders: { [key: string]: string } = {
 		"x-app": "cli",
 		"User-Agent": getUserAgent(),
-		"X-Claude-Code-Session-Id": getSessionId(),
+		"X-Fusion-Code-Session-Id": getSessionId(),
 		...customHeaders,
-		...(containerId ? { "x-claude-remote-container-id": containerId } : {}),
+		...(containerId ? { "x-fusion-remote-container-id": containerId } : {}),
 		...(remoteSessionId
-			? { "x-claude-remote-session-id": remoteSessionId }
+			? { "x-fusion-remote-session-id": remoteSessionId }
 			: {}),
 		// SDK consumers can identify their app/library for backend analytics
 		...(clientApp ? { "x-client-app": clientApp } : {}),

@@ -1525,7 +1525,7 @@ export function checkEditableInternalPath(
 	// sides handles the macOS /tmp → /private/tmp case where the config dir
 	// lives under a symlinked root.
 	if (feature("TEMPLATES")) {
-		const jobDir = process.env.CLAUDE_JOB_DIR;
+		const jobDir = process.env.FUSION_JOB_DIR;
 		if (jobDir) {
 			const jobsRoot = join(getFusionConfigHomeDir(), "jobs");
 			const jobDirForms = getPathsForPermissionCheck(jobDir).map(normalize);

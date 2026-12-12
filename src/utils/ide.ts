@@ -847,8 +847,8 @@ export function hasAccessToIDEExtensionDiffFeature(
 
 const EXTENSION_ID =
 	process.env.USER_TYPE === "ant"
-		? "anthropic.fusion-code-code-internal"
-		: "anthropic.fusion-code-code";
+		? "fusion.fusion-code-internal"
+		: "fusion.fusion-code";
 
 export async function isIDEExtensionInstalled(
 	ideType: IdeType,
@@ -889,7 +889,7 @@ async function installIDEExtension(ideType: IdeType): Promise<string | null> {
 				await sleep(500);
 				const result = await execFileNoThrowWithCwd(
 					command,
-					["--force", "--install-extension", "anthropic.fusion-code-code"],
+					["--force", "--install-extension", "fusion.fusion-code"],
 					{
 						env: getInstallationEnv(),
 					},
@@ -939,7 +939,7 @@ async function getInstalledVSCodeExtensionVersion(
 	const lines = stdout?.split("\n") || [];
 	for (const line of lines) {
 		const [extensionId, version] = line.split("@");
-		if (extensionId === "anthropic.fusion-code-code" && version) {
+		if (extensionId === "fusion.fusion-code" && version) {
 			return version;
 		}
 	}

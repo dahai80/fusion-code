@@ -310,13 +310,13 @@ export function getUnconfiguredOptions(
 }
 
 /**
- * Substitute ${CLAUDE_PLUGIN_ROOT} and ${CLAUDE_PLUGIN_DATA} with their paths.
+ * Substitute ${FUSION_PLUGIN_ROOT} and ${FUSION_PLUGIN_DATA} with their paths.
  * On Windows, normalizes backslashes to forward slashes so shell commands
  * don't interpret them as escape characters.
  *
- * ${FUSION_PLUGIN_ROOT} (legacy alias ${CLAUDE_PLUGIN_ROOT}) — version-scoped
+ * ${FUSION_PLUGIN_ROOT} (legacy alias ${FUSION_PLUGIN_ROOT}) — version-scoped
  * install dir (recreated on update)
- * ${FUSION_PLUGIN_DATA} (legacy alias ${CLAUDE_PLUGIN_DATA}) — persistent state
+ * ${FUSION_PLUGIN_DATA} (legacy alias ${FUSION_PLUGIN_DATA}) — persistent state
  * dir (survives updates)
  *
  * Both patterns use the function-replacement form of .replace(): ROOT so
@@ -335,16 +335,16 @@ export function substitutePluginVariables(
 		normalize(plugin.path),
 	);
 	// Legacy upstream manifest alias — kept for plugin-format compat.
-	out = out.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, () => normalize(plugin.path));
+	out = out.replace(/\$\{FUSION_PLUGIN_ROOT\}/g, () => normalize(plugin.path));
 	// source can be absent (e.g. hooks where pluginRoot is a skill root without
-	// a plugin context). In that case ${CLAUDE_PLUGIN_DATA} is left literal.
+	// a plugin context). In that case ${FUSION_PLUGIN_DATA} is left literal.
 	if (plugin.source) {
 		const source = plugin.source;
 		out = out.replace(/\$\{FUSION_PLUGIN_DATA\}/g, () =>
 			normalize(getPluginDataDir(source)),
 		);
 		// Legacy upstream manifest alias — kept for plugin-format compat.
-		out = out.replace(/\$\{CLAUDE_PLUGIN_DATA\}/g, () =>
+		out = out.replace(/\$\{FUSION_PLUGIN_DATA\}/g, () =>
 			normalize(getPluginDataDir(source)),
 		);
 	}

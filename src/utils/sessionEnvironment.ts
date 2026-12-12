@@ -69,10 +69,10 @@ export async function getSessionEnvironmentScript(): Promise<string | null> {
 
 	const scripts: string[] = [];
 
-	// Check for FUSION_ENV_FILE (legacy CLAUDE_ENV_FILE from external parent
+	// Check for FUSION_ENV_FILE (legacy FUSION_ENV_FILE from external parent
 	// processes such as trajectory runners) — allows venv/conda activation to
 	// persist across shell commands
-	const envFile = process.env.FUSION_ENV_FILE ?? process.env.CLAUDE_ENV_FILE;
+	const envFile = process.env.FUSION_ENV_FILE ?? process.env.FUSION_ENV_FILE;
 	if (envFile) {
 		try {
 			const envScript = (await readFile(envFile, "utf8")).trim();
