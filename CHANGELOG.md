@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.90
-updated: 2026-12-11
+version: 0.8.91
+updated: 2026-12-12
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,22 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.91 - 2026-12-12
+
+### Added
+
+- query: honest unverified terminal — when the verify-before-report nudge is exhausted but edits are still pending verification or the last test run failed, -p runs on local MLX return reason=unverified instead of completed (#520)
+
+### Changed
+
+- bench: tb2 external agent forwards FUSION_MLX_TEMPERATURE/TOP_P, warmup/stream-idle timeout and sseStream budget knobs (#519)
+- bench: round-1 draft_negatives keeps main's always-on top-up (append + done-dedup + concurrency) and adds dry-run placeholder re-drafting + --resume full-rewrite semantics (#522)
+
+### Fixed
+
+- debrand: P2 user-visible residue cleanup (#524, part of #516) — remaining ~25 user-visible "Claude" strings -> "Fusion Code" (plan-mode dialogs, permission requests, hooks menus, LogSelector, agent wizard, onboarding, web-search prompt, image notices, tips), MCP clientInfo over the wire now name=fusion-code / "Fusion-Code agentic coding tool", /tmp/claude -> /tmp/fusion-code, tempfile prefix fusion-prompt, config error copy, stale "Anthropic Console key" status notice, dead ANTHROPIC_FOUNDRY_* /status reads removed, web server missingAuthEnv FUSION_*-only
+- docs: small-model tool-calling research consolidated — 32B compact-tier bench report, edit-tool ACI shape survey (§6b), per-model native tool-call format notes, round-1 hard-negative DPO addendum + corrected pair counts (#521, #523)
 
 ## 0.8.90 - 2026-12-11
 
