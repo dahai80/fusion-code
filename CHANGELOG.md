@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.92
+version: 0.8.93
 updated: 2026-12-12
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.93 - 2026-12-12
+
+### Changed
+
+- debrand: residue sweep 3 (#528, part of #516) — identifiers (ClaudeError->FusionCodeError, InterClaudeMessageResult->InterAgentMessageResult, claudeOrange->heatOrange, filterClaudeAliases family->*Legacy*), tmux socket prefix claude-* -> fusion-code-*, auth token source literal "claude.ai" -> "fusion.ai", availability enum claude-ai -> fusion-ai, /mcp dormant scope labels -> "FusionAI (legacy)", analytics values (fusion_init entrypoint, agent_got_blocked, fusion_voice, fusion_md_size), model-facing prompts (init/remember/skillify/SessionMemory/PromptSuggestion/verificationAgent), ModelPicker effort color "claude" -> theme key "brand", bedrock id prefix -> fusion., fusionCodeHints accepts <fusion-code-hint /> alongside legacy <claude-code-hint />, removed disabled claudeInChromeGate stub
 
 ## 0.8.92 - 2026-12-12
 
