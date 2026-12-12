@@ -513,17 +513,14 @@ export function resolvePluginMcpEnvironment(
 			const resolvedEnv: Record<string, string> = {
 				FUSION_PLUGIN_ROOT: plugin.path,
 				FUSION_PLUGIN_DATA: getPluginDataDir(plugin.source),
-				// Legacy alias kept for upstream-format plugin compat.
-				CLAUDE_PLUGIN_ROOT: plugin.path,
-				CLAUDE_PLUGIN_DATA: getPluginDataDir(plugin.source),
 				...(stdioConfig.env || {}),
 			};
 			for (const [key, value] of Object.entries(resolvedEnv)) {
 				if (
 					key !== "FUSION_PLUGIN_ROOT" &&
 					key !== "FUSION_PLUGIN_DATA" &&
-					key !== "CLAUDE_PLUGIN_ROOT" &&
-					key !== "CLAUDE_PLUGIN_DATA"
+					key !== "FUSION_PLUGIN_ROOT" &&
+					key !== "FUSION_PLUGIN_DATA"
 				) {
 					resolvedEnv[key] = resolveValue(value);
 				}

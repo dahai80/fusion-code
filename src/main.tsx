@@ -239,14 +239,11 @@ import { logPermissionContextForAnts } from "src/services/internalLogging.js";
 import {
 	areMcpConfigsAllowedWithEnterpriseMcpConfig,
 	clearServerCache,
-	dedupFusionAiMcpServers,
 	doesEnterpriseMcpConfigExist,
 	excludeCommandsByServer,
 	excludeResourcesByServer,
-	fetchFusionAIMcpConfigsIfEligible,
 	filterMcpServersByPolicy,
 	getFusionCodeMcpConfigs,
-	getMcpServerSignature,
 	parseMcpConfig,
 	parseMcpConfigFromFilePath,
 } from "src/services/mcp/index.js";
@@ -2226,31 +2223,6 @@ async function run(): Promise<CommanderCommand> {
 			warnings.forEach((warning) => {
 				console.error(warning);
 			});
-			// claude.ai config fetch: -p mode only (interactive uses useManageMCPConnections
-			// two-phase loading). Kicked off here to overlap with setup(); awaited
-			// before runHeadless so single-turn -p sees connectors. Skipped under
-			// enterprise/strict MCP to preserve policy boundaries.
-			const fusionaiConfigPromise: Promise<
-				Record<string, ScopedMcpServerConfig>
-			> =
-				isNonInteractiveSession &&
-				!strictMcpConfig &&
-				!doesEnterpriseMcpConfigExist() &&
-				// --bare / SIMPLE: skip claude.ai proxy servers (datadog, Gmail,
-				// Slack, BigQuery, PubMed — 6-14s each to connect). Scripted calls
-				// that need MCP pass --mcp-config explicitly.
-				!isBareMode()
-					? fetchFusionAIMcpConfigsIfEligible().then((configs) => {
-							const { allowed, blocked } = filterMcpServersByPolicy(configs);
-							if (blocked.length > 0) {
-								process.stderr.write(
-									`Warning: claude.ai MCP ${plural(blocked.length, "server")} blocked by enterprise policy: ${blocked.join(", ")}\n`,
-								);
-							}
-							return allowed;
-						})
-					: Promise.resolve({});
-
 			// Kick off MCP config loading early (safe - just reads files, no execution).
 			// Both interactive and -p use getFusionCodeMcpConfigs (local file reads only).
 			// The local promise is awaited later (before prefetchAllMcpResources) to
@@ -3045,33 +3017,11 @@ async function run(): Promise<CommanderCommand> {
 						commands: [],
 					})
 				: prefetchAllMcpResources(regularMcpConfigs);
-			const fusionaiMcpPromise = isNonInteractiveSession
-				? Promise.resolve({
-						clients: [],
-						tools: [],
-						commands: [],
-					})
-				: fusionaiConfigPromise.then((configs) =>
-						Object.keys(configs).length > 0
-							? prefetchAllMcpResources(configs)
-							: {
-									clients: [],
-									tools: [],
-									commands: [],
-								},
-					);
-			// Merge with dedup by name: each prefetchAllMcpResources call independently
-			// adds helper tools (ListMcpResourcesTool, ReadMcpResourceTool) via
-			// local dedup flags, so merging two calls can yield duplicates. print.ts
-			// already uniqBy's the final tool pool, but dedup here keeps appState clean.
-			const mcpPromise = Promise.all([
-				localMcpPromise,
-				fusionaiMcpPromise,
-			]).then(([local, fusionai]) => ({
-				clients: [...local.clients, ...fusionai.clients],
-				tools: uniqBy([...local.tools, ...fusionai.tools], "name"),
-				commands: uniqBy([...local.commands, ...fusionai.commands], "name"),
-			}));
+			// claude.ai MCP connectors removed with the cloud account stack —
+			// only the local batch is prefetched. prefetchAllMcpResources adds
+			// helper tools (ListMcpResourcesTool, ReadMcpResourceTool) via local
+			// dedup flags; a single call keeps appState clean.
+			const mcpPromise = localMcpPromise;
 
 			// Start hooks early so they run in parallel with MCP connections.
 			// Skip for initOnly/init/maintenance (handled separately), non-interactive
@@ -3439,100 +3389,6 @@ async function run(): Promise<CommanderCommand> {
 				profileCheckpoint("before_connectMcp");
 				await connectMcpBatch(regularMcpConfigs, "regular");
 				profileCheckpoint("after_connectMcp");
-				// Dedup: suppress plugin MCP servers that duplicate a claude.ai
-				// connector (connector wins), then connect claude.ai servers.
-				// Bounded wait — #23725 made this blocking so single-turn -p sees
-				// connectors, but with 40+ slow connectors fusion_startup_perf p99
-				// climbed to 76s. If fetch+connect doesn't finish in time, proceed;
-				// the promise keeps running and updates headlessStore in the
-				// background so turn 2+ still sees connectors.
-				const CLAUDE_AI_MCP_TIMEOUT_MS = 5_000;
-				const fusionaiConnect = fusionaiConfigPromise.then(
-					(fusionaiConfigs) => {
-						if (Object.keys(fusionaiConfigs).length > 0) {
-							const fusionaiSigs = new Set<string>();
-							for (const config of Object.values(fusionaiConfigs)) {
-								const sig = getMcpServerSignature(config);
-								if (sig) fusionaiSigs.add(sig);
-							}
-							const suppressed = new Set<string>();
-							for (const [name, config] of Object.entries(regularMcpConfigs)) {
-								if (!name.startsWith("plugin:")) continue;
-								const sig = getMcpServerSignature(config);
-								if (sig && fusionaiSigs.has(sig)) suppressed.add(name);
-							}
-							if (suppressed.size > 0) {
-								logForDebugging(
-									`[MCP] Lazy dedup: suppressing ${suppressed.size} plugin server(s) that duplicate claude.ai connectors: ${[...suppressed].join(", ")}`,
-								);
-								// Disconnect before filtering from state. Only connected
-								// servers need cleanup — clearServerCache on a never-connected
-								// server triggers a real connect just to kill it (memoize
-								// cache-miss path, see useManageMCPConnections.ts:870).
-								for (const c of headlessStore.getState().mcp.clients) {
-									if (!suppressed.has(c.name) || c.type !== "connected")
-										continue;
-									c.client.onclose = undefined;
-									void clearServerCache(c.name, c.config).catch(() => {});
-								}
-								headlessStore.setState((prev) => {
-									let { clients, tools, commands, resources } = prev.mcp;
-									clients = clients.filter((c) => !suppressed.has(c.name));
-									tools = tools.filter(
-										(t) => !t.mcpInfo || !suppressed.has(t.mcpInfo.serverName),
-									);
-									for (const name of suppressed) {
-										commands = excludeCommandsByServer(commands, name);
-										resources = excludeResourcesByServer(resources, name);
-									}
-									return {
-										...prev,
-										mcp: {
-											...prev.mcp,
-											clients,
-											tools,
-											commands,
-											resources,
-										},
-									};
-								});
-							}
-						}
-						// Suppress claude.ai connectors that duplicate an enabled
-						// manual server (URL-signature match). Plugin dedup above only
-						// handles `plugin:*` keys; this catches manual `.mcp.json` entries.
-						// plugin:* must be excluded here — step 1 already suppressed
-						// those (claude.ai wins); leaving them in suppresses the
-						// connector too, and neither survives (gh-39974).
-						const nonPluginConfigs = pickBy(
-							regularMcpConfigs,
-							(_, n) => !n.startsWith("plugin:"),
-						);
-						const { servers: dedupedFusionAi } = dedupFusionAiMcpServers(
-							fusionaiConfigs,
-							nonPluginConfigs,
-						);
-						return connectMcpBatch(dedupedFusionAi, "fusionai");
-					},
-				);
-				let fusionaiTimer: ReturnType<typeof setTimeout> | undefined;
-				const fusionaiTimedOut = await Promise.race([
-					fusionaiConnect.then(() => false),
-					new Promise<boolean>((resolve) => {
-						fusionaiTimer = setTimeout(
-							(r) => r(true),
-							CLAUDE_AI_MCP_TIMEOUT_MS,
-							resolve,
-						);
-					}),
-				]);
-				if (fusionaiTimer) clearTimeout(fusionaiTimer);
-				if (fusionaiTimedOut) {
-					logForDebugging(
-						`[MCP] claude.ai connectors not ready after ${CLAUDE_AI_MCP_TIMEOUT_MS}ms — proceeding; background connection continues`,
-					);
-				}
-				profileCheckpoint("after_connectMcp_fusionai");
 
 				// In headless mode, start deferred prefetches immediately (no user typing delay)
 				// --bare / SIMPLE: startDeferredPrefetches early-returns internally.

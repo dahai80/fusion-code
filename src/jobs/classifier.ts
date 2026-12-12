@@ -58,7 +58,7 @@ export function isJobClassifierActive(): boolean {
 	if (!feature("TEMPLATES")) {
 		return false;
 	}
-	return !!process.env.CLAUDE_JOB_DIR;
+	return !!process.env.FUSION_JOB_DIR;
 }
 
 /**

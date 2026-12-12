@@ -382,27 +382,27 @@ export function createSkillCommand({
 				argumentNames,
 			);
 
-			// Replace ${CLAUDE_SKILL_DIR} with the skill's own directory so bash
+			// Replace ${FUSION_SKILL_DIR} with the skill's own directory so bash
 			// injection (!`...`) can reference bundled scripts. Normalize backslashes
 			// to forward slashes on Windows so shell commands don't treat them as escapes.
 			if (baseDir) {
 				const skillDir =
 					process.platform === "win32" ? baseDir.replace(/\\/g, "/") : baseDir;
 				finalContent = finalContent.replace(
-					/\$\{CLAUDE_SKILL_DIR\}/g,
+					/\$\{FUSION_SKILL_DIR\}/g,
 					skillDir,
 				);
 			}
 
-			// Replace ${CLAUDE_SESSION_ID} with the current session ID
+			// Replace ${FUSION_SESSION_ID} with the current session ID
 			finalContent = finalContent.replace(
-				/\$\{CLAUDE_SESSION_ID\}/g,
+				/\$\{FUSION_SESSION_ID\}/g,
 				getSessionId(),
 			);
 
 			// Security: MCP skills are remote and untrusted — never execute inline
 			// shell commands (!`…` / ```! … ```) from their markdown body.
-			// ${CLAUDE_SKILL_DIR} is meaningless for MCP skills anyway.
+			// ${FUSION_SKILL_DIR} is meaningless for MCP skills anyway.
 			if (loadedFrom !== "mcp") {
 				finalContent = await executeShellCommandsInPrompt(
 					finalContent,

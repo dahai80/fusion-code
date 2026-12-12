@@ -129,11 +129,11 @@ const TEAMMATE_ENV_VARS = [
 
 /**
  * Builds the `env KEY=VALUE ...` string for teammate spawn commands.
- * Always includes CLAUDECODE=1 and FUSION_CODE_EXPERIMENTAL_AGENT_TEAMS=1,
+ * Always includes FUSIONCODE=1 and FUSION_CODE_EXPERIMENTAL_AGENT_TEAMS=1,
  * plus any provider/config env vars that are set in the current process.
  */
 export function buildInheritedEnvVars(): string {
-	const envVars = ["CLAUDECODE=1", "FUSION_CODE_EXPERIMENTAL_AGENT_TEAMS=1"];
+	const envVars = ["FUSIONCODE=1", "FUSION_CODE_EXPERIMENTAL_AGENT_TEAMS=1"];
 
 	for (const key of TEAMMATE_ENV_VARS) {
 		const value = process.env[key];

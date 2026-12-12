@@ -43,7 +43,6 @@ import {
 	logEvent,
 } from "src/services/analytics/index.js";
 import {
-	dedupFusionAiMcpServers,
 	doesEnterpriseMcpConfigExist,
 	filterMcpServersByPolicy,
 	getFusionCodeMcpConfigs,
@@ -60,11 +59,9 @@ import {
 	ChannelMessageNotificationSchema,
 	type ChannelPermissionCallbacks,
 	ChannelPermissionNotificationSchema,
-	clearFusionAIMcpConfigsCache,
 	commandBelongsToServer,
 	createChannelPermissionCallbacks,
 	excludeStalePluginClients,
-	fetchFusionAIMcpConfigsIfEligible,
 	filterMcpToolsByConfig,
 	findChannelEntry,
 	gateChannelServer,
@@ -784,8 +781,7 @@ export function useManageMCPConnections(
 	// Re-runs on session change (/clear) and on /reload-plugins (pluginReconnectKey).
 	// On plugin reload, also disconnects stale plugin MCP servers (scope 'dynamic')
 	// that no longer appear in configs — prevents ghost tools from disabled plugins.
-	// Skip claude.ai dedup here to avoid blocking on the network fetch; the connect
-	// useEffect below runs immediately after and dedups before connecting.
+	// The connect useEffect below runs immediately after initializeServersAsPending.
 	const _sessionId = getSessionId();
 	useEffect(() => {
 		async function initializeServersAsPending() {
@@ -866,31 +862,16 @@ export function useManageMCPConnections(
 	}, [isStrictMcpConfig, dynamicMcpConfig, setAppState]);
 
 	// Load MCP configs and connect to servers
-	// Two-phase loading: Fusion-Code configs first (fast), then claude.ai configs (may be slow)
 	useEffect(() => {
 		let cancelled = false;
 
 		async function loadAndConnectMcpConfigs() {
-			// Clear claude.ai MCP cache so we fetch fresh configs with current auth
-			// state. This is important when authVersion changes (e.g., after login/
-			// logout). Kick off the fetch now so it overlaps with loadAllPlugins()
-			// inside getFusionCodeMcpConfigs; it's awaited only at the dedup step.
-			// Phase 2 below awaits the same promise — no second network call.
-			let fusionaiPromise: Promise<Record<string, ScopedMcpServerConfig>>;
-			if (isStrictMcpConfig || doesEnterpriseMcpConfigExist()) {
-				fusionaiPromise = Promise.resolve({});
-			} else {
-				clearFusionAIMcpConfigsCache();
-				fusionaiPromise = fetchFusionAIMcpConfigsIfEligible();
-			}
-
-			// Phase 1: Load Fusion-Code configs. Plugin MCP servers that duplicate a
-			// --mcp-config entry or a claude.ai connector are suppressed here so they
-			// don't connect alongside the connector in Phase 2.
+			// claude.ai MCP connectors removed with the cloud account stack —
+			// single-phase local loading only.
 			const { servers: fusionCodeConfigs, errors: mcpErrors } =
 				isStrictMcpConfig
 					? { servers: {}, errors: [] }
-					: await getFusionCodeMcpConfigs(dynamicMcpConfig, fusionaiPromise);
+					: await getFusionCodeMcpConfigs(dynamicMcpConfig);
 			if (cancelled) return;
 
 			// Add MCP errors to plugin errors for UI visibility (deduplicated)
@@ -913,70 +894,8 @@ export function useManageMCPConnections(
 				);
 			});
 
-			// Phase 2: Await claude.ai configs (started above; memoized — no second fetch)
-			let fusionaiConfigs: Record<string, ScopedMcpServerConfig> = {};
-			if (!isStrictMcpConfig) {
-				fusionaiConfigs = filterMcpServersByPolicy(
-					await fusionaiPromise,
-				).allowed;
-				if (cancelled) return;
-
-				// Suppress claude.ai connectors that duplicate an enabled manual server.
-				// Keys never collide (`slack` vs `claude.ai Slack`) so the merge below
-				// won't catch this — need content-based dedup by URL signature.
-				if (Object.keys(fusionaiConfigs).length > 0) {
-					const { servers: dedupedFusionAi } = dedupFusionAiMcpServers(
-						fusionaiConfigs,
-						configs,
-					);
-					fusionaiConfigs = dedupedFusionAi;
-				}
-
-				if (Object.keys(fusionaiConfigs).length > 0) {
-					// Add claude.ai servers as pending immediately so they show up in UI
-					setAppState((prevState) => {
-						const existingServerNames = new Set(
-							prevState.mcp.clients.map((c) => c.name),
-						);
-						const newClients = Object.entries(fusionaiConfigs)
-							.filter(([name]) => !existingServerNames.has(name))
-							.map(([name, config]) => ({
-								name,
-								type: isMcpServerDisabled(name)
-									? ("disabled" as const)
-									: ("pending" as const),
-								config,
-							}));
-						if (newClients.length === 0) return prevState;
-						return {
-							...prevState,
-							mcp: {
-								...prevState.mcp,
-								clients: [...prevState.mcp.clients, ...newClients],
-							},
-						};
-					});
-
-					// Now start connecting (only enabled servers)
-					const enabledFusionaiConfigs = Object.fromEntries(
-						Object.entries(fusionaiConfigs).filter(
-							([name]) => !isMcpServerDisabled(name),
-						),
-					);
-					getMcpToolsCommandsAndResources(
-						onConnectionAttempt,
-						enabledFusionaiConfigs,
-					).catch((error) => {
-						logMCPError(
-							"useManageMcpConnections",
-							`Failed to get claude.ai MCP resources: ${errorMessage(error)}`,
-						);
-					});
-				}
-			}
-
 			// Log server counts after both phases complete
-			const allConfigs = { ...configs, ...fusionaiConfigs };
+			const allConfigs = configs;
 			const counts = {
 				enterprise: 0,
 				global: 0,
