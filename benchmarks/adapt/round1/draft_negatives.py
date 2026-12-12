@@ -208,6 +208,7 @@ def main() -> None:
     if "--concurrency" in argv:
         concurrency = int(argv[argv.index("--concurrency") + 1])
     dry_run = "--dry-run" in argv
+    resume = "--resume" in argv
 
     records = [json.loads(line) for line in steps_path.read_text().split("\n") if line.strip()]
     if limit is not None:
@@ -218,14 +219,23 @@ def main() -> None:
             sys.exit(1)
 
     # Resume: (task, mode) pairs already in the out file are skipped so a
-    # partial pass can be topped up without re-drafting successes.
-    done = set()
+    # partial pass can be topped up without re-drafting successes —
+    # transient gateway refusals should not re-bill 500+ successful calls.
+    # Dry-run placeholders are never carried forward: they must be re-drafted
+    # with the real model. With --resume the out file is rewritten carrying
+    # prior real-model output; without it new results are appended on top.
+    done: set[tuple[str, int, str]] = set()
+    results = []
     if out.exists():
         for line in out.read_text().split("\n"):
             if not line.strip():
                 continue
             prev = json.loads(line)
+            if prev.get("drafting_model") == "dry-run":
+                continue
             done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
+            if resume:
+                results.append(prev)
     jobs = [
         (record, mode)
         for record in records
@@ -234,7 +244,17 @@ def main() -> None:
     ]
     print(f"[draft] {len(jobs)} jobs to run ({len(done)} already done)")
 
+
     results = []
+    if resume and out.exists():
+        for line in out.read_text().split("\n"):
+            if not line.strip():
+                continue
+            prev = json.loads(line)
+            if prev.get("drafting_model") == "dry-run":
+                continue
+            results.append(prev)
+            done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
     failed = 0
     if concurrency <= 1 or dry_run:
         for record, mode in jobs:
@@ -258,7 +278,7 @@ def main() -> None:
                 else:
                     results.append(negative)
     if results:
-        with open(out, "a") as handle:
+        with open(out, "w" if resume else "a") as handle:
             for negative in results:
                 handle.write(json.dumps(negative, ensure_ascii=True) + "\n")
     print(f"[draft] +{len(results)} negatives -> {out} (failed drafts: {failed})")
