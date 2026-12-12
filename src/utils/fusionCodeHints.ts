@@ -50,7 +50,10 @@ const SUPPORTED_TYPES = new Set<string>(["plugin"]);
  * tag — is ignored. Leading and trailing whitespace on the line is
  * tolerated since some SDKs pad stderr.
  */
-const HINT_TAG_RE = /^[ \t]*<claude-code-hint\s+([^>]*?)\s*\/>[ \t]*$/gm;
+// New protocol tag is <fusion-code-hint />; the legacy <claude-code-hint /> form
+// is still accepted so third-party CLIs written against the upstream tag keep
+// working (they gate on FUSIONCODE=1 going forward).
+const HINT_TAG_RE = /^[ \t]*<(?:fusion-code|claude-code)-hint\s+([^>]*?)\s*\/>[ \t]*$/gm;
 
 /**
  * Attribute matcher. Accepts `key="value"` and `key=value` (terminated by
@@ -74,7 +77,7 @@ export function extractFusionCodeHints(
 	command: string,
 ): { hints: FusionCodeHint[]; stripped: string } {
 	// Fast path: no tag open sequence → no work, no allocation.
-	if (!output.includes("<claude-code-hint")) {
+	if (!output.includes("-code-hint")) {
 		return { hints: [], stripped: output };
 	}
 

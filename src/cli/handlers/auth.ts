@@ -34,8 +34,8 @@ export async function authStatus(opts: {
 	let authMethod: string = "none";
 	if (using3P) {
 		authMethod = "third_party";
-	} else if (authTokenSource === "claude.ai") {
-		authMethod = "claude.ai";
+	} else if (authTokenSource === "fusion.ai") {
+		authMethod = "fusion.ai";
 	} else if (authTokenSource === "apiKeyHelper") {
 		authMethod = "api_key_helper";
 	} else if (authTokenSource !== "none") {
@@ -43,7 +43,7 @@ export async function authStatus(opts: {
 	} else if (apiKeySource === "FUSION_CLIENT_KEY" || hasApiKeyEnvVar) {
 		authMethod = "api_key";
 	} else if (apiKeySource === "/login managed key") {
-		authMethod = "claude.ai";
+		authMethod = "fusion.ai";
 	}
 
 	if (opts.text) {
@@ -93,7 +93,7 @@ export async function authStatus(opts: {
 		if (resolvedApiKeySource) {
 			output.apiKeySource = resolvedApiKeySource;
 		}
-		if (authMethod === "claude.ai") {
+		if (authMethod === "fusion.ai") {
 			output.email = oauthAccount?.emailAddress ?? null;
 			output.orgId = oauthAccount?.organizationUuid ?? null;
 			output.orgName = oauthAccount?.organizationName ?? null;

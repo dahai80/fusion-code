@@ -27,7 +27,7 @@ Usage notes:
 This file provides guidance to Fusion-Code when working with code in this repository.
 \`\`\``;
 
-const NEW_INIT_PROMPT = `Set up a minimal FUSION.md (and optionally skills and hooks) for this repo. FUSION.md is loaded into every Fusion-Code session, so it must be concise — only include what Claude would get wrong without it.
+const NEW_INIT_PROMPT = `Set up a minimal FUSION.md (and optionally skills and hooks) for this repo. FUSION.md is loaded into every Fusion-Code session, so it must be concise — only include what Fusion Code would get wrong without it.
 
 ## Phase 1: Ask what to set up
 
@@ -76,7 +76,7 @@ If the user chose personal FUSION.local.md or both: ask about them, not the code
 
   - **Hook** (stricter) — deterministic shell command on a tool event; the assistant can't skip it. Fits mechanical, fast, per-edit steps: formatting, linting, running a quick test on the changed file.
   - **Skill** (on-demand) — you or the assistant invoke \`/skill-name\` when you want it. Fits workflows that don't belong on every edit: deep verification, session reports, deploys.
-  - **FUSION.md note** (looser) — influences Claude's behavior but not enforced. Fits communication/thinking preferences: "plan before coding", "be terse", "explain tradeoffs".
+  - **FUSION.md note** (looser) — influences Fusion Code's behavior but not enforced. Fits communication/thinking preferences: "plan before coding", "be terse", "explain tradeoffs".
 
   **Respect Phase 1's skills+hooks choice as a hard filter**: if the user picked "Skills only", downgrade any hook you'd suggest to a skill or a FUSION.md note. If "Hooks only", downgrade skills to hooks (where mechanically possible) or notes. If "Neither", everything becomes a FUSION.md note. Never propose an artifact type the user didn't opt into.
 
@@ -98,7 +98,7 @@ If the user chose personal FUSION.local.md or both: ask about them, not the code
 
 Write a minimal FUSION.md at the project root. Every line must pass this test: "Would removing this cause the assistant to make mistakes?" If no, cut it.
 
-**Consume \`note\` entries from the Phase 3 preference queue whose target is FUSION.md** (team-level notes) — add each as a concise line in the most relevant section. These are the behaviors the user wants Claude to follow but didn't need guaranteed (e.g., "propose a plan before implementing", "explain the tradeoffs when refactoring"). Leave personal-targeted notes for Phase 5.
+**Consume \`note\` entries from the Phase 3 preference queue whose target is FUSION.md** (team-level notes) — add each as a concise line in the most relevant section. These are the behaviors the user wants Fusion Code to follow but didn't need guaranteed (e.g., "propose a plan before implementing", "explain the tradeoffs when refactoring"). Leave personal-targeted notes for Phase 5.
 
 Include:
 - Build/test/lint commands the assistant can't guess (non-standard scripts, flags, or sequences)
@@ -134,7 +134,7 @@ If FUSION.md already exists: read it, propose specific changes as diffs, and exp
 
 For projects with multiple concerns, suggest organizing instructions into \`.fusion-code/rules/\` as separate focused files (e.g., \`code-style.md\`, \`testing.md\`, \`security.md\`). These are loaded automatically alongside FUSION.md and can be scoped to specific file paths using \`paths\` frontmatter.
 
-For projects with distinct subdirectories (monorepos, multi-module projects, etc.): mention that subdirectory FUSION.md files can be added for module-specific instructions (they're loaded automatically when Claude works in those directories). Offer to create them if the user wants.
+For projects with distinct subdirectories (monorepos, multi-module projects, etc.): mention that subdirectory FUSION.md files can be added for module-specific instructions (they're loaded automatically when Fusion Code works in those directories). Offer to create them if the user wants.
 
 ## Phase 5: Write FUSION.local.md (if user chose personal or both)
 

@@ -421,7 +421,7 @@ const lightDaltonizedTheme: Theme = {
 	fastMode: "rgb(255,106,0)", // Electric orange (color-blind safe)
 	fastModeShimmer: "rgb(255,150,50)", // Lighter orange for shimmer
 	briefLabelYou: "rgb(37,99,235)", // Blue
-	briefLabelBrand: "rgb(255,153,51)", // Orange adjusted for deuteranopia (matches claude)
+	briefLabelBrand: "rgb(255,153,51)", // Orange adjusted for deuteranopia (brand color)
 	rainbow_red: "rgb(235,95,87)",
 	rainbow_orange: "rgb(245,139,87)",
 	rainbow_yellow: "rgb(250,195,95)",
@@ -447,7 +447,7 @@ const darkTheme: Theme = {
 	bashBorder: "rgb(253,93,177)", // Bright pink
 	brand: "rgb(215,119,87)", // Brand orange
 	startupAccent: "rgb(184,225,174)", // Fusion-Code pastel green
-	brandShimmer: "rgb(235,159,127)", // Lighter claude orange for shimmer effect
+	brandShimmer: "rgb(235,159,127)", // Lighter brand orange for shimmer effect
 	accentBlue_FOR_SYSTEM_SPINNER: "rgb(147,165,255)", // Blue for system spinner
 	accentBlueShimmer_FOR_SYSTEM_SPINNER: "rgb(177,195,255)", // Lighter blue for system spinner shimmer
 	permission: "rgb(177,185,249)", // Light blue-purple
@@ -585,7 +585,7 @@ const darkDaltonizedTheme: Theme = {
 	fastMode: "rgb(255,120,20)", // Electric orange for dark bg (color-blind safe)
 	fastModeShimmer: "rgb(255,165,70)", // Lighter orange for shimmer
 	briefLabelYou: "rgb(122,180,232)", // Light blue
-	briefLabelBrand: "rgb(255,153,51)", // Orange adjusted for deuteranopia (matches claude)
+	briefLabelBrand: "rgb(255,153,51)", // Orange adjusted for deuteranopia (brand color)
 	rainbow_red: "rgb(235,95,87)",
 	rainbow_orange: "rgb(245,139,87)",
 	rainbow_yellow: "rgb(250,195,95)",

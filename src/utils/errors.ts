@@ -3,7 +3,7 @@
 // so fall back to .name / .message: "APIUserAbortError" (unmangled) / "AbortError" (DOMException and
 // our AbortError) / "Request was aborted." (the SDK's standard message) — the three cover all shapes.
 
-export class ClaudeError extends Error {
+export class FusionCodeError extends Error {
 	constructor(message: string) {
 		super(message);
 		this.name = this.constructor.name;

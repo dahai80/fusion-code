@@ -355,7 +355,7 @@ export function meetsAvailabilityRequirement(cmd: Command): boolean {
 	if (!cmd.availability) return true;
 	for (const a of cmd.availability) {
 		switch (a) {
-			case "claude-ai":
+			case "fusion-ai":
 				if (isFusionAISubscriber()) return true;
 				break;
 			case "console":

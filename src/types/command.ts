@@ -171,13 +171,13 @@ export type LocalJSXCommand = {
  * Commands with `availability` are only shown if the user matches at least one
  * of the listed auth types. See meetsAvailabilityRequirement() in commands.ts.
  *
- * Example: `availability: ['claude-ai', 'console']` shows the command to
+ * Example: `availability: ['fusion-ai', 'console']` shows the command to
  * OAuth-token (subscriber) users and direct API-key users, but hides it from
  * Bedrock/Vertex/Foundry users and custom base URL users.
  */
 export type CommandAvailability =
 	// OAuth-token subscriber (legacy stored tokens; login flows removed)
-	| "claude-ai"
+	| "fusion-ai"
 	// Direct API-key user
 	| "console";
 

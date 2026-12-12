@@ -315,7 +315,7 @@ export function describeMcpConfigFilePath(scope: ConfigScope): string {
 		case "enterprise":
 			return getEnterpriseMcpFilePath();
 		case "fusionai":
-			return "claude.ai";
+			return "FusionAI (legacy)";
 		default:
 			return scope;
 	}
@@ -334,7 +334,7 @@ export function getScopeLabel(scope: ConfigScope): string {
 		case "enterprise":
 			return "Enterprise config (managed by your organization)";
 		case "fusionai":
-			return "claude.ai config";
+			return "FusionAI (legacy) config";
 		default:
 			return scope;
 	}

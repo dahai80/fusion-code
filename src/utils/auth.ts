@@ -197,7 +197,7 @@ export function getAuthTokenSource() {
 
 	const oauthTokens = getFusionAIOAuthTokens();
 	if (shouldUseFusionAIAuth(oauthTokens?.scopes) && oauthTokens?.accessToken) {
-		return { source: "claude.ai" as const, hasToken: true };
+		return { source: "fusion.ai" as const, hasToken: true };
 	}
 
 	return { source: "none" as const, hasToken: false };
@@ -1891,7 +1891,7 @@ export function getAccountInformation() {
 
 	// We don't know the organization if we're relying on an external API key or auth token
 	if (
-		authTokenSource === "claude.ai" ||
+		authTokenSource === "fusion.ai" ||
 		apiKeySource === "/login managed key"
 	) {
 		// Get organization name from OAuth account info
@@ -1902,7 +1902,7 @@ export function getAccountInformation() {
 	}
 	const email = getOauthAccountInfo()?.emailAddress;
 	if (
-		(authTokenSource === "claude.ai" ||
+		(authTokenSource === "fusion.ai" ||
 			apiKeySource === "/login managed key") &&
 		email
 	) {

@@ -1,21 +1,21 @@
 /**
  * TMUX SOCKET ISOLATION
  * =====================
- * This module manages an isolated tmux socket for Claude's operations.
+ * This module manages an isolated tmux socket for Fusion Code's operations.
  *
  * WHY THIS EXISTS:
- * Without isolation, Claude could accidentally affect the user's tmux sessions.
+ * Without isolation, Fusion Code could accidentally affect the user's tmux sessions.
  * For example, running `tmux kill-session` via the Bash tool would kill the
- * user's current session if they started Claude from within tmux.
+ * user's current session if they started Fusion Code from within tmux.
  *
  * HOW IT WORKS:
- * 1. Claude creates its own tmux socket: `claude-<PID>` (e.g., `claude-12345`)
+ * 1. Fusion Code creates its own tmux socket: `fusion-code-<PID>` (e.g., `fusion-code-12345`)
  * 2. ALL Tmux tool commands use this socket via the `-L` flag
  * 3. ALL Bash tool commands inherit TMUX env var pointing to this socket
  *    (set in Shell.ts via getFusionTmuxEnv())
  *
- * This means ANY tmux command run through Claude - whether via the Tmux tool
- * directly or via Bash - will operate on Claude's isolated socket, NOT the
+ * This means ANY tmux command run through Fusion Code - whether via the Tmux tool
+ * directly or via Bash - will operate on Fusion Code's isolated socket, NOT the
  * user's tmux session.
  *
  * IMPORTANT: The user's original TMUX env var is NOT used. After socket
@@ -33,7 +33,7 @@ import { getPlatform } from "./platform.js";
 
 // Constants for tmux socket management
 const TMUX_COMMAND = "tmux";
-const CLAUDE_SOCKET_PREFIX = "claude";
+const FUSION_SOCKET_PREFIX = "fusion-code";
 
 /**
  * Executes a tmux command, routing through WSL on Windows.
@@ -85,12 +85,12 @@ let tmuxAvailable = false;
 let tmuxToolUsed = false;
 
 /**
- * Gets the socket name for Claude's isolated tmux session.
- * Format: claude-<PID>
+ * Gets the socket name for Fusion Code's isolated tmux session.
+ * Format: fusion-code-<PID>
  */
 export function getFusionSocketName(): string {
 	if (!socketName) {
-		socketName = `${CLAUDE_SOCKET_PREFIX}-${process.pid}`;
+		socketName = `${FUSION_SOCKET_PREFIX}-${process.pid}`;
 	}
 	return socketName;
 }
