@@ -205,8 +205,55 @@ Open: Gate B (round-0 SFT) and Gate C (DPO on the round-0 LoRA) await a
 GPU window; false-abort gate for the StopLoss monitor (#449) needs the
 A20 trials as training volume.
 
+## 6b. Edit-tool ACI shape (phase 2 lever, researched 2026-11-22)
+
+Prompt diet (compact tier) closed the goose gap on resolve rate; the
+remaining ACI delta is the edit tool itself — fusion-code's strict Edit
+schema (exact `old_string`/`new_string`) vs goose's lenient
+`path/before/after` plain strings. Literature for phase 2:
+
+- **Aider leaderboards**: search/replace (diff) beats whole-file overall,
+  gap largest for *strong* models; some *weak* models invert —
+  exact-match anchor generation is their failure mode, so whole-file
+  rewrites do better. udiff degrades sharply below frontier quality.
+- **Anthropic "Writing effective tools for agents"**: search/replace
+  anchors reduce hallucinated edits and enable verification; padding the
+  string-match anchor with ~3 lines of surrounding context improves edit
+  success rates.
+- **OpenAI `apply_patch`**: GPT-4.1-family was post-trained on this
+  format and deviating degrades performance — format familiarity with
+  the served model can matter more than format elegance. For fusion:
+  check what edit format Qwen coder checkpoints were post-trained on
+  before choosing.
+
+Design rules for a fusion-code lenient-Edit experiment: (1) fuzzier
+anchor matching (whitespace-normalized, context-padded) instead of
+byte-exact; (2) auto-escalate to whole-file Write when anchor match
+fails twice (recovery loop already suggests this on the 2nd correction —
+make it tool-level); (3) if Qwen was post-trained on a specific patch
+format, prefer that shape. Measurable with the same harness-gain suite.
+
+Post-trained format check (2026-11-22, verified from local model files
+`~/.fusion-mlx/models/*/tokenizer_config.json` + `chat_template.jinja`):
+the two served Qwen checkpoints use **different native tool-call
+formats** — Qwen3-8B's chat template emits Hermes-style JSON
+(`tool_call` tags wrapping a JSON object), while Qwen3.8-27B's
+`chat_template.jinja` emits XML-parameter style
+(`<function=name>` + `<parameter=key>` blocks nested in `tool_call`
+tags, with format instructions baked into its system prompt). The
+observed text-emission shape `call_<id>{json}` (report #2 §3) matches
+neither. Implications: (a) engine tool grammar must switch per chat
+template, not per model family; (b) defensive parsers need both shapes;
+(c) trajectory fine-tune (option 5) must preserve the template's native
+emission format or it retrains the model away from what the engine
+parses.
+
 ## 7. Sources
 
+- Edit-tool ACI shape: Anthropic "Writing effective tools for agents"
+  https://www.anthropic.com/engineering/writing-tools-for-agents ;
+  OpenAI GPT-4.1 prompting guide (`apply_patch` format familiarity)
+  https://cookbook.openai.com/examples/gpt4-1_prompting_guide
 - XGrammar: https://arxiv.org/abs/2411.15100
 - xgrammar-mlx: https://github.com/arghack/xgrammar-mlx
 - SWE-agent: https://arxiv.org/abs/2405.15793 (code: princeton-nlp/SWE-agent)
