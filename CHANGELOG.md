@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.91
+version: 0.8.92
 updated: 2026-12-12
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,18 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.92 - 2026-12-12
+
+### Changed
+
+- debrand: execute all 6 decision items of #516 (#526) — **breaking for upstream-format integrations**:
+  - env surface is FUSION_* only (clean cut): CLAUDE_JOB_DIR→FUSION_JOB_DIR, CLAUDE_AGENT_SDK_*→FUSION_AGENT_SDK_*, CLAUDE_ENV_FILE→FUSION_ENV_FILE, CLAUDECODE=1→FUSIONCODE=1, CLAUDE_PROJECT_DIR→FUSION_PROJECT_DIR, CLAUDE_PLUGIN_ROOT/DATA/OPTION_*→FUSION_PLUGIN_*, ${CLAUDE_SKILL_DIR}/${CLAUDE_SESSION_ID}→${FUSION_SKILL_DIR}/${FUSION_SESSION_ID} (~81 sites)
+  - wire headers renamed: X-Fusion-Code-Session-Id, x-fusion-remote-{container,session}-id, X-Fusion-Code-Ide-Authorization, MCP progress metadata fusioncode/toolUseId
+  - VS Code extension id fusion.fusion-code[-internal]; macOS bundle com.fusion.fusion-code.cli-no-window
+  - plugin marketplace official org is now github.com/fusion (OFFICIAL_GITHUB_ORG)
+  - claude.ai MCP connector pipeline removed end-to-end (catalog stub, two-phase loading, lazy dedup, bounded wait, -p fetch, prefetch merge, proxy fetch, claude.ai connectivity notifications); fusionai-proxy/fusionai remain as dormant output-only type labels
+  - bundled skill internal refs renamed (#fusion-code-feedback, fusion-code process names/examples) — real Slack channel TBD
 
 ## 0.8.91 - 2026-12-12
 
