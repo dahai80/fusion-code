@@ -210,8 +210,8 @@ export function kernelSpawnEnv(model?: string): Record<string, string> {
 // Names the auth pieces missing from the resolved env — empty = spawn-safe.
 export function missingAuthEnv(env: Record<string, string>): string[] {
     const missing: string[] = [];
-    if (!env.FUSION_BASE_URL && !env.ANTHROPIC_BASE_URL) missing.push('FUSION_BASE_URL');
-    if (!env.FUSION_AUTH_TOKEN && !env.FUSION_CLIENT_KEY && !env.ANTHROPIC_API_KEY) {
+    if (!env.FUSION_BASE_URL) missing.push('FUSION_BASE_URL');
+    if (!env.FUSION_AUTH_TOKEN && !env.FUSION_CLIENT_KEY) {
         missing.push('FUSION_AUTH_TOKEN (or FUSION_CLIENT_KEY)');
     }
     return missing;

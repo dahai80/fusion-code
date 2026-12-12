@@ -824,7 +824,7 @@ export function ExitPlanModePermissionRequest({
 				workerBadge={workerBadge}
 			>
 				<Box flexDirection="column" paddingX={1} marginTop={1}>
-					<Text>Claude wants to exit plan mode</Text>
+					<Text>Fusion Code wants to exit plan mode</Text>
 					<Box marginTop={1}>
 						<Select
 							options={[
@@ -906,7 +906,7 @@ export function ExitPlanModePermissionRequest({
 						{!useStickyFooter && (
 							<>
 								<Text dimColor>
-									Claude has written up a plan and is ready to execute. Would
+									Fusion Code has written up a plan and is ready to execute. Would
 									you like to proceed?
 								</Text>
 								<Box marginTop={1}>

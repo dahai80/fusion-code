@@ -1609,7 +1609,7 @@ export function LogSelector(t0) {
 			agenticSearchState.results.length > 0 && (
 				<Box paddingLeft={1} marginBottom={1} flexShrink={0}>
 					<Text dimColor={true} italic={true}>
-						Claude found these results:
+						Fusion Code found these results:
 					</Text>
 				</Box>
 			);
@@ -1681,7 +1681,7 @@ export function LogSelector(t0) {
 							color={isAgenticSearchOptionFocused ? "suggestion" : undefined}
 							bold={isAgenticSearchOptionFocused}
 						>
-							Search deeply using Claude →
+							Search deeply using Fusion Code →
 						</Text>
 					</Box>
 					<Box height={1} />
@@ -1866,7 +1866,7 @@ export function LogSelector(t0) {
 				) : agenticSearchState.status === "searching" ? (
 					<Text dimColor={true}>
 						<Byline>
-							<Text>Searching with Claude…</Text>
+							<Text>Searching with Fusion Code…</Text>
 							<ConfigurableShortcutHint
 								action="confirm:no"
 								context="Confirmation"

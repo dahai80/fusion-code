@@ -22,7 +22,7 @@ import {
 } from "../../utils/messages.js";
 import { countCharInString } from "../../utils/stringUtils.js";
 
-const COPY_DIR = join(tmpdir(), "claude");
+const COPY_DIR = join(tmpdir(), "fusion-code");
 const RESPONSE_FILENAME = "response.md";
 const MAX_LOOKBACK = 20;
 type CodeBlock = {

@@ -104,7 +104,7 @@ export default function BashToolResultMessage(t0) {
 					t8 = (
 						<MessageResponse height={1}>
 							<Text dimColor={true}>
-								[Image data detected and sent to Claude]
+								[Image data detected and sent to Fusion Code]
 							</Text>
 						</MessageResponse>
 					);

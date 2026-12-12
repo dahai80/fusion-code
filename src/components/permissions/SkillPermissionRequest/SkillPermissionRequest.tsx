@@ -322,7 +322,7 @@ export function SkillPermissionRequest(props) {
 	let t13;
 	if ($[33] === Symbol.for("react.memo_cache_sentinel")) {
 		t13 = (
-			<Text>Claude may use instructions, code, or files from this Skill.</Text>
+			<Text>Fusion Code may use instructions, code, or files from this Skill.</Text>
 		);
 		$[33] = t13;
 	} else {

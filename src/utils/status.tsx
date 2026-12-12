@@ -323,20 +323,10 @@ export function buildAPIProviderProperties(): Property[] {
 			});
 		}
 	} else if (apiProvider === "foundry") {
-		const foundryBaseUrl = process.env.ANTHROPIC_FOUNDRY_BASE_URL;
-		if (foundryBaseUrl) {
-			properties.push({
-				label: "Microsoft Foundry base URL",
-				value: foundryBaseUrl,
-			});
-		}
-		const foundryResource = process.env.ANTHROPIC_FOUNDRY_RESOURCE;
-		if (foundryResource) {
-			properties.push({
-				label: "Microsoft Foundry resource",
-				value: foundryResource,
-			});
-		}
+		// Foundry direct connect was removed along with @anthropic-ai/sdk —
+		// getAPIProvider only reports "foundry" when FUSION_CODE_USE_FOUNDRY is
+		// set, and the connect path throws in services/api/client.ts. No env
+		// reads left to display; only the skip-auth marker is shown.
 		if (isEnvTruthy(process.env.FUSION_CODE_SKIP_FOUNDRY_AUTH)) {
 			properties.push({
 				value: "Microsoft Foundry auth skipped",

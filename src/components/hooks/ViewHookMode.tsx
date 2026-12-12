@@ -188,7 +188,7 @@ export function ViewHookMode(t0) {
 	if ($[32] === Symbol.for("react.memo_cache_sentinel")) {
 		t14 = (
 			<Text dimColor={true}>
-				To modify or remove this hook, edit settings.json directly or ask Claude
+				To modify or remove this hook, edit settings.json directly or ask Fusion Code
 				to help.
 			</Text>
 		);

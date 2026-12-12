@@ -247,7 +247,7 @@ export function ConfirmStep(t0) {
 			t12 = (
 				<Box marginTop={1}>
 					<Text>
-						<Text bold={true}>Description</Text> (tells Claude when to use this
+						<Text bold={true}>Description</Text> (tells Fusion Code when to use this
 						agent):
 					</Text>
 				</Box>
