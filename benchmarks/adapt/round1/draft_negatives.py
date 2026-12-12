@@ -165,6 +165,24 @@ def placeholder_negative(record: dict, mode: str) -> dict:
     }
 
 
+def draft_one(record: dict, mode: str, gateway: str, model: str, dry_run: bool) -> dict | None:
+    if dry_run:
+        rejected = placeholder_negative(record, mode)
+    else:
+        rejected = draft_negative(record, mode, gateway, model)
+    if rejected is None:
+        return None
+    return {
+        "schema_version": 1,
+        "task_id": record["task_id"],
+        "step_index": record["step_index"],
+        "failure_mode": mode,
+        "drafting_model": "dry-run" if dry_run else model,
+        "gateway": gateway,
+        "rejected": rejected,
+    }
+
+
 def main() -> None:
     argv = sys.argv[1:]
     if not argv or "-h" in argv or "--help" in argv:
@@ -186,16 +204,47 @@ def main() -> None:
     limit = None
     if "--limit" in argv:
         limit = int(argv[argv.index("--limit") + 1])
+    concurrency = 4
+    if "--concurrency" in argv:
+        concurrency = int(argv[argv.index("--concurrency") + 1])
     dry_run = "--dry-run" in argv
     resume = "--resume" in argv
 
     records = [json.loads(line) for line in steps_path.read_text().split("\n") if line.strip()]
     if limit is not None:
         records = records[:limit]
-    # --resume: keep already-drafted (step, mode) records from the existing
-    # out file (real model output only) and only draft what is missing —
+    for mode in modes:
+        if mode not in FAILURE_MODES:
+            print(f"[ERROR] unknown failure mode: {mode}")
+            sys.exit(1)
+
+    # Resume: (task, mode) pairs already in the out file are skipped so a
+    # partial pass can be topped up without re-drafting successes —
     # transient gateway refusals should not re-bill 500+ successful calls.
+    # Dry-run placeholders are never carried forward: they must be re-drafted
+    # with the real model. With --resume the out file is rewritten carrying
+    # prior real-model output; without it new results are appended on top.
     done: set[tuple[str, int, str]] = set()
+    results = []
+    if out.exists():
+        for line in out.read_text().split("\n"):
+            if not line.strip():
+                continue
+            prev = json.loads(line)
+            if prev.get("drafting_model") == "dry-run":
+                continue
+            done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
+            if resume:
+                results.append(prev)
+    jobs = [
+        (record, mode)
+        for record in records
+        for mode in modes
+        if (record["task_id"], record["step_index"], mode) not in done
+    ]
+    print(f"[draft] {len(jobs)} jobs to run ({len(done)} already done)")
+
+
     results = []
     if resume and out.exists():
         for line in out.read_text().split("\n"):
@@ -207,33 +256,32 @@ def main() -> None:
             results.append(prev)
             done.add((prev["task_id"], prev["step_index"], prev["failure_mode"]))
     failed = 0
-    for record in records:
-        for mode in modes:
-            if (record["task_id"], record["step_index"], mode) in done:
-                continue
-            if mode not in FAILURE_MODES:
-                print(f"[ERROR] unknown failure mode: {mode}")
-                sys.exit(1)
-            if dry_run:
-                rejected = placeholder_negative(record, mode)
-            else:
-                rejected = draft_negative(record, mode, gateway, model)
-            if rejected is None:
+    if concurrency <= 1 or dry_run:
+        for record, mode in jobs:
+            negative = draft_one(record, mode, gateway, model, dry_run)
+            if negative is None:
                 failed += 1
-                continue
-            results.append({
-                "schema_version": 1,
-                "task_id": record["task_id"],
-                "step_index": record["step_index"],
-                "failure_mode": mode,
-                "drafting_model": "dry-run" if dry_run else model,
-                "gateway": gateway,
-                "rejected": rejected,
-            })
-    out.write_text(
-        "".join(json.dumps(r, ensure_ascii=True) + "\n" for r in results)
-    )
-    print(f"[draft] {len(results)} negatives -> {out} (failed drafts: {failed})")
+            else:
+                results.append(negative)
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = [
+                pool.submit(draft_one, record, mode, gateway, model, dry_run)
+                for record, mode in jobs
+            ]
+            for future in futures:
+                negative = future.result()
+                if negative is None:
+                    failed += 1
+                else:
+                    results.append(negative)
+    if results:
+        with open(out, "w" if resume else "a") as handle:
+            for negative in results:
+                handle.write(json.dumps(negative, ensure_ascii=True) + "\n")
+    print(f"[draft] +{len(results)} negatives -> {out} (failed drafts: {failed})")
 
 
 if __name__ == "__main__":

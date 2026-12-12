@@ -146,6 +146,103 @@ describe("collectTrajectories", () => {
 		expect(manifest.sessions[0].label).toBe("self_correction");
 	});
 
+	// Issue #460: eval transcripts (fusion-eval#62) carry a trailing
+	// fusion_eval_turn_summary event with the verify verdict — the verdict
+	// overrides tool-hygiene labeling.
+	it("verify_passed=true overrides tool errors to positive (#460)", async () => {
+		await writeSession("proj-eval-pass", "sess-eval-pass", [
+			userEvent("configfix: repair the config"),
+			assistantEvent("running checks", {
+				id: "tu1",
+				name: "Bash",
+				input: { command: "verify --strict" },
+			}),
+			userEvent("", {
+				toolUseId: "tu1",
+				isError: true,
+				content: "warning: benign tool error",
+			}),
+			assistantEvent("retried and the config is fixed."),
+			{
+				type: "fusion_eval_turn_summary",
+				verify_passed: true,
+				failure_class: null,
+				timed_out: false,
+			},
+		]);
+
+		const manifest = await collectTrajectories({
+			sourceDir,
+			destDir,
+			product: "fusion-code",
+		});
+
+		expect(manifest.totals.positive).toBe(1);
+		expect(manifest.totals.selfCorrection).toBe(0);
+		expect(manifest.sessions[0].label).toBe("positive");
+		expect(manifest.totals.toolError).toBe(1);
+
+		// GRPO reward follows the verdict, not the tool-error count (#460)
+		const grpo = await exportTrajectories({
+			sourceDir: destDir,
+			destDir,
+			format: "grpo",
+		});
+		const grpoLine = (
+			await fs.readFile(grpo.destFile, "utf8")
+		).trim().split("\n")[0];
+		expect(JSON.parse(grpoLine).reward).toBe(1);
+	});
+
+	it("verify_passed=false forces self_correction despite clean tools (#460)", async () => {
+		await writeSession("proj-eval-fail", "sess-eval-fail", [
+			userEvent("configfix: repair the config"),
+			assistantEvent("edited the config."),
+			{
+				type: "fusion_eval_turn_summary",
+				verify_passed: false,
+				failure_class: "wrong_output",
+				timed_out: false,
+			},
+		]);
+
+		const manifest = await collectTrajectories({
+			sourceDir,
+			destDir,
+			product: "fusion-code",
+		});
+
+		expect(manifest.totals.positive).toBe(0);
+		expect(manifest.totals.selfCorrection).toBe(1);
+		expect(manifest.sessions[0].label).toBe("self_correction");
+		expect(manifest.totals.toolError).toBe(0);
+	});
+
+	it("summary event without boolean verify_passed keeps tool-hygiene label (#460)", async () => {
+		await writeSession("proj-eval-blank", "sess-eval-blank", [
+			userEvent("fix the bug"),
+			assistantEvent("running checks", {
+				id: "tu1",
+				name: "Bash",
+				input: { command: "verify" },
+			}),
+			userEvent("", {
+				toolUseId: "tu1",
+				isError: true,
+				content: "transient failure",
+			}),
+			{ type: "fusion_eval_turn_summary" },
+		]);
+
+		const manifest = await collectTrajectories({
+			sourceDir,
+			destDir,
+			product: "fusion-code",
+		});
+
+		expect(manifest.sessions[0].label).toBe("self_correction");
+	});
+
 	it("writes raw jsonl and manifest to dest", async () => {
 		await writeSession("proj-c", "sess-1", [
 			userEvent("hello"),
@@ -229,6 +326,22 @@ describe("exportTrajectories", () => {
 		expect(sample.messages[0].role).toBe("system");
 		expect(sample.messages[1].role).toBe("user");
 		expect(sample.messages[2].role).toBe("assistant");
+	});
+
+	// issue #476: the CLI passes the store via storeDir when --source is
+	// given; a store elsewhere than the output dir must still resolve
+	it("resolves the store via storeDir when it differs from destDir (#476)", async () => {
+		await seedTwoSessions();
+		const outDir = await fs.mkdtemp(path.join(os.tmpdir(), "traj-out-"));
+		const res = await exportTrajectories({
+			storeDir: destDir,
+			sourceDir: outDir,
+			destDir: outDir,
+			format: "sft",
+		});
+		expect(res.count).toBe(1);
+		const out = (await fs.readFile(res.destFile, "utf8")).trim().split("\n");
+		expect(out.length).toBe(1);
 	});
 
 	it("DPO exports self_correction pairs", async () => {

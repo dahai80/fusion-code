@@ -1,9 +1,9 @@
 import { logEvent } from "src/services/analytics/index.js";
 import { CLAUDE_AI_INFERENCE_SCOPE } from "../../constants/oauth.js";
 import {
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	hasProfileScope,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 } from "../../utils/auth.js";
 import type { AccountInfo } from "../../utils/config.js";
 import { getGlobalConfig, saveGlobalConfig } from "../../utils/config.js";
@@ -20,7 +20,7 @@ import type {
  * Check if the user has Claude.ai authentication scope
  * @private Only call this if you're OAuth / auth related code!
  */
-export function shouldUseClaudeAIAuth(scopes: string[] | undefined): boolean {
+export function shouldUseFusionAIAuth(scopes: string[] | undefined): boolean {
 	return Boolean(scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE));
 }
 
@@ -119,7 +119,7 @@ export async function getOrganizationUUID(): Promise<string | null> {
 	}
 
 	// Fall back to fetching from profile (requires user:profile scope)
-	const accessToken = getClaudeAIOAuthTokens()?.accessToken;
+	const accessToken = getFusionAIOAuthTokens()?.accessToken;
 	if (accessToken === undefined || !hasProfileScope()) {
 		return null;
 	}
@@ -163,13 +163,13 @@ export async function populateOAuthAccountInfoIfNeeded(): Promise<boolean> {
 			config.oauthAccount.billingType !== undefined &&
 			config.oauthAccount.accountCreatedAt !== undefined &&
 			config.oauthAccount.subscriptionCreatedAt !== undefined) ||
-		!isClaudeAISubscriber() ||
+		!isFusionAISubscriber() ||
 		!hasProfileScope()
 	) {
 		return false;
 	}
 
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (tokens?.accessToken) {
 		const profile = await getOauthProfileFromOauthToken(tokens.accessToken);
 		if (profile) {

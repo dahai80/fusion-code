@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.72
-updated: 2026-12-02
+version: 0.8.90
+updated: 2026-12-11
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,98 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.90 - 2026-12-11
+
+### Fixes
+
+- debrand: P0 user-visible residue cleanup (#517, part of #516) — ~30 command hints now say fusion-code (mcp/auth/--remote/--debug/resume/auto-mode/plugin/server/ssh), Linux managed-settings path /etc/claude-code -> /etc/fusion-code, permission dialog copy family de-branded ("Fusion Code requested permissions to use"), logout//status copy no longer claims an Anthropic account, sandbox deps tab drops impossible upstream npm install hint, SendMessageTool Remote Control copy no longer references Anthropic's servers
+
+## 0.8.89 - 2026-12-09
+
+### Tests
+
+- efficiency: seam stream-level and query wiring coverage (#514, closes #512) — streamViaSeam dispatch-rejection/dispatch-failure/success-settlement/default-off passthrough tests over a real local Bun.serve (no mock.module: bun's mock registry is process-global and leaks across test files); query.ts verify-before-report block extracted to services/efficiency/wiring.ts so tests execute the real call-site code (failed-test exit code, edits-pending, attribution-off no-op)
+
+## 0.8.88 - 2026-12-09
+
+### Tests
+
+- efficiency: runtime test coverage for the efficiency consumer (#510, closes #509) — production parseIdentity tested directly (identityTestBridge deleted, fail-open contract asserted), seam hook paths (default-off passthrough, budget reduce/reject, captureEfficiencyUsage cache split, settle settled/incomplete), transition window latch, break report, NDJSON sink assertions via tmpdir FUSION_CODE_EFFICIENCY_SINK; verification records now carry raw exit_code + diff_stat (lastTestExitCode extracted, wired from the query loop); resetEfficiencyStateForTests for the env-gated singleton (48 efficiency tests total)
+
+## 0.8.87 - 2026-12-08
+
+### Features
+
+- efficiency: RFC-012 stage 1b CLI consumer (#507, closes #506) — TraceRecord.metrics@1.1 contract port (computeUsageMetrics, SettlementLedger, migrateBudgetName), TaskBudgetLedger reserve/settle with replay-idempotent settlement, TurnWasteTracker, record-only WARN_COMPACT/DEGRADE/CIRCUIT_BREAK transitions, FUSION_TASK_IDENTITY activation (default-off), seam pre-dispatch budget plan + final-frame settlement, break report with partial diff on budget exhaustion, verification outcome evidence, shared fixture machine-asserted (35 new tests)
+
+## 0.8.86 - 2026-12-07
+
+- **Fix (#504, closes #503)**: `encodeStreamToMessagesSSE` stream timeout env-overridable — `FUSION_CODE_MLX_STREAM_TIMEOUT_MS` (default 300000, 0 disables watchdog, invalid falls back); error message reports effective value; unblocks slow first tokens under engine contention (fusion-bench#91)
+- **Feature (#502)**: tb2 external agent forwards `FUSION_MLX_TEMPERATURE`/`FUSION_MLX_TOP_P` when set (round-3 seed-sweep enabler, unset = byte-identical)
+
+## 0.8.85 - 2026-12-06
+
+- **Fix (#499)**: replace stale CLAUDE.md references left from de-brand (test-scenarios.sh scenario 08, FUSION.rules.example priority list) — now FUSION.md / FUSION.local.md; .gitignore guard kept
+- **Feature (#500)**: bench branch retry (`BENCH_BRANCH_RETRY=1`) — one annotated in-run retry from the failed tree (#472 item 2), `BENCH_BRANCH_NOTES` hard-negative annotations, off by default
+
+## 0.8.84 - 2026-12-06
+
+- **Fix (#496)**: query loop classifies API-error turn ends as `{ reason: "api_error" }` instead of `"completed"` (Terminal union, `src/query/transitions.ts`) — honest terminal taxonomy for downstream consumers
+- **Feat (#497)**: unverified terminal `{ reason: "unverified" }` when the verify-before-report nudge is exhausted and edits remain unverified / last test failed; `fusion_unverified_terminal` analytics event
+- **Feature (#494)**: #472 procedural guidelines injection gate (`FUSION_CODE_GUIDELINES`, env-gated byte-identical default, probe-valid only, 40-line cap)
+
+## 0.8.83 - 2026-12-05
+
+- **Fix (#492)**: clamp MLX `max_tokens` to the engine-declared `max_output_tokens` at all 3 chat body-build sites — unclamped 64000 harness default 400'd (`context_length_exceeded`) every request on small-context models (Qwen3-8B: context 40960 / max out 8192); caps probe cached, size-heuristic fallback when engine unreachable
+- **Bench (#484/#487/#488/#489/#490)**: #472/#389 round-2/3 miner family — DeLoop loop-pair miner, procedural-guideline miner + `--probe` staleness layer, PEEK orientation-map miner; `FUSION_CODE_ADAPTERS` LoRA routing (all default-off / bench-only)
+- **De-brand (#491)**: project context `FUSION.md` (hard cutover), `.fusion-code`/`.fusion-plugin` dirs, ~2300 internal identifier replacements; Anthropic wire-format tokens kept
+
+## 0.8.82 - 2026-12-04
+
+- **Bench (#485)**: bench report #12 — #389 round-1 DPO eval gate FAILED: 19/20 scored, 0 resolved vs 7/20 untuned-8B baseline; forensics (engine memory-fatal churn, 8/20 first-pass verifier timeouts, torch-tensor 5/5 VTE unscored) + round-2 recipe candidates
+
+## 0.8.81 - 2026-12-03
+
+- **Bench (#480)**: bench report #10 — A20 attempt-9 (pinned 27B) results: 19/20 valid trials, 0 resolved; validity rules + infra forensics; run-a20.sh per-trial codesign re-sign + 2x verifier timeout
+- **Bench (#481)**: StopLoss dataset builder detects own-timeout cap-burns via the `agent_execution` span (>= 0.9x cap) when harbor records no `AgentTimeoutError` entry — recovers 9 cap-burn samples from the 12-03 A20 run
+
+## 0.8.80 - 2026-12-03
+
+- **Fix (tools, #475)**: `REPL_ONLY_TOOLS` hiding now applies on the MLX provider path — `getTools()` returned early after the tier filter, so primitives stayed exposed under `FUSION_CODE_REPL=1` with FULL-tier models; verified by request capture in both directions
+- **Fix (trajectory, #477)**: `trajectory export/train` now honor `--source` (store forwarded as `storeDir`); previously `--source` was ignored and any store outside `--dest` resolved to 0 samples (closes #476)
+- **Fix (bench, #474)**: L2 event manifest appends serialized through one promise chain — fire-and-forget appends could land out of order and corrupt sequence-based consumers (StopLoss window features)
+- **Bench (#478)**: bench report #11 — #450 two-arm A20 measurement: script mode −11.2% context burn but 0/19 vs 2/18 resolves; gate not met, `FUSION_CODE_REPL` stays default-off (closes #450); adds `backfill_usage.py` + codesign re-sign in run-a20.sh
+
+## 0.8.79 - 2026-12-02
+
+- **REPL (#450/#468)**: persistent REPL kernel — per-process `vm` context survives across REPL calls, `__last` holds previous result, 1 MB retained-state cap with oldest-first eviction; dropped on /clear, --resume, compaction; default off (`FUSION_CODE_REPL_PERSIST=1`), stateless path unchanged until the bench gate shows a measured delta (PR #470)
+
+## 0.8.78 - 2026-12-02
+
+- **Bench (#449)**: StopLoss feature source prefers the L2 event manifest (#462 sidecar) over raw stream-json; adapter copies `*.events.jsonl` into trial logs, `resolve_feature_source` falls back to stream-json for pre-#462 runs (PR #467)
+- **Docs**: Code Mode round-2 direction — persistent REPL kernel design appended to `docs/research/code-mode-design.md` (PR #468)
+
+## 0.8.77 - 2026-12-02
+
+- **Bench (#450)**: script-mode bench arm — `BENCH_REPL_MODE=1` on the external runner exports `FUSION_CODE_REPL=1` (primitive tools hidden, long tool chains batch through one REPL script call); two-arm measurement protocol documented in benchmarks/tb2/README.md for the >=30% context-reduction acceptance
+
+## 0.8.76 - 2026-12-02
+
+- **Feature (#462)**: L2 event manifest sidecar (`FUSION_CODE_L2_MANIFEST=1`, default off) — per-session `<session>.events.jsonl` with one bounded record per tool_use/tool_result/assistant-text block, written fire-and-forget from the transcript enqueue choke point; Folio-style L2 runtime view for context folding + StopLoss monitors (#449)
+
+## 0.8.75 - 2026-12-02
+
+- **Fix (#460)**: trajectory collector honors eval verify verdict — `extractVerifyVerdict()` reads the trailing `fusion_eval_turn_summary` event (fusion-eval#62) and overrides tool-hygiene labeling; verify-passed eval sessions with benign tool errors no longer produce zero-reward GRPO samples / missing SFT samples
+
+## 0.8.74 - 2026-12-02
+
+- **Bench (#453)**: stoploss_dataset `--out` value consumed as positional jobs path — explicit positional parsing; every `--out` invocation previously scanned nothing (0 samples)
+- **Bench (#458)**: round-1 drafting anti-copy quality guard — drafted negative identical to chosen is retried with explicit anti-copy instruction (4 attempts); supersedes #455, resume part already in #456
+
+## 0.8.73 - 2026-12-02
+
+- **Bench (#389)**: draft_negatives resume mode — (task, mode) pairs already in the out file are skipped, results append; first real 27B drafting pass complete (525/525 negatives via gateway, 510 step-level DPO pairs across 17 tasks / 5 failure modes, artifacts in ~/.fusion/adapt/round1/)
 
 ## 0.8.72 - 2026-12-02
 
@@ -165,7 +257,7 @@ All notable changes to fusion-code are documented here.
 
 ## 0.8.38 - 2026-11-28
 
-- **Feat (#366)**: `/checkpoint` file-level snapshot + restore — `create` tars the worktree (minus `.git`/`node_modules`/checkpoint store) to `.claude/checkpoints/<name>.tar` so snapshots work outside git repos; `restore` overlays files from the snapshot, keeps post-checkpoint files on disk, and writes a `pre-restore` backup first so the rollback is itself undoable. Works on non-git worktrees (issue #360 follow-up). Recipe docs for hooks gates added (`docs/hooks-recipes.md`). 5 new tests.
+- **Feat (#366)**: `/checkpoint` file-level snapshot + restore — `create` tars the worktree (minus `.git`/`node_modules`/checkpoint store) to `.fusion-code/checkpoints/<name>.tar` so snapshots work outside git repos; `restore` overlays files from the snapshot, keeps post-checkpoint files on disk, and writes a `pre-restore` backup first so the rollback is itself undoable. Works on non-git worktrees (issue #360 follow-up). Recipe docs for hooks gates added (`docs/hooks-recipes.md`). 5 new tests.
 - **Fix (#369)**: bench runner recorded 0/0 tokens for timed-out tasks — the timeout timer resolved the promise before the `child.exited` handler finished transcript finalization; token accounting now awaits exit finalization (`await exitFinalized`).
 - **Fix (#367)**: held-out verify specs used wrong field names (`expect`/`path`/`all` instead of `stdout`/`test`/`specs`) and were never exercised — new test resolves each H01-H05 spec against a canned correct solution and asserts failure on the untouched fixture.
 - **Docs (#368)**: bench progress report #6 — cost anchoring (`tokensIn`/`tokensOut` per task) and honest scoring methodology.
@@ -239,7 +331,7 @@ All notable changes to fusion-code are documented here.
 
 ## 0.8.21 - 2026-11-24
 
-- **Tests (#323)**: streaming-path coverage for the degraded-emission recovery (#321) — `transformMLXStreamToAnthropic` runs the same `extractToolCallsFromText` pass after the SSE loop, so a `call_<hex>{...}` slip split across two content chunks must recover identically. SSE-simulation test asserts the emitted `tool_use` block and `input_json_delta` payload. Tests only — no source change.
+- **Tests (#323)**: streaming-path coverage for the degraded-emission recovery (#321) — `transformMLXStreamToMessages` runs the same `extractToolCallsFromText` pass after the SSE loop, so a `call_<hex>{...}` slip split across two content chunks must recover identically. SSE-simulation test asserts the emitted `tool_use` block and `input_json_delta` payload. Tests only — no source change.
 - **Bench docs (#324)**: research progress report #3 (2026-11-20 → 11-24) — 27B baseline 17/20 reproduced across two independent runs; #1694 slip anatomy (name-less `call_<hex>{args-only}`, timing simultaneous with concurrent Kimi parse failures); T05 latency root cause (episodic 3x throughput decay, thermal-throttle signature, isolated via engine logs); next: 8B transcript re-run, #1694 server-side capture.
 
 ## 0.8.20 - 2026-11-24
@@ -304,7 +396,7 @@ All notable changes to fusion-code are documented here.
 ## 0.8.6 - 2026-11-20
 
 - **Install one-liner (#276)**: `curl | sh` install script (`install.sh`) with download resume on truncated transfers (#277) and correct `fusion-code-<os>-<arch>` inner-tarball name handling (#278).
-- **Docs (#279)**: CLAUDE.md synced with the shipped v0.6.0-v0.8.5 evolution phases (AGENTS.md context, Seatbelt e2e, OTel GenAI traces, async task sessions, reviewer-agent + routines, web review workbench, spec gate, ACP server, tool tier spec, `fusion team`, release distribution) — stale frontmatter refreshed, docs index extended.
+- **Docs (#279)**: FUSION.md synced with the shipped v0.6.0-v0.8.5 evolution phases (AGENTS.md context, Seatbelt e2e, OTel GenAI traces, async task sessions, reviewer-agent + routines, web review workbench, spec gate, ACP server, tool tier spec, `fusion team`, release distribution) — stale frontmatter refreshed, docs index extended.
 - **Research baseline (#280)**: frozen competitive baseline (`docs/research/benchmark-landscape-2026-11.md`) — three-tier benchmark set, metric definitions, twice-weekly research cadence.
 - **Research report #1 (#281)**: competitor snapshot pinned with evidence (8 products: Claude Code, Codex CLI, Gemini CLI, Amp, opencode, Aider, Goose, Crush); C1-C9 gap x metric matrix; token/tool efficiency baseline script (`benchmarks/token-efficiency-baseline.ts`) over 2,365 real sessions (49,642 turns, 22,431 tool calls, 10.57% tool-error rate; `cache_read_input_tokens = 0` anomaly flagged for investigation).
 
@@ -353,7 +445,7 @@ Phase 1 of the evolution plan (docs/evolution-plan-2026-11.md) — capability ca
 
 ### Added
 
-- AGENTS.md first-class context file support (P1.1, #245): loads in place of CLAUDE.md per directory (first existing wins, never both); `/init` now directs fresh projects to AGENTS.md and offers migration for CLAUDE.md projects.
+- AGENTS.md first-class context file support (P1.1, #245): loads in place of FUSION.md per directory (first existing wins, never both); `/init` now directs fresh projects to AGENTS.md and offers migration for FUSION.md projects.
 - macOS Seatbelt end-to-end verification (P1.2, #246): real `sandbox-exec` probes proving workspace-outside writes are denied and `customConfig.filesystem.allowWrite` scopes work on darwin.
 - OTel GenAI trace chain (P1.3, #247): minimal OTLP/JSON exporter with zero new dependencies — `fusion.turn` / `gen_ai.tool` / `gen_ai.llm` / `fusion.budget.check` spans sharing one `fusion.turn.id`, with token-usage attributes. Default-off via `FUSION_CODE_OTEL_ENDPOINT` (localhost-only); off = byte-identical.
 
@@ -362,7 +454,7 @@ Phase 1 of the evolution plan (docs/evolution-plan-2026-11.md) — capability ca
 ### Fixed
 
 - Repo hygiene after the docs-system adoption (#243): removed `kimi-analysis.md` and `self-improve.md` (deliberately deleted in 0252da36, resurrected by the docs pass) and untracked `ACC_R3.md` (owner working note, stays untracked).
-- `ci/validate_docs.py` default `--skip-dirs` now matches the CI workflow list (adds `logs`, `.ruff_cache`, `.fusion`, `.remember`, `.claude`, `web`, `benchmarks`) so a bare local run reports the same result as CI.
+- `ci/validate_docs.py` default `--skip-dirs` now matches the CI workflow list (adds `logs`, `.ruff_cache`, `.fusion`, `.remember`, `.fusion-code`, `web`, `benchmarks`) so a bare local run reports the same result as CI.
 
 ### Docs
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import memoize from "lodash-es/memoize.js";
 import { fileSuffixForOauthConfig } from "../constants/oauth.js";
 import { isRunningWithBun } from "./bundledMode.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "./envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "./envUtils.js";
 import { findExecutable } from "./findExecutable.js";
 import { getFsImplementation } from "./fsOperations.js";
 import { which } from "./which.js";
@@ -11,14 +11,14 @@ import { which } from "./which.js";
 type Platform = "win32" | "darwin" | "linux";
 
 // Config and data paths
-export const getGlobalClaudeFile = memoize((): string => {
+export const getGlobalFusionFile = memoize((): string => {
 	// Legacy fallback for backwards compatibility
 	if (
 		getFsImplementation().existsSync(
-			join(getClaudeConfigHomeDir(), ".config.json"),
+			join(getFusionConfigHomeDir(), ".config.json"),
 		)
 	) {
-		return join(getClaudeConfigHomeDir(), ".config.json");
+		return join(getFusionConfigHomeDir(), ".config.json");
 	}
 
 	const filename = `.fusion-code${fileSuffixForOauthConfig()}.json`;

@@ -11,10 +11,10 @@ version: 0.8.5
 updated: 2026-11-20
 owner: "@dahai"
 source_of_truth:
-  - CLAUDE.md
+  - FUSION.md
 ---
 
-# CLAUDE.md
+# FUSION.md
 
 This file provides guidance to Fusion-Code when working with code in this repository.
 
@@ -108,7 +108,7 @@ Model resolution priority: session override (`/model`) > `--model` flag > `FUSIO
 - `src/services/llm/client.ts` — `LlmClient` (5 methods: `streamMessages`/`createMessage`/`createMessageRaw`/`countTokens`/`listModels`) replacing all `anthropic.beta.messages.*` / `anthropic.models.list` call sites. `createSeamClient(model, fetchOverride, defaultHeaders)` constructs the firstParty+fusionMlx client. `createMessage` injects `_request_id` (SDK `response._request_id` convention).
 - `src/services/llm/seam.ts` — `streamViaSeam()` returns `{ stream, requestId, response }`: POST `/v1/messages` directly, translate SSE→StreamChunk→SDK parts, fill `streamRequestId`/`streamResponse` (preserves `.withResponse()` semantics). Zero changes to the downstream switch.
 - `src/services/llm/errors.ts` — duck-typing bridge (`isApiErrorLike`/`isConnectionErrorLike`/`isTimeoutErrorLike`/`isAbortError`) replacing all `instanceof APIError`/`APIUserAbortError`. Judges by shape (status/headers/requestID/name/message), accepts seam `LlmRequestError`.
-- `src/services/llm/streamResume.ts` — **Stream Resume seam** (PR #163, gw#123 client half). Local MLX stream drops mid-generation (timeout-class, NOT user abort) → reconnect `GET /v1/messages/{sid}/events` with `Last-Event-ID: <sid>:<seq>` and merge replayed frames + live tail via STATE-CONTINUATION (deep-clone pre-drop `StreamState` seeds resumed `transformMLXStreamToAnthropic`), instead of restarting the turn. `teeCursor` side-channel captures the per-event cursor the MLX translation layer strips (transform parses `data:` only); sid read from `X-Fusion-Stream-ID` header. Default-off (`FUSION_CODE_STREAM_RESUME_ENABLED`), env-gate not `feature()` (PR #9 build bug), off = byte-identical. See `docs/model-providers.md` § "Stream Resume seam".
+- `src/services/llm/streamResume.ts` — **Stream Resume seam** (PR #163, gw#123 client half). Local MLX stream drops mid-generation (timeout-class, NOT user abort) → reconnect `GET /v1/messages/{sid}/events` with `Last-Event-ID: <sid>:<seq>` and merge replayed frames + live tail via STATE-CONTINUATION (deep-clone pre-drop `StreamState` seeds resumed `transformMLXStreamToMessages`), instead of restarting the turn. `teeCursor` side-channel captures the per-event cursor the MLX translation layer strips (transform parses `data:` only); sid read from `X-Fusion-Stream-ID` header. Default-off (`FUSION_CODE_STREAM_RESUME_ENABLED`), env-gate not `feature()` (PR #9 build bug), off = byte-identical. See `docs/model-providers.md` § "Stream Resume seam".
 - `src/services/api/client.ts` — `getAnthropicClient()` returns `LlmClient`; bedrock/vertex/foundry/openai all throw Errors directing users to direct-connect via `FUSION_BASE_URL` + `FUSION_CLIENT_KEY` (any Anthropic-compatible endpoint; cloud signing moved out-of-process). P0-4 (audit R6): openai branch added — previously `FUSION_CODE_USE_OPENAI=1` silently fell through to firstParty (semantic mismatch, 401/404).
 - `src/services/llm/capability.ts` + `ctx.ts` — **ctx.llm capability seam** (ar-plan PR #3). Provider-neutral `LlmCapability` interface (8 methods: `supportsStreaming/Vision/ToolCalling/StructuredOutput/Thinking`, `maxInputTokens/maxOutputTokens`, `provider`, `modelId`) + 3 providers (`MlxCapabilityProvider`/`FirstPartyCapabilityProvider`/`GatewayCapabilityProvider`) + async `createLlmCapability(modelId)`. `Ctx` envelope via async `createCtx(modelId, cwd, sessionId)`. Migrated `modelSupportsStructuredOutputs` (betas.ts) + `modelSupportsThinking` (thinking.ts) with optional `ctx?` param — ctx-optional with `ctx.llm.modelId === model` guard = byte-identical fallback (all current callers pass no ctx). Future home for the 9 provider-conditional capability branches.
 - `src/services/llm/capabilities/` — **ctx.fs + ctx.tools + ctx.exec + ctx.sandbox capability seams** (ar-plan PR #4, S1.b-e). Extends `Ctx` with 4 provider-neutral facades, each wrapping an EXISTING primitive (not a rewrite): `fs.ts` `LocalFsCapability` (node:fs/promises read/write/glob + rg grep), `tools.ts` `BaseToolsCapability` (`getAllBaseTools`+`findToolByName`+`isToolDenied`), `exec.ts` `InProcessExecCapability` (node:child_process spawn) + `ExecutorExecCapability` (drain `callBashViaExecutor`), `sandbox.ts` `NoneSandboxProvider` no-op stub. Default-off + byte-identical: `fs`+`tools` always present but invoked by 0 migrated prod consumers (demo in tests only, gradual migration later); `exec` env-gated `FUSION_CODE_CTX_EXEC_ENABLED`; `sandbox` not injected. Existing `BashTool` routing + `runShellCommand` UNTOUCHED — exec seam for future one-shot consumers. Solves arch-ecosystem A3.
@@ -139,7 +139,7 @@ Native modules excluded from bundle: `@ant/*`, `audio-capture-napi`, `image-proc
 
 ## FUSION.rules — Enhanced Rule System
 
-FUSION.rules is an enhanced rule file with priority above CLAUDE.md. It supports frontmatter fields for project-level constraints:
+FUSION.rules is an enhanced rule file with priority above FUSION.md. It supports frontmatter fields for project-level constraints:
 
 - `denied_tools`: string[] — tool names blocked for this project (e.g., `WebSearch`, `Bash`)
 - `default_template`: string — workflow template auto-assigned to new sessions
@@ -153,17 +153,17 @@ FUSION.rules is an enhanced rule file with priority above CLAUDE.md. It supports
 
 1. `~/.fusion-code/FUSION.rules` (global)
 2. `<project-root>/FUSION.rules` (project)
-3. `CLAUDE.md` (project)
-4. `.fusion-code/CLAUDE.md`
+3. `FUSION.md` (project)
+4. `.fusion-code/FUSION.md`
 5. `.fusion-code/rules/*.md`
-6. `CLAUDE.local.md`
+6. `FUSION.local.md`
 
 ### Implementation
 
 - `src/utils/fusionRules.ts` — Runtime registry: `isToolDenied()`, `parseFusionRulesFrontmatter()`, `mergeFusionRulesConfigs()`
 - `src/utils/memory/types.ts` — `FusionRules` added to `MemoryType`
-- `src/utils/claudemd.ts` — Loads FUSION.rules before CLAUDE.md in `getMemoryFiles()`
-- `src/utils/claudemdPortable.ts` — Same loading for API server context
+- `src/utils/projectMd.ts` — Loads FUSION.rules before FUSION.md in `getMemoryFiles()`
+- `src/utils/projectMdPortable.ts` — Same loading for API server context
 - `src/services/tools/toolExecution.ts` — Denied-tools gate before `validateInput()`
 
 ## Gateway Audit & Security
@@ -214,7 +214,7 @@ fusion-code trajectory list [--source DIR]
 
 Capability catch-up & surpass plan: `docs/evolution-plan-2026-11.md` (derived from the industry-scan report `docs/research/fusion-code-evolution-2026-11.md`). Phases all shipped; each work item = branch + PR, phase ends in a release.
 
-- **AGENTS.md first-class context (P1.1)** — `src/utils/claudemd.ts`: AGENTS.md loads in place of CLAUDE.md where present; AGENTS.md wins per directory in the walk.
+- **AGENTS.md first-class context (P1.1)** — `src/utils/projectMd.ts`: AGENTS.md loads in place of FUSION.md where present; AGENTS.md wins per directory in the walk.
 - **macOS Seatbelt sandbox e2e (P1.2)** — end-to-end verification of the sandbox layer (`src/entrypoints/sandboxTypes.ts`, `docs/enterprise-hardening.md`).
 - **OTel GenAI trace chain (P1.3)** — OpenTelemetry GenAI semantic-convention spans over the existing `cost-tracker` (span attributes).
 - **Async task sessions + PR hand-back (P2.1)** — `src/cli/handlers/task.ts`; long-running task sessions hand back a PR.

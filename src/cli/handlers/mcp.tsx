@@ -167,7 +167,7 @@ export async function mcpRemoveHandler(
 			});
 			process.stderr.write("\nTo remove from a specific scope, use:\n");
 			scopes.forEach((scope) => {
-				process.stderr.write(`  claude mcp remove "${name}" -s ${scope}\n`);
+				process.stderr.write(`  fusion-code mcp remove "${name}" -s ${scope}\n`);
 			});
 			cliError();
 		}
@@ -182,7 +182,7 @@ export async function mcpListHandler(): Promise<void> {
 	const { servers: configs } = await getAllMcpConfigs();
 	if (Object.keys(configs).length === 0) {
 		console.log(
-			"No MCP servers configured. Use `claude mcp add` to add a server.",
+			"No MCP servers configured. Use `fusion-code mcp add` to add a server.",
 		);
 	} else {
 		console.log("Checking MCP server health...\n");
@@ -293,7 +293,7 @@ export async function mcpGetHandler(name: string): Promise<void> {
 		}
 	}
 	console.log(
-		`\nTo remove this server, run: claude mcp remove "${name}" -s ${server.scope}`,
+		`\nTo remove this server, run: fusion-code mcp remove "${name}" -s ${server.scope}`,
 	);
 	// Use gracefulShutdown to properly clean up MCP server connections
 	// (process.exit bypasses cleanup handlers, leaving child processes orphaned)

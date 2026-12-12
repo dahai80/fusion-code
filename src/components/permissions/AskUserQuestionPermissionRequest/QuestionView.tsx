@@ -47,7 +47,7 @@ type Props = {
 	onSubmit: () => void;
 	onTabPrev?: () => void;
 	onTabNext?: () => void;
-	onRespondToClaude: () => void;
+	onRespondToFusion: () => void;
 	onFinishPlanInterview: () => void;
 	onImagePaste?: (
 		base64Image: string,
@@ -77,7 +77,7 @@ export function QuestionView(t0) {
 		onSubmit,
 		onTabPrev,
 		onTabNext,
-		onRespondToClaude,
+		onRespondToFusion,
 		onFinishPlanInterview,
 		onImagePaste,
 		pastedContents,
@@ -137,7 +137,7 @@ export function QuestionView(t0) {
 		$[7] !== isInPlanMode ||
 		$[8] !== onCancel ||
 		$[9] !== onFinishPlanInterview ||
-		$[10] !== onRespondToClaude
+		$[10] !== onRespondToFusion
 	) {
 		t6 = (e) => {
 			if (!isFooterFocused) {
@@ -162,7 +162,7 @@ export function QuestionView(t0) {
 			if (e.key === "return") {
 				e.preventDefault();
 				if (footerIndex === 0) {
-					onRespondToClaude();
+					onRespondToFusion();
 				} else {
 					onFinishPlanInterview();
 				}
@@ -178,7 +178,7 @@ export function QuestionView(t0) {
 		$[7] = isInPlanMode;
 		$[8] = onCancel;
 		$[9] = onFinishPlanInterview;
-		$[10] = onRespondToClaude;
+		$[10] = onRespondToFusion;
 		$[11] = t6;
 	} else {
 		t6 = $[11];
@@ -289,7 +289,7 @@ export function QuestionView(t0) {
 			$[35] !== onAnswer ||
 			$[36] !== onCancel ||
 			$[37] !== onFinishPlanInterview ||
-			$[38] !== onRespondToClaude ||
+			$[38] !== onRespondToFusion ||
 			$[39] !== onTabNext ||
 			$[40] !== onTabPrev ||
 			$[41] !== onTextInputFocus ||
@@ -314,7 +314,7 @@ export function QuestionView(t0) {
 					onCancel={onCancel}
 					onTabPrev={onTabPrev}
 					onTabNext={onTabNext}
-					onRespondToClaude={onRespondToClaude}
+					onRespondToFusion={onRespondToFusion}
 					onFinishPlanInterview={onFinishPlanInterview}
 				/>
 			);
@@ -326,7 +326,7 @@ export function QuestionView(t0) {
 			$[35] = onAnswer;
 			$[36] = onCancel;
 			$[37] = onFinishPlanInterview;
-			$[38] = onRespondToClaude;
+			$[38] = onRespondToFusion;
 			$[39] = onTabNext;
 			$[40] = onTabPrev;
 			$[41] = onTextInputFocus;

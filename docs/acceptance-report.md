@@ -130,7 +130,7 @@ PASS
 
 - `src/tools/WorkflowTool/WorkflowTool.ts` (line 17): workflow script 运行时提供
   agent()/parallel()/pipeline()/phase() 原语, 脚本须以 `export const meta = { name, description, phases }` 开头
-- `src/commands/workflows/index.ts` 加载 `~/.claude/workflows/` 与 `.claude/workflows/` (YAML + JS)
+- `src/commands/workflows/index.ts` 加载 `~/.fusion-code/workflows/` 与 `.fusion-code/workflows/` (YAML + JS)
 - feature-gated: WORKFLOW_SCRIPTS flag 控制启用
 
 ## 9. FUSION.rules 增强规则
@@ -138,9 +138,9 @@ PASS
 PASS
 
 - `src/utils/fusionRules.ts`: `parseFusionRulesFrontmatter` / `isToolDenied` / `mergeFusionRulesConfigs`
-- 5 级优先级链 (`src/utils/claudemd.ts` `getMemoryFiles` :790):
-  user FUSION.rules (:827, "higher priority than CLAUDE.md") >
-  project FUSION.rules (:902) > CLAUDE.md > .fusion-code/CLAUDE.md > rules/*.md > CLAUDE.local.md
+- 5 级优先级链 (`src/utils/projectMd.ts` `getMemoryFiles` :790):
+  user FUSION.rules (:827, "higher priority than FUSION.md") >
+  project FUSION.rules (:902) > FUSION.md > .fusion-code/FUSION.md > rules/*.md > FUSION.local.md
 - denied_tools 字段强制于 toolExecution.ts validateInput 前
 
 ## 10. Context Hub 集成

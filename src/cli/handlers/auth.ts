@@ -74,7 +74,7 @@ export async function authStatus(opts: {
 		}
 		if (!loggedIn) {
 			process.stdout.write(
-				"Not logged in. Run claude auth login to authenticate.\n",
+				"Not logged in. Run fusion-code auth login to authenticate.\n",
 			);
 		}
 	} else {
@@ -113,7 +113,7 @@ export async function authLogout(): Promise<void> {
 		process.exit(1);
 	}
 	process.stdout.write(
-		"Successfully logged out from your Anthropic account.\n",
+		"Successfully logged out from your account.\n",
 	);
 	process.exit(0);
 }

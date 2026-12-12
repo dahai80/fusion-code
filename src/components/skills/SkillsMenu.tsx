@@ -126,7 +126,7 @@ export function SkillsMenu(t0) {
 		if ($[6] === Symbol.for("react.memo_cache_sentinel")) {
 			t3 = (
 				<Text dimColor={true}>
-					Create skills in .claude/skills/ or ~/.claude/skills/
+					Create skills in .fusion-code/skills/ or ~/.fusion-code/skills/
 				</Text>
 			);
 			$[6] = t3;

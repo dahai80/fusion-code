@@ -19,8 +19,8 @@ import {
 import {
 	type AnthropicNonStreamingResponse,
 	type AnthropicStreamEvent,
-	transformMLXResponseToAnthropic,
-	transformMLXStreamToAnthropic,
+	transformMLXResponseToMessages,
+	transformMLXStreamToMessages,
 	withSilentStreamRetry,
 } from "./fusion-mlx-stream.js";
 import { cleanToolList } from "./fusion-mlx-tool-validator.js";
@@ -343,6 +343,15 @@ function getMlxBaseUrl(): string {
 function getMlxApiUrl(path: string): string {
 	const base = getMlxBaseUrl().replace(/\/+$/, "");
 	return `${base}${path}`;
+}
+
+// Optional LoRA adapter path for eval-gate runs (#389 Gate B/C): when
+// FUSION_CODE_ADAPTERS is set, every chat request routes to the engine's
+// (model, adapter) derived instance instead of the base model. Empty or
+// unset = base model, byte-identical payloads.
+function getMlxAdapters(): string | undefined {
+	const value = process.env.FUSION_CODE_ADAPTERS?.trim();
+	return value ? value : undefined;
 }
 
 // #290 diagnostics: surface the ACTUAL endpoint in use (URL + winning env var)
@@ -1083,7 +1092,7 @@ export function clearMlxCapabilitiesCache(): void {
  *
  * Tool calls are uniformly emitted as OpenAI tool_calls format (not embedded in content).
  */
-function anthropicToMlxMessages(
+function messagesToMlxMessages(
 	anthropicMessages: Array<{
 		role: string;
 		content: string | Array<Record<string, unknown>>;
@@ -1273,7 +1282,7 @@ function anthropicToMlxMessages(
 /**
  * Converts Anthropic tool definitions into OpenAI-compatible format while sanitizing the Schema.
  */
-function anthropicToMlxTools(
+function messagesToMlxTools(
 	tools: Array<{
 		name: string;
 		description: string;
@@ -1327,17 +1336,28 @@ export interface FusionMlxCallOptions {
 export async function queryFusionMlx(
 	options: FusionMlxCallOptions,
 ): Promise<AnthropicNonStreamingResponse> {
-	const mlxMessages = anthropicToMlxMessages(options.messages, options.system);
+	const mlxMessages = messagesToMlxMessages(options.messages, options.system);
 	const mlxTools = options.tools
-		? anthropicToMlxTools(options.tools)
+		? messagesToMlxTools(options.tools)
 		: undefined;
 
 	const inferenceParams = getModelInferenceParams(options.model);
 
+	// Clamp max_tokens to the engine-declared output budget. The engine
+	// rejects requests whose prompt + max_tokens exceed its context window
+	// (400 context_length_exceeded), so an unclamped harness default of
+	// 64000 hard-fails every request on small-context models. When the
+	// engine is unreachable, caps fall back to size heuristics.
+	const caps = await getMlxModelCapabilities(options.model);
+	const effectiveMaxTokens = Math.min(
+		options.max_tokens || 8192,
+		caps.maxOutputTokens,
+	);
+
 	const requestBody: MLXChatCompletionRequest = {
 		model: toMlxModelName(options.model),
 		messages: mlxMessages,
-		max_tokens: options.max_tokens || 8192,
+		max_tokens: effectiveMaxTokens,
 		temperature: options.temperature ?? inferenceParams.temperature,
 		top_p: inferenceParams.top_p,
 		...(inferenceParams.repetition_penalty
@@ -1351,6 +1371,7 @@ export async function queryFusionMlx(
 		...(options.response_format
 			? { response_format: options.response_format }
 			: {}),
+		...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 	};
 
 	logForDebugging(
@@ -1378,7 +1399,7 @@ export async function queryFusionMlx(
 		}
 
 		const data = (await response.json()) as MLXChatCompletionResponse;
-		return transformMLXResponseToAnthropic(data);
+		return transformMLXResponseToMessages(data);
 	} catch (error) {
 		logForDebugging(`[Fusion-MLX] Query failed: ${(error as Error).message}`);
 		throw error;
@@ -1392,17 +1413,24 @@ export async function queryFusionMlx(
 export async function* streamFusionMlx(
 	options: FusionMlxCallOptions,
 ): AsyncGenerator<AnthropicStreamEvent> {
-	const mlxMessages = anthropicToMlxMessages(options.messages, options.system);
+	const mlxMessages = messagesToMlxMessages(options.messages, options.system);
 	const mlxTools = options.tools
-		? anthropicToMlxTools(options.tools)
+		? messagesToMlxTools(options.tools)
 		: undefined;
 
 	const inferenceParams = getModelInferenceParams(options.model);
 
+	// Clamp max_tokens to the engine-declared output budget (see queryFusionMlx).
+	const caps = await getMlxModelCapabilities(options.model);
+	const effectiveMaxTokens = Math.min(
+		options.max_tokens || 8192,
+		caps.maxOutputTokens,
+	);
+
 	const requestBody: MLXChatCompletionRequest = {
 		model: toMlxModelName(options.model),
 		messages: mlxMessages,
-		max_tokens: options.max_tokens || 8192,
+		max_tokens: effectiveMaxTokens,
 		temperature: options.temperature ?? inferenceParams.temperature,
 		top_p: inferenceParams.top_p,
 		...(inferenceParams.repetition_penalty
@@ -1416,6 +1444,7 @@ export async function* streamFusionMlx(
 		...(options.response_format
 			? { response_format: options.response_format }
 			: {}),
+		...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 	};
 
 	logForDebugging(
@@ -1443,7 +1472,7 @@ export async function* streamFusionMlx(
 				);
 			}
 
-			yield* transformMLXStreamToAnthropic(response, options.model);
+			yield* transformMLXStreamToMessages(response, options.model);
 		};
 
 		yield* withSilentStreamRetry(makeAttempt);
@@ -1629,7 +1658,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			}
 			// fallback 1: /v1/chat/completions with max_tokens=1 to get usage.prompt_tokens (exact, has prefill overhead)
 			try {
-				const mlxMessages = anthropicToMlxMessages(
+				const mlxMessages = messagesToMlxMessages(
 					(countBody.messages as Array<{
 						role: string;
 						content: string | Array<Record<string, unknown>>;
@@ -1642,13 +1671,13 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				const toolsForMlx =
 					(countBody.tools as Array<Record<string, unknown>> | undefined)
 						?.length > 0
-						? anthropicToMlxTools(
+						? messagesToMlxTools(
 								countBody.tools as Array<{
 									name: string;
 									description: string;
 									input_schema: Record<string, unknown>;
 								}>,
-							) // log: assert tool shape for anthropicToMlxTools
+							) // log: assert tool shape for messagesToMlxTools
 						: undefined;
 				const chatResp = await mlxFetchWithRetry(
 					`${baseUrl}/v1/chat/completions`,
@@ -1726,7 +1755,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			}
 
 			// Convert Anthropic format into MLX format
-			const mlxMessages = anthropicToMlxMessages(
+			const mlxMessages = messagesToMlxMessages(
 				(body.messages as Array<{
 					role: string;
 					content: string | Array<Record<string, unknown>>;
@@ -1770,7 +1799,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 			);
 			const toolsForMlx =
 				(body.tools as Array<Record<string, unknown>> | undefined)?.length > 0
-					? anthropicToMlxTools(
+					? messagesToMlxTools(
 							body.tools as Array<{
 								name: string;
 								description: string;
@@ -1802,9 +1831,13 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					: inferenceParams.enable_thinking !== undefined
 						? { enable_thinking: inferenceParams.enable_thinking }
 						: {}),
-				// max_tokens: use the value from the caller, default 8192
-				// No artificial cap — let the model and context window decide
-				max_tokens: (body.max_tokens as number) || 8192, // log: cast unknown to number
+				// max_tokens: caller value clamped to the engine-declared output
+				// budget — the engine 400s (context_length_exceeded) when
+				// prompt + max_tokens overflow its context window.
+				max_tokens: Math.min(
+					(body.max_tokens as number) || 8192,
+					caps.maxOutputTokens,
+				),
 				// Structured output: auto-injected or caller-provided
 				...((body.response_format as MLXChatCompletionRequest["response_format"])
 					? {
@@ -1812,6 +1845,8 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 								body.response_format as MLXChatCompletionRequest["response_format"],
 						}
 					: {}),
+				// #389 eval gate: route to the (model, adapter) engine instance
+				...(getMlxAdapters() ? { adapters: getMlxAdapters() } : {}),
 			};
 
 			// Call fusion-mlx with retry support
@@ -1929,7 +1964,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				// resume awareness: env on + gateway response carries X-Fusion-Stream-ID →
 				//   ① teeCursor side-channels id:<sid>:<seq> before the transform → cursorRef
 				//   ② stateRef lets the transform attach the live StreamState (deep-cloned to seed continuation on disconnect)
-				//   ③ attachResumeRefs attaches to the OUTPUT Response (the encodeStreamToAnthropicSSE return value),
+				//   ③ attachResumeRefs attaches to the OUTPUT Response (the encodeStreamToMessagesSSE return value),
 				//      because claude.ts holds streamResponse = that OUTPUT (WeakMap key = the Response object).
 				//   off → no wrap/refs, transform takes 3 args, byte-identical original behavior.
 				const resumeOn = isStreamResumeEnabled();
@@ -1956,7 +1991,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					// Silent-stream retry skipped on the resume path: a re-issued
 					// request gets a new stream id and would invalidate the
 					// cursor/state side-channels wired to this response.
-					anthropicStream = transformMLXStreamToAnthropic(
+					anthropicStream = transformMLXStreamToMessages(
 						transformResponse,
 						model,
 						inputTokensEst,
@@ -1968,17 +2003,14 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					const makeStreamAttempt = async function* () {
 						let resp = mlxResponse;
 						if (!reusedFirstResponse) {
-							resp = await mlxFetchWithRetry(
-								`${baseUrl}/v1/chat/completions`,
-								{
-									method: "POST",
-									headers: { "Content-Type": "application/json" },
-									body: JSON.stringify(mlxBody),
-									signal:
-										init?.signal ||
-										AbortSignal.timeout(getMlxTimeout(mlxBody.stream)),
-								},
-							);
+							resp = await mlxFetchWithRetry(`${baseUrl}/v1/chat/completions`, {
+								method: "POST",
+								headers: { "Content-Type": "application/json" },
+								body: JSON.stringify(mlxBody),
+								signal:
+									init?.signal ||
+									AbortSignal.timeout(getMlxTimeout(mlxBody.stream)),
+							});
 							if (!resp.ok) {
 								const errorText = await resp.text();
 								throw new Error(
@@ -1987,14 +2019,14 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 							}
 						}
 						reusedFirstResponse = false;
-						yield* transformMLXStreamToAnthropic(resp, model, inputTokensEst);
+						yield* transformMLXStreamToMessages(resp, model, inputTokensEst);
 					};
 					anthropicStream = withSilentStreamRetry(makeStreamAttempt);
 				}
-				const { encodeStreamToAnthropicSSE } = await import(
+				const { encodeStreamToMessagesSSE } = await import(
 					"./fusion-mlx-stream.js"
 				);
-				const output = await encodeStreamToAnthropicSSE(
+				const output = await encodeStreamToMessagesSSE(
 					anthropicStream,
 					mlxResponse,
 				);
@@ -2039,7 +2071,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 						if (retryResp.ok) {
 							const retryData =
 								(await retryResp.json()) as MLXChatCompletionResponse;
-							const retryAnthropic = transformMLXResponseToAnthropic(retryData);
+							const retryAnthropic = transformMLXResponseToMessages(retryData);
 							return new Response(JSON.stringify(retryAnthropic), {
 								status: 200,
 								headers: { "content-type": "application/json" },
@@ -2056,7 +2088,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				}
 			}
 
-			const anthropicResponse = transformMLXResponseToAnthropic(data);
+			const anthropicResponse = transformMLXResponseToMessages(data);
 			return new Response(JSON.stringify(anthropicResponse), {
 				status: 200,
 				headers: { "content-type": "application/json" },

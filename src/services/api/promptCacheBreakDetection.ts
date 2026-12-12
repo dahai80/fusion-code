@@ -10,7 +10,7 @@ import type { Message } from "src/types/message.js";
 import { logForDebugging } from "src/utils/debug.js";
 import { djb2Hash } from "src/utils/hash.js";
 import { logError } from "src/utils/log.js";
-import { getClaudeTempDir } from "src/utils/permissions/filesystem.js";
+import { getFusionTempDir } from "src/utils/permissions/filesystem.js";
 import { jsonStringify } from "src/utils/slowOperations.js";
 import type { QuerySource } from "../../constants/querySource.js";
 import {
@@ -24,7 +24,7 @@ function getCacheBreakDiffPath(): string {
 	for (let i = 0; i < 4; i++) {
 		suffix += chars[Math.floor(Math.random() * chars.length)];
 	}
-	return join(getClaudeTempDir(), `cache-break-${suffix}.diff`);
+	return join(getFusionTempDir(), `cache-break-${suffix}.diff`);
 }
 
 type PreviousState = {
@@ -719,7 +719,7 @@ async function writeCacheBreakDiff(
 ): Promise<string | undefined> {
 	try {
 		const diffPath = getCacheBreakDiffPath();
-		await mkdir(getClaudeTempDir(), { recursive: true });
+		await mkdir(getFusionTempDir(), { recursive: true });
 		const patch = createPatch(
 			"prompt-state",
 			prevContent,

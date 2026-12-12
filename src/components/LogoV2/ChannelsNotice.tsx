@@ -18,7 +18,7 @@ import {
 	isChannelsEnabled,
 } from "../../services/mcp/index.js";
 import {
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	getSubscriptionType,
 } from "../../utils/auth.js";
 import { isFusionMlxProvider } from "../../utils/model/providers.js";
@@ -261,7 +261,7 @@ function _temp() {
 	return {
 		channels: ch,
 		disabled: !isChannelsEnabled(),
-		noAuth: !getClaudeAIOAuthTokens()?.accessToken,
+		noAuth: !getFusionAIOAuthTokens()?.accessToken,
 		policyBlocked: managed && policy?.channelsEnabled !== true,
 		list: l,
 		unmatched: findUnmatched(ch, allowlist),

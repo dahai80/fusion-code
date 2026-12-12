@@ -11,11 +11,11 @@ type BillingType =
 	| (string & {});
 
 type RateLimitTier =
-	| "default_claude_max_5x"
-	| "default_claude_max_20x"
+	| "default_fusion_max_5x"
+	| "default_fusion_max_20x"
 	| (string & {});
 
-type ReferralCampaign = "claude_code_guest_pass" | (string & {});
+type ReferralCampaign = "fusion_code_guest_pass" | (string & {});
 
 type OAuthProfileResponse = {
 	account: {

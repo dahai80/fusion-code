@@ -40,6 +40,53 @@ def iter_events(log_path: Path):
                 continue
 
 
+def _is_l2_manifest(events) -> bool:
+    return bool(events) and events[0].get("kind") in (
+        "tool_use",
+        "tool_result",
+        "text",
+    )
+
+
+def l2_to_events(records) -> list[dict]:
+    # Adapt L2 manifest records (bounded digests) into the pseudo
+    # stream-json event shape the feature extractors already consume.
+    # Digests are truncated at 200 chars upstream, so repeat_identical
+    # fingerprints key on the digest string — collisions are possible but
+    # bounded and only make the monitor MORE conservative, not less.
+    events = []
+    for record in records:
+        kind = record.get("kind")
+        if kind == "tool_use":
+            events.append({
+                "type": "assistant",
+                "message": {"content": [{
+                    "type": "tool_use",
+                    "name": record.get("tool") or "",
+                    "input": {"digest": record.get("digest") or ""},
+                }]},
+            })
+        elif kind == "tool_result":
+            events.append({
+                "type": "user",
+                "message": {"content": [{
+                    "type": "tool_result",
+                    "is_error": bool(record.get("is_error")),
+                }]},
+            })
+    return events
+
+
+def resolve_feature_source(trial_dir: Path) -> Path | None:
+    # L2 manifest preferred (bounded, compact, no full bodies); stream-json
+    # fallback for runs before FUSION_CODE_L2_MANIFEST existed.
+    l2 = sorted(trial_dir.rglob("fusion-code-events.jsonl"))
+    if l2:
+        return l2[0]
+    stream = sorted(trial_dir.rglob("fusion-code-stream.jsonl"))
+    return stream[0] if stream else None
+
+
 def _assistant_steps(events) -> list[dict]:
     # One entry per assistant message that carries tool_use blocks: the
     # step action is the FIRST tool_use of the message (multi-tool batches
@@ -79,6 +126,8 @@ def _error_results(events) -> list[bool]:
 
 def extract_features(log_path: Path, cap_seconds: float, now_seconds: float) -> dict:
     events = list(iter_events(log_path))
+    if _is_l2_manifest(events):
+        events = l2_to_events(events)
     steps = _assistant_steps(events)
     window = steps[-WINDOW_STEPS:]
     fingerprints = [_action_fingerprint(s) for s in window]

@@ -371,7 +371,7 @@ const externalTips: Tip[] = [
 	{
 		id: "custom-commands",
 		content: async () =>
-			"Create skills by adding .md files to .claude/skills/ in your project or ~/.claude/skills/ for skills that work in any project",
+			"Create skills by adding .md files to .fusion-code/skills/ in your project or ~/.fusion-code/skills/ for skills that work in any project",
 		cooldownSessions: 15,
 		async isRelevant() {
 			const config = getGlobalConfig();
@@ -584,9 +584,9 @@ const internalOnlyTips: Tip[] =
 	process.env.USER_TYPE === "ant"
 		? [
 				{
-					id: "important-claudemd",
+					id: "important-fusionmd",
 					content: async () =>
-						'[ANT-ONLY] Use "IMPORTANT:" prefix for must-follow CLAUDE.md rules',
+						'[ANT-ONLY] Use "IMPORTANT:" prefix for must-follow FUSION.md rules',
 					cooldownSessions: 30,
 					isRelevant: async () => true,
 				},

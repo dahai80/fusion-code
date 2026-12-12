@@ -21,7 +21,7 @@ import { appendFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/p
 import { join } from "node:path";
 import { getSessionId } from "src/bootstrap/state.js";
 import { logForDebugging } from "src/utils/debug.js";
-import { getClaudeConfigHomeDir } from "src/utils/envUtils.js";
+import { getFusionConfigHomeDir } from "src/utils/envUtils.js";
 
 const OUTCOME_DIR_NAME = "outcomes";
 const OUTCOME_FILE_PREFIX = "outcomes-";
@@ -85,7 +85,7 @@ export function resolveOutcomeConsent(): {
 	let raw: string;
 	try {
 		raw = readFileSync(
-			join(getClaudeConfigHomeDir(), TENANT_POLICY_FILE),
+			join(getFusionConfigHomeDir(), TENANT_POLICY_FILE),
 			"utf-8",
 		);
 	} catch {
@@ -118,7 +118,7 @@ export function getOutcomeCorrelationId(): string | undefined {
 }
 
 function getOutcomeDir(): string {
-	return join(getClaudeConfigHomeDir(), OUTCOME_DIR_NAME);
+	return join(getFusionConfigHomeDir(), OUTCOME_DIR_NAME);
 }
 
 function getOutcomeFile(ts: Date): string {

@@ -57,7 +57,7 @@ export type PermissionHandlerOptions = {
 	hasFeedback?: boolean;
 	feedback?: string;
 	enteredFeedbackMode?: boolean;
-	scope?: "claude-folder" | "global-claude-folder";
+	scope?: "fusion-folder" | "global-fusion-folder";
 };
 
 function handleAcceptOnce(
@@ -101,13 +101,13 @@ function handleAcceptSession(
 
 	logPermissionEvent("accept", completionType, languageName, messageId);
 
-	// For claude-folder scope, grant session-level access to all .claude/ files
+	// For fusion-folder scope, grant session-level access to all .fusion-code/ files
 	if (
-		options?.scope === "claude-folder" ||
-		options?.scope === "global-claude-folder"
+		options?.scope === "fusion-folder" ||
+		options?.scope === "global-fusion-folder"
 	) {
 		const pattern =
-			options.scope === "global-claude-folder"
+			options.scope === "global-fusion-folder"
 				? GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN
 				: CLAUDE_FOLDER_PERMISSION_PATTERN;
 		const suggestions: PermissionUpdate[] = [

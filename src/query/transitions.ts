@@ -15,7 +15,9 @@ export type Terminal =
 	| { reason: "aborted_tools" }
 	| { reason: "hook_stopped" }
 	| { reason: "prompt_too_long" }
+	| { reason: "api_error" }
 	| { reason: "stop_hook_prevented" }
+	| { reason: "unverified" }
 	| { reason: "max_turns"; turnCount: number }
 	| { reason: "tool_error_loop"; turnCount: number }
 	| { reason: "max_duration"; turnCount: number };

@@ -24,7 +24,7 @@ import { asSessionId } from "./types/ids.js";
 import { isAgentSwarmsEnabled } from "./utils/agentSwarmsEnabled.js";
 import { checkAndRestoreTerminalBackup } from "./utils/appleTerminalBackup.js";
 import { prefetchApiKeyFromApiKeyHelperIfSafe } from "./utils/auth.js";
-import { clearMemoryFileCaches } from "./utils/claudemd.js";
+import { clearMemoryFileCaches } from "./utils/projectMd.js";
 import { getCurrentProjectConfig } from "./utils/config.js";
 import { logForDiagnosticsNoPII } from "./utils/diagLogs.js";
 import { env } from "./utils/env.js";
@@ -272,7 +272,7 @@ export async function setup(
 		clearMemoryFileCaches();
 		// Settings cache was populated in init() (via applySafeConfigEnvironmentVariables)
 		// and again at captureHooksConfigSnapshot() above, both from the original dir's
-		// .claude/settings.json. Re-read from the worktree and re-capture hooks.
+		// .fusion-code/settings.json. Re-read from the worktree and re-capture hooks.
 		updateHooksConfigSnapshot();
 	}
 

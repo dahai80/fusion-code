@@ -14,7 +14,7 @@
 import type { ClientRequest, IncomingMessage } from "node:http";
 import WebSocket from "ws";
 import {
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	isAnthropicAuthEnabled,
 } from "../utils/auth.js";
 import { logForDebugging } from "../utils/debug.js";
@@ -103,7 +103,7 @@ export function isVoiceStreamAvailable(): boolean {
 	if (!isAnthropicAuthEnabled()) {
 		return false;
 	}
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	return tokens !== null && tokens.accessToken !== null;
 }
 
@@ -115,7 +115,7 @@ export async function connectVoiceStream(
 ): Promise<VoiceStreamConnection | null> {
 	// Ensure OAuth token is fresh before connecting
 
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (!tokens?.accessToken) {
 		logForDebugging("[voice_stream] No OAuth token available");
 		return null;

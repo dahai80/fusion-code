@@ -1,6 +1,6 @@
 /**
  * Keybindings template generator.
- * Generates a well-documented template file for ~/.claude/keybindings.json
+ * Generates a well-documented template file for ~/.fusion-code/keybindings.json
  */
 
 import { jsonStringify } from "../utils/slowOperations.js";

@@ -31,7 +31,7 @@ function toAnthropicUsage(u: TokenUsage): Record<string, number> {
 }
 
 // content_block_start's neutral RawContentBlock -> Anthropic content_block.
-function toAnthropicBlock(b: RawContentBlock): Record<string, unknown> {
+function toMessagesBlock(b: RawContentBlock): Record<string, unknown> {
 	const out: Record<string, unknown> = { type: b.type };
 	if (typeof b.text === "string") out.text = b.text;
 	if (typeof b.thinking === "string") out.thinking = b.thinking;
@@ -70,7 +70,7 @@ export function chunkToSdkPart(
 			return {
 				type: "content_block_start",
 				index: chunk.index,
-				content_block: toAnthropicBlock(chunk.block),
+				content_block: toMessagesBlock(chunk.block),
 			};
 		}
 		case "text-delta": {

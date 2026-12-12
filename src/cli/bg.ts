@@ -17,13 +17,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../utils/envUtils.js";
 import { writeToStdout } from "../utils/process.js";
 
 const SESSIONS_DIR = "sessions";
 
 function getSessionsDir(): string {
-	return join(getClaudeConfigHomeDir(), SESSIONS_DIR);
+	return join(getFusionConfigHomeDir(), SESSIONS_DIR);
 }
 
 function ensureSessionsDir(): void {
@@ -115,7 +115,7 @@ export async function logsHandler(
 		sessionId = latest.sessionId;
 	}
 
-	const logPath = join(getClaudeConfigHomeDir(), "logs", `${sessionId}.log`);
+	const logPath = join(getFusionConfigHomeDir(), "logs", `${sessionId}.log`);
 	if (!existsSync(logPath)) {
 		writeToStdout(`No logs found for session ${sessionId}.\n`);
 		return;

@@ -4,7 +4,7 @@ import { preserveCachedSections } from "../../constants/systemPromptSections.js"
 import { getUserContext } from "../../context.js";
 import { clearSpeculativeChecks } from "../../tools/BashTool/bashPermissions.js";
 import { clearClassifierApprovals } from "../../utils/classifierApprovals.js";
-import { resetGetMemoryFilesCache } from "../../utils/claudemd.js";
+import { resetGetMemoryFilesCache } from "../../utils/projectMd.js";
 import {
 	clearSessionMessagesCache,
 	trimCurrentSessionTranscript,
@@ -56,7 +56,7 @@ export function runPostCompactCleanup(
 		}
 	}
 	if (isMainThreadCompact) {
-		// getUserContext is a memoized outer layer wrapping getClaudeMds() →
+		// getUserContext is a memoized outer layer wrapping getFusionMds() →
 		// getMemoryFiles(). If only the inner getMemoryFiles cache is cleared,
 		// the next turn hits the getUserContext cache and never reaches
 		// getMemoryFiles(), so the armed InstructionsLoaded hook never fires.

@@ -3,7 +3,7 @@ import { stringWidth } from "../ink/stringWidth.js";
 import type { LogOption } from "../types/logs.js";
 import {
 	getSubscriptionName,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isCodexSubscriber,
 } from "./auth.js";
 import { getCwd } from "./cwd.js";
@@ -255,7 +255,7 @@ export function getLogoDisplayData(): {
 	const cwd = serverUrl
 		? `${displayPath} in ${serverUrl.replace(/^https?:\/\//, "")}`
 		: displayPath;
-	const billingType = isClaudeAISubscriber()
+	const billingType = isFusionAISubscriber()
 		? getSubscriptionName()
 		: isCodexSubscriber()
 			? "Codex API Billing"

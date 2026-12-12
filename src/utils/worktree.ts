@@ -52,7 +52,7 @@ const MAX_WORKTREE_SLUG_LENGTH = 64;
 /**
  * Validates a worktree slug to prevent path traversal and directory escape.
  *
- * The slug is joined into `.claude/worktrees/<slug>` via path.join, which
+ * The slug is joined into `.fusion-code/worktrees/<slug>` via path.join, which
  * normalizes `..` segments — so `../../../target` would escape the worktrees
  * directory. Similarly, an absolute path (leading `/` or `C:\`) would discard
  * the prefix entirely.
@@ -203,7 +203,7 @@ function worktreesDir(repoRoot: string): string {
 // name and the directory path. Nesting in either location is unsafe:
 //   - git refs: `worktree-user` (file) vs `worktree-user/feature` (needs dir)
 //     is a D/F conflict that git rejects.
-//   - directory: `.claude/worktrees/user/feature/` lives inside the `user`
+//   - directory: `.fusion-code/worktrees/user/feature/` lives inside the `user`
 //     worktree; `git worktree remove` on the parent deletes children with
 //     uncommitted work.
 // `+` is valid in git branch names and filesystem paths but NOT in the
@@ -509,7 +509,7 @@ async function performPostCreationSetup(
 	repoRoot: string,
 	worktreePath: string,
 ): Promise<void> {
-	// Copy settings.local.json to the worktree's .claude directory
+	// Copy settings.local.json to the worktree's .fusion-code directory
 	// This propagates local settings (which may contain secrets) to the worktree
 	const localSettingsRelativePath =
 		getRelativeSettingsFilePathForSource("localSettings");
@@ -922,8 +922,8 @@ export async function createAgentWorktree(slug: string): Promise<{
 
 	// Fall back to git worktree
 	// findCanonicalGitRoot (not findGitRoot) so agent worktrees always land in
-	// the main repo's .claude/worktrees/ even when spawned from inside a session
-	// worktree — otherwise they nest at <worktree>/.claude/worktrees/ and the
+	// the main repo's .fusion-code/worktrees/ even when spawned from inside a session
+	// worktree — otherwise they nest at <worktree>/.fusion-code/worktrees/ and the
 	// periodic cleanup (which scans the canonical root) never finds them.
 	const gitRoot = findCanonicalGitRoot(getCwd());
 	if (!gitRoot) {
@@ -1393,8 +1393,8 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 
 	// For ants in claude-cli-internal, set up dev panes (watch + start)
 	const isAnt = process.env.USER_TYPE === "ant";
-	const isClaudeCliInternal = repoName === "claude-cli-internal";
-	const shouldSetupDevPanes = isAnt && isClaudeCliInternal && !sessionExists;
+	const isFusionCliInternal = repoName === "claude-cli-internal";
+	const shouldSetupDevPanes = isAnt && isFusionCliInternal && !sessionExists;
 
 	if (shouldSetupDevPanes) {
 		// Create detached session with Claude in first pane

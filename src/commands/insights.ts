@@ -20,7 +20,7 @@ import {
 	LEGACY_AGENT_TOOL_NAME,
 } from "../tools/AgentTool/constants.js";
 import type { LogOption } from "../types/logs.js";
-import { getClaudeConfigHomeDir } from "../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../utils/envUtils.js";
 import { toError } from "../utils/errors.js";
 import { execFileNoThrow } from "../utils/execFileNoThrow.js";
 import { logError } from "../utils/log.js";
@@ -93,7 +93,7 @@ type SessionFacets = {
 	goal_categories: Record<string, number>;
 	outcome: string;
 	user_satisfaction_counts: Record<string, number>;
-	claude_helpfulness: string;
+	fusion_helpfulness: string;
 	session_type: string;
 	friction_counts: Record<string, number>;
 	friction_detail: string;
@@ -244,11 +244,11 @@ const LABEL_MAP: Record<string, string> = {
 	essential: "Essential",
 };
 
-// Lazy getters: getClaudeConfigHomeDir() is memoized and reads process.env.
+// Lazy getters: getFusionConfigHomeDir() is memoized and reads process.env.
 // Calling it at module scope would populate the memoize cache before
-// entrypoints can set CLAUDE_CONFIG_DIR, breaking all 150+ other callers.
+// entrypoints can set FUSION_CONFIG_DIR, breaking all 150+ other callers.
 function getDataDir(): string {
-	return join(getClaudeConfigHomeDir(), "usage-data");
+	return join(getFusionConfigHomeDir(), "usage-data");
 }
 function getFacetsDir(): string {
 	return join(getDataDir(), "facets");
@@ -848,7 +848,7 @@ RESPOND WITH ONLY A VALID JSON OBJECT matching this schema:
   "goal_categories": {"category_name": count, ...},
   "outcome": "fully_achieved|mostly_achieved|partially_achieved|not_achieved|unclear_from_transcript",
   "user_satisfaction_counts": {"level": count, ...},
-  "claude_helpfulness": "unhelpful|slightly_helpful|moderately_helpful|very_helpful|essential",
+  "fusion_helpfulness": "unhelpful|slightly_helpful|moderately_helpful|very_helpful|essential",
   "session_type": "single_task|multi_task|iterative_refinement|exploration|quick_question",
   "friction_counts": {"friction_type": count, ...},
   "friction_detail": "One sentence describing friction or empty",
@@ -918,8 +918,8 @@ export function detectMultiClauding(
 
 	allSessionMessages.sort((a, b) => a.ts - b.ts);
 
-	const multiClaudeSessionPairs = new Set<string>();
-	const messagesDuringMulticlaude = new Set<string>();
+	const multiFusionSessionPairs = new Set<string>();
+	const messagesDuringMultifusion = new Set<string>();
 
 	// Sliding window: sessionLastIndex tracks the most recent index for each session
 	let windowStart = 0;
@@ -950,12 +950,12 @@ export function detectMultiClauding(
 				if (!between) continue;
 				if (between.sessionId !== msg.sessionId) {
 					const pair = [msg.sessionId, between.sessionId].sort().join(":");
-					multiClaudeSessionPairs.add(pair);
-					messagesDuringMulticlaude.add(
+					multiFusionSessionPairs.add(pair);
+					messagesDuringMultifusion.add(
 						`${allSessionMessages[prevIndex]?.ts}:${msg.sessionId}`,
 					);
-					messagesDuringMulticlaude.add(`${between.ts}:${between.sessionId}`);
-					messagesDuringMulticlaude.add(`${msg.ts}:${msg.sessionId}`);
+					messagesDuringMultifusion.add(`${between.ts}:${between.sessionId}`);
+					messagesDuringMultifusion.add(`${msg.ts}:${msg.sessionId}`);
 					break;
 				}
 			}
@@ -965,16 +965,16 @@ export function detectMultiClauding(
 	}
 
 	const sessionsWithOverlaps = new Set<string>();
-	for (const pair of multiClaudeSessionPairs) {
+	for (const pair of multiFusionSessionPairs) {
 		const [s1, s2] = pair.split(":");
 		if (s1) sessionsWithOverlaps.add(s1);
 		if (s2) sessionsWithOverlaps.add(s2);
 	}
 
 	return {
-		overlap_events: multiClaudeSessionPairs.size,
+		overlap_events: multiFusionSessionPairs.size,
 		sessions_involved: sessionsWithOverlaps.size,
-		user_messages_during: messagesDuringMulticlaude.size,
+		user_messages_during: messagesDuringMultifusion.size,
 	};
 }
 
@@ -1099,8 +1099,8 @@ function aggregateData(
 			}
 
 			// Helpfulness
-			result.helpfulness[sessionFacets.claude_helpfulness] =
-				(result.helpfulness[sessionFacets.claude_helpfulness] || 0) + 1;
+			result.helpfulness[sessionFacets.fusion_helpfulness] =
+				(result.helpfulness[sessionFacets.fusion_helpfulness] || 0) + 1;
 
 			// Session types
 			result.session_types[sessionFacets.session_type] =
@@ -1236,11 +1236,11 @@ Include 3 friction categories with 2 examples each.`,
    - Good for: database queries, Slack integration, GitHub issue lookup, connecting to internal APIs
 
 2. **Custom Skills**: Reusable prompts you define as markdown files that run with a single /command.
-   - How to use: Create \`.claude/skills/commit/SKILL.md\` with instructions. Then type \`/commit\` to run it.
+   - How to use: Create \`.fusion-code/skills/commit/SKILL.md\` with instructions. Then type \`/commit\` to run it.
    - Good for: repetitive workflows - /commit, /review, /test, /deploy, /pr, or complex multi-step workflows
 
 3. **Hooks**: Shell commands that auto-run at specific lifecycle events.
-   - How to use: Add to \`.claude/settings.json\` under "hooks" key.
+   - How to use: Add to \`.fusion-code/settings.json\` under "hooks" key.
    - Good for: auto-formatting code, running type checks, enforcing conventions
 
 4. **Headless Mode**: Run Fusion-Code non-interactively from scripts and CI/CD.
@@ -1253,8 +1253,8 @@ Include 3 friction categories with 2 examples each.`,
 
 RESPOND WITH ONLY A VALID JSON OBJECT:
 {
-  "claude_md_additions": [
-    {"addition": "A specific line or block to add to CLAUDE.md based on workflow patterns. E.g., 'Always run tests after modifying auth-related files'", "why": "1 sentence explaining why this would help based on actual sessions", "prompt_scaffold": "Instructions for where to add this in CLAUDE.md. E.g., 'Add under ## Testing section'"}
+  "fusion_md_additions": [
+    {"addition": "A specific line or block to add to FUSION.md based on workflow patterns. E.g., 'Always run tests after modifying auth-related files'", "why": "1 sentence explaining why this would help based on actual sessions", "prompt_scaffold": "Instructions for where to add this in FUSION.md. E.g., 'Add under ## Testing section'"}
   ],
   "features_to_try": [
     {"feature": "Feature name from CC FEATURES REFERENCE above", "one_liner": "What it does", "why_for_you": "Why this would help YOU based on your sessions", "example_code": "Actual command or config to copy"}
@@ -1264,7 +1264,7 @@ RESPOND WITH ONLY A VALID JSON OBJECT:
   ]
 }
 
-IMPORTANT for claude_md_additions: PRIORITIZE instructions that appear MULTIPLE TIMES in the user data. If user told the assistant the same thing in 2+ sessions (e.g., 'always run tests', 'use TypeScript'), that's a PRIME candidate - they shouldn't have to repeat themselves.
+IMPORTANT for fusion_md_additions: PRIORITIZE instructions that appear MULTIPLE TIMES in the user data. If user told the assistant the same thing in 2+ sessions (e.g., 'always run tests', 'use TypeScript'), that's a PRIME candidate - they shouldn't have to repeat themselves.
 
 IMPORTANT for features_to_try: Pick 2-3 from the CC FEATURES REFERENCE above. Include 2-3 items for each category.`,
 		maxTokens: 8192,
@@ -1358,7 +1358,7 @@ type InsightResults = {
 		}>;
 	};
 	suggestions?: {
-		claude_md_additions?: Array<{
+		fusion_md_additions?: Array<{
 			addition: string;
 			why: string;
 			where?: string;
@@ -1453,7 +1453,7 @@ async function generateParallelInsights(
 	// Build data context string
 	const facetSummaries = Array.from(facets.values())
 		.slice(0, 50)
-		.map((f) => `- ${f.brief_summary} (${f.outcome}, ${f.claude_helpfulness})`)
+		.map((f) => `- ${f.brief_summary} (${f.outcome}, ${f.fusion_helpfulness})`)
 		.join("\n");
 
 	const frictionDetails = Array.from(facets.values())
@@ -1901,21 +1901,21 @@ function generateHtmlReport(
 	const suggestionsHtml = suggestions
 		? `
     ${
-			suggestions.claude_md_additions &&
-			suggestions.claude_md_additions.length > 0
+			suggestions.fusion_md_additions &&
+			suggestions.fusion_md_additions.length > 0
 				? `
     <h2 id="section-features">Existing CC Features to Try</h2>
     <div class="claude-md-section">
-      <h3>Suggested CLAUDE.md Additions</h3>
-      <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Fusion-Code to add it to your CLAUDE.md.</p>
+      <h3>Suggested FUSION.md Additions</h3>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Fusion-Code to add it to your FUSION.md.</p>
       <div class="claude-md-actions">
-        <button class="copy-all-btn" onclick="copyAllCheckedClaudeMd()">Copy All Checked</button>
+        <button class="copy-all-btn" onclick="copyAllCheckedFusionMd()">Copy All Checked</button>
       </div>
-      ${suggestions.claude_md_additions
+      ${suggestions.fusion_md_additions
 				.map(
 					(add, i) => `
         <div class="claude-md-item">
-          <input type="checkbox" id="cmd-${i}" class="cmd-checkbox" checked data-text="${escapeHtml(add.prompt_scaffold || add.where || "Add to CLAUDE.md")}\\n\\n${escapeHtml(add.addition)}">
+          <input type="checkbox" id="cmd-${i}" class="cmd-checkbox" checked data-text="${escapeHtml(add.prompt_scaffold || add.where || "Add to FUSION.md")}\\n\\n${escapeHtml(add.addition)}">
           <label for="cmd-${i}">
             <code class="cmd-code">${escapeHtml(add.addition)}</code>
             <button class="copy-btn" onclick="copyCmdItem(${i})">Copy</button>
@@ -2147,14 +2147,14 @@ function generateHtmlReport(
     .friction-desc { font-size: 13px; color: #7f1d1d; margin-bottom: 10px; }
     .friction-examples { margin: 0 0 0 20px; font-size: 13px; color: #334155; }
     .friction-examples li { margin-bottom: 4px; }
-    .claude-md-section { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
-    .claude-md-section h3 { font-size: 14px; font-weight: 600; color: #1e40af; margin: 0 0 12px 0; }
-    .claude-md-actions { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #dbeafe; }
+    .fusion-code-md-section { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    .fusion-code-md-section h3 { font-size: 14px; font-weight: 600; color: #1e40af; margin: 0 0 12px 0; }
+    .fusion-code-md-actions { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #dbeafe; }
     .copy-all-btn { background: #2563eb; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
     .copy-all-btn:hover { background: #1d4ed8; }
     .copy-all-btn.copied { background: #16a34a; }
-    .claude-md-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid #dbeafe; }
-    .claude-md-item:last-child { border-bottom: none; }
+    .fusion-code-md-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid #dbeafe; }
+    .fusion-code-md-item:last-child { border-bottom: none; }
     .cmd-checkbox { margin-top: 2px; }
     .cmd-code { background: white; padding: 8px 12px; border-radius: 4px; font-size: 12px; color: #1e40af; border: 1px solid #bfdbfe; font-family: monospace; display: block; white-space: pre-wrap; word-break: break-word; flex: 1; }
     .cmd-why { font-size: 12px; color: #64748b; width: 100%; padding-left: 24px; margin-top: 4px; }
@@ -2243,7 +2243,7 @@ function generateHtmlReport(
         });
       }
     }
-    function copyAllCheckedClaudeMd() {
+    function copyAllCheckedFusionMd() {
       const checkboxes = document.querySelectorAll('.cmd-checkbox:checked');
       const texts = [];
       checkboxes.forEach(cb => {
@@ -2493,7 +2493,7 @@ export type InsightsExport = {
 	metadata: {
 		username: string;
 		generated_at: string;
-		claude_code_version: string;
+		fusion_code_version: string;
 		date_range: { start: string; end: string };
 		session_count: number;
 	};
@@ -2552,7 +2552,7 @@ export function buildExportData(
 		metadata: {
 			username: process.env.SAFEUSER || process.env.USER || "unknown",
 			generated_at: new Date().toISOString(),
-			claude_code_version: version,
+			fusion_code_version: version,
 			date_range: data.date_range,
 			session_count: data.total_sessions,
 		},

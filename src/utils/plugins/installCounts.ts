@@ -5,7 +5,7 @@
  * Fusion plugins statistics repository. The cache is refreshed if older
  * than 24 hours.
  *
- * Cache location: ~/.claude/plugins/install-counts-cache.json
+ * Cache location: ~/.fusion-code/plugins/install-counts-cache.json
  */
 
 import { randomBytes } from "node:crypto";

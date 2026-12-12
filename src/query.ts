@@ -44,6 +44,13 @@ import type {
 import { logError } from "./utils/log.js";
 import { isEnvTruthy } from "./utils/envUtils.js";
 import {
+	beginEfficiencyTurn,
+	isEfficiencyActive,
+	recordEfficiencyError,
+	recordVerificationOutcome,
+} from "./services/efficiency/identity.js";
+import { recordTurnVerificationEvidence } from "./services/efficiency/wiring.js";
+import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
 	isPromptTooLongMessage,
 } from "./services/api/index.js";
@@ -609,7 +616,7 @@ async function* queryLoop(
 
 		const assistantMessages: AssistantMessage[] = [];
 		const toolResults: (UserMessage | AttachmentMessage)[] = [];
-		// @see https://docs.claude.com/en/docs/build-with-claude/tool-use
+		// @see https://docs.fusion-code.com/en/docs/build-with-claude/tool-use
 		// Note: stop_reason === 'tool_use' is unreliable -- it's not always set correctly.
 		// Set during streaming whenever a tool_use block arrives — the sole
 		// loop-exit signal. If false after streaming, we're done (modulo stop-hook retry).
@@ -1484,7 +1491,7 @@ async function* queryLoop(
 			// error → hook blocking → retry → error → …
 			if (lastMessage?.isApiErrorMessage) {
 				void executeStopFailureHooks(lastMessage, toolUseContext);
-				return { reason: "completed" };
+				return { reason: "api_error" };
 			}
 
 			// Tool-call-as-text recovery (small local models): Qwen-class models
@@ -1593,6 +1600,13 @@ async function* queryLoop(
 					`[verify-debug] isLocalMlx=${isLocalMlx} aborted=${toolUseContext.abortController.signal.aborted} hasText=${Boolean(lastText)} attempts=${verifyAttempts} hasBash=${toolNames.includes("Bash")} editsPending=${editsPendingVerification} lastText=${JSON.stringify(lastText?.slice(0, 80))}`,
 				);
 			}
+			// RFC-012 stage 1b (issue #506): deterministic verification evidence
+			// + repeated-error waste attribution. No-op when attribution is off.
+			void recordTurnVerificationEvidence({
+				messages: [...messagesForQuery, ...assistantMessages],
+				turnCount,
+				lastTestFailed,
+			});
 			if (
 				isLocalMlx &&
 				!toolUseContext.abortController.signal.aborted &&
@@ -1678,6 +1692,27 @@ async function* queryLoop(
 				};
 				state = next;
 				continue;
+			}
+
+			// The verify-before-report nudge was already spent (attempt cap of
+			// 1) yet the model still reports completion with edits pending
+			// verification or a failed test run. Surface an honest terminal
+			// instead of "completed" so callers can distinguish verified
+			// completion from an unverifiable claim.
+			if (
+				isLocalMlx &&
+				!toolUseContext.abortController.signal.aborted &&
+				lastText &&
+				verifyAttempts >= 1 &&
+				toolNames.includes("Bash") &&
+				(editsPendingVerification || lastTestFailed)
+			) {
+				logEvent("fusion_unverified_terminal", {
+					turnCount,
+					editsPendingVerification,
+					lastTestFailed,
+				});
+				return { reason: "unverified" };
 			}
 
 			if (feature("TOKEN_BUDGET")) {
@@ -2156,6 +2191,7 @@ async function* queryLoop(
 		}
 
 		queryCheckpoint("query_recursive_call");
+		beginEfficiencyTurn(nextTurnCount);
 		const next: State = {
 			messages: [
 				...messagesForQuery,

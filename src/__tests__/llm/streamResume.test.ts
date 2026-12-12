@@ -4,7 +4,7 @@
 // resumeStreamFetch GET 续连 / isResumeEligibleError drop 判定 / 门控 byte-identical。
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { transformMLXStreamToAnthropic } from "../../services/api/index.js";
+import { transformMLXStreamToMessages } from "../../services/api/index.js";
 import {
 	attachResumeRefs,
 	getResumeRefs,
@@ -136,9 +136,9 @@ describe("teeCursor", () => {
 	});
 });
 
-// ─── transformMLXStreamToAnthropic seedState ─────────────────
+// ─── transformMLXStreamToMessages seedState ─────────────────
 
-describe("transformMLXStreamToAnthropic seedState", () => {
+describe("transformMLXStreamToMessages seedState", () => {
 	test("undefined seed -> fresh start yields message_start at index 0", async () => {
 		const resp = sseResponse([
 			openaiSseChunk("s", 1, {
@@ -149,7 +149,7 @@ describe("transformMLXStreamToAnthropic seedState", () => {
 			}),
 		]);
 		const parts = await collectParts(
-			transformMLXStreamToAnthropic(resp, "test-model"),
+			transformMLXStreamToMessages(resp, "test-model"),
 		);
 		const types = parts.map((p) => (p as { type: string }).type);
 		expect(types[0]).toBe("message_start");
@@ -186,7 +186,7 @@ describe("transformMLXStreamToAnthropic seedState", () => {
 		]);
 		const stateRef = { current: undefined };
 		const parts = await collectParts(
-			transformMLXStreamToAnthropic(
+			transformMLXStreamToMessages(
 				resp,
 				"test-model",
 				undefined,
@@ -260,7 +260,7 @@ describe("transformMLXStreamToAnthropic seedState", () => {
 			}),
 		]);
 		const parts = await collectParts(
-			transformMLXStreamToAnthropic(resp, "test-model", undefined, seed),
+			transformMLXStreamToMessages(resp, "test-model", undefined, seed),
 		);
 		const types = parts.map((p) => (p as { type: string }).type);
 		// mid-tool 续传: 无新 content_block_start (块已开)
@@ -302,7 +302,7 @@ describe("transformMLXStreamToAnthropic seedState", () => {
 			}),
 		]);
 		const parts = await collectParts(
-			transformMLXStreamToAnthropic(resp, "test-model", undefined, seed),
+			transformMLXStreamToMessages(resp, "test-model", undefined, seed),
 		);
 		expect(parts.map((p) => (p as { type: string }).type)).not.toContain(
 			"message_start",
@@ -933,7 +933,7 @@ describe("end-to-end state-continuation merge", () => {
 		]);
 		const stateRef = { current: undefined };
 		const parts = await collectParts(
-			transformMLXStreamToAnthropic(
+			transformMLXStreamToMessages(
 				resumed,
 				"test-model",
 				undefined,

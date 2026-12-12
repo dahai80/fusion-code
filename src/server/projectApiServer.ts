@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { scanMemoryFiles } from "../memdir/memoryScan.js";
-import { getProjectContextPortable } from "../utils/claudemdPortable.js";
+import { getProjectContextPortable } from "../utils/projectMdPortable.js";
 import { logForDebugging } from "../utils/debug.js";
 import { isEnvTruthy } from "../utils/envUtils.js";
 import {

@@ -9,7 +9,7 @@ import {
 	getLargeMemoryFiles,
 	MAX_MEMORY_CHARACTER_COUNT,
 	type MemoryFileInfo,
-} from "./claudemd.js";
+} from "./projectMd.js";
 import figures from "figures";
 import { getCwd } from "./cwd.js";
 import { relative } from "node:path";
@@ -19,7 +19,7 @@ import {
 	getAnthropicApiKeyWithSource,
 	getApiKeyFromConfigOrMacOSKeychain,
 	getAuthTokenSource,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 } from "./auth.js";
 import type { AgentDefinitionsResult } from "../tools/AgentTool/loadAgentsDir.js";
 import {
@@ -76,7 +76,7 @@ const largeMemoryFilesNotice: StatusNoticeDefinition = {
 		);
 	},
 };
-const claudeAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
+const fusionAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
 	id: "claude-ai-external-token",
 	type: "warning",
 	isActive: () => {
@@ -84,7 +84,7 @@ const claudeAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
 		if (isFusionMlxProvider()) return false;
 		const authTokenInfo = getAuthTokenSource();
 		return (
-			isClaudeAISubscriber() &&
+			isFusionAISubscriber() &&
 			(authTokenInfo.source === "FUSION_AUTH_TOKEN" ||
 				authTokenInfo.source === "apiKeyHelper")
 		);
@@ -95,9 +95,9 @@ const claudeAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
 			<Box flexDirection="row" marginTop={1}>
 				<Text color="warning">{figures.warning}</Text>
 				<Text color="warning">
-					Auth conflict: Using {authTokenInfo.source} instead of Claude account
+					Auth conflict: Using {authTokenInfo.source} instead of the local Fusion Code account
 					subscription token. Either unset {authTokenInfo.source}, or run
-					`claude /logout`.
+					`fusion-code /logout`.
 				</Text>
 			</Box>
 		);
@@ -126,7 +126,7 @@ const apiKeyConflictNotice: StatusNoticeDefinition = {
 				<Text color="warning">{figures.warning}</Text>
 				<Text color="warning">
 					Auth conflict: Using {apiKeySource} instead of Anthropic Console key.
-					Either unset {apiKeySource}, or run `claude /logout`.
+					Either unset {apiKeySource}, or run `fusion-code /logout`.
 				</Text>
 			</Box>
 		);
@@ -173,15 +173,15 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
 							: authTokenInfo.source}
 						?{" "}
 						{apiKeySource === "FUSION_CLIENT_KEY"
-							? 'Unset the FUSION_CLIENT_KEY environment variable, or claude /logout then say "No" to the API key approval before login.'
+							? 'Unset the FUSION_CLIENT_KEY environment variable, or fusion-code /logout then say "No" to the API key approval before login.'
 							: apiKeySource === "apiKeyHelper"
 								? "Unset the apiKeyHelper setting."
-								: "claude /logout"}
+								: "fusion-code /logout"}
 					</Text>
 					<Text color="warning">
 						· Trying to use {apiKeySource}?{" "}
 						{authTokenInfo.source === "claude.ai"
-							? "claude /logout to sign out of claude.ai."
+							? "fusion-code /logout to sign out of claude.ai."
 							: `Unset the ${authTokenInfo.source} environment variable.`}
 					</Text>
 				</Box>
@@ -241,7 +241,7 @@ const jetbrainsPluginNotice: StatusNoticeDefinition = {
 				<Text>
 					Install the <Text color="ide">{ideName}</Text> plugin from the
 					JetBrains Marketplace:{" "}
-					<Text bold>https://docs.claude.com/s/claude-code-jetbrains</Text>
+					<Text bold>https://docs.fusion-code.com/s/claude-code-jetbrains</Text>
 				</Text>
 			</Box>
 		);
@@ -271,7 +271,7 @@ const fusionMemoryUnreachableNotice: StatusNoticeDefinition = {
 export const statusNoticeDefinitions: StatusNoticeDefinition[] = [
 	largeMemoryFilesNotice,
 	largeAgentDescriptionsNotice,
-	claudeAiSubscriberExternalTokenNotice,
+	fusionAiSubscriberExternalTokenNotice,
 	apiKeyConflictNotice,
 	bothAuthMethodsNotice,
 	jetbrainsPluginNotice,

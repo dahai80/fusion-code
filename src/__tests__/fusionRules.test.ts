@@ -96,7 +96,7 @@ describe("mergeFusionRulesConfigs", () => {
 		]);
 		expect(merged.deniedTools).toEqual(["Bash", "WebSearch"]);
 		// P2-13: defaultTemplate first-wins — global (earliest) wins, aligning
-		// with CLAUDE.md doc priority (global rules highest). configs ordered
+		// with FUSION.md doc priority (global rules highest). configs ordered
 		// [global, project, ...] descending priority.
 		expect(merged.defaultTemplate).toBe("global");
 	});

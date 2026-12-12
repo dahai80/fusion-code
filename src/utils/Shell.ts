@@ -30,7 +30,7 @@ export type { ExecResult } from "./ShellCommand.js";
 
 import { accessSync } from "node:fs";
 import { onCwdChangedForHooks } from "./hooks/fileChangedWatcher.js";
-import { getClaudeTempDirName } from "./permissions/filesystem.js";
+import { getFusionTempDirName } from "./permissions/filesystem.js";
 import { getPlatform } from "./platform.js";
 import { SandboxManager } from "./sandbox/sandbox-adapter.js";
 import { invalidateSessionEnvCache } from "./sessionEnvironment.js";
@@ -210,7 +210,7 @@ export async function exec(
 	// Sandbox temp directory - use per-user directory name to prevent multi-user permission conflicts
 	const sandboxTmpDir = posixJoin(
 		process.env.FUSION_CODE_TMPDIR || "/tmp",
-		getClaudeTempDirName(),
+		getFusionTempDirName(),
 	);
 
 	const { commandString: builtCommand, cwdFilePath } =
@@ -239,7 +239,7 @@ export async function exec(
 			cwd = fallback;
 		} catch {
 			return createFailedCommand(
-				`Working directory "${cwd}" no longer exists. Please restart Claude from an existing directory.`,
+				`Working directory "${cwd}" no longer exists. Please restart fusion-code from an existing directory.`,
 			);
 		}
 	}

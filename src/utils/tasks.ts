@@ -8,7 +8,7 @@ import {
 import { uniq } from "./array.js";
 import { logForDebugging } from "./debug.js";
 import {
-	getClaudeConfigHomeDir,
+	getFusionConfigHomeDir,
 	getTeamsDir,
 	isEnvTruthy,
 } from "./envUtils.js";
@@ -227,7 +227,7 @@ export function sanitizePathComponent(input: string): string {
 
 export function getTasksDir(taskListId: string): string {
 	return join(
-		getClaudeConfigHomeDir(),
+		getFusionConfigHomeDir(),
 		"tasks",
 		sanitizePathComponent(taskListId),
 	);

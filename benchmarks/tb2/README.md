@@ -160,3 +160,26 @@ Early kills mark `aborted_early` + `abort_time_s` in the trial
 metadata; the trial row is flagged `stoploss@<t>s`. Composition with
 checkpoint/rollback (#361/#360) is unchanged — the watcher only kills
 the agent subprocess; restore semantics stay in fusion-code.
+
+## Script-mode context economy arm (#450)
+
+`BENCH_REPL_MODE=1` on the runner exports `FUSION_CODE_REPL=1` into the
+agent env: the primitive tools (Bash/Read/Write/Edit/Glob/Grep) are
+hidden and long tool chains batch through the REPL tool — one script
+call, intermediate results stay inside the script, only the final
+expression enters context. This is the fusion-code Code-Mode analog
+(fusion#18 axis A/E, cc v2.1.330-334 changelog refs).
+
+Measurement protocol (issue #450 acceptance, "measured, not asserted"):
+
+1. Baseline arm: plain A20 run (watcher per README above), collect
+   `tok_in`/`tok_out` + reward per task via `collect_results.py`.
+2. Script-mode arm: same A20 subset + task order with
+   `BENCH_REPL_MODE=1`.
+3. Compare on the longest-horizon tasks: context consumption =
+   sum(tok_in) per arm; pass-rate must be equal or better. Target:
+   >=30% context reduction on the longest-horizon subset at equal or
+   better pass rate.
+
+REPL mode is already default-off for external builds — the baseline arm
+is byte-identical to today's runs.

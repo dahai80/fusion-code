@@ -4,6 +4,7 @@ import {
 	version as osVersion,
 	release as osRelease,
 } from "node:os";
+import { readFileSync } from "node:fs";
 import { env } from "../utils/env.js";
 import { getIsGit } from "../utils/git.js";
 import { getCwd } from "../utils/cwd.js";
@@ -495,6 +496,12 @@ export async function getSystemPrompt(
 			"MCP servers connect/disconnect between turns",
 		),
 		systemPromptSection("scratchpad", () => getScratchpadInstructions()),
+		// #472: guidelines gate — null compute when FUSION_CODE_GUIDELINES is
+		// unset, so the default prompt is byte-identical and the section
+		// stays cached (never DANGEROUS_uncached).
+		systemPromptSection("procedural_guidelines", () =>
+			getProceduralGuidelinesSection(),
+		),
 		systemPromptSection("frc", () => getFunctionResultClearingSection(model)),
 		systemPromptSection(
 			"summarize_tool_results",
@@ -757,6 +764,60 @@ Use this directory for ALL temporary file needs:
 Only use \`/tmp\` if the user explicitly requests it.
 
 The scratchpad directory is session-specific, isolated from the user's project, and can be used freely without permission prompts.`;
+}
+
+// #472 procedural-memory injection gate. Guidelines are deterministic
+// miner output from prior failed trials ({guideline, kind, task,
+// merge_count, probe, extra}); only env-probe-valid records inject.
+// Capped so the injected system-prompt tokens stay bounded (~1.5k).
+const PROCEDURAL_GUIDELINES_MAX_LINES = 40;
+
+interface GuidelineRecord {
+	guideline: string;
+	kind: string;
+	task?: string;
+	merge_count: number;
+	probe?: string;
+	extra?: string;
+}
+
+export function getProceduralGuidelinesSection(): string | null {
+	// Gate off by default: unset/empty env var means byte-identical prompt.
+	const path = process.env.FUSION_CODE_GUIDELINES;
+	if (!path) {
+		return null;
+	}
+
+	let records: GuidelineRecord[];
+	try {
+		records = readFileSync(path, "utf8")
+			.split("\n")
+			.filter((line) => line.trim().length > 0)
+			.map((line) => JSON.parse(line) as GuidelineRecord);
+	} catch (error) {
+		logForDebugging(
+			`[SystemPrompt] procedural guidelines unreadable (${path}): ${(error as Error).message}`,
+		);
+		return null;
+	}
+
+	const lines = records
+		.filter((r) => r.probe === "valid")
+		.sort((a, b) => b.merge_count - a.merge_count)
+		.slice(0, PROCEDURAL_GUIDELINES_MAX_LINES)
+		.map(
+			(r) =>
+				`- [${r.kind} x${r.merge_count}] ${r.guideline}${r.extra ? ` — ${r.extra}` : ""}`,
+		);
+	if (lines.length === 0) {
+		return null;
+	}
+
+	return `# Procedural guidelines
+
+Mined from prior failed runs on benchmark tasks. Each line states a requirement a verifier has repeatedly enforced. Apply proactively:
+
+${lines.join("\n")}`;
 }
 
 function getFunctionResultClearingSection(model: string): string | null {

@@ -52,8 +52,8 @@ export function SelectEventMode(t0) {
 				</Text>
 				<Text dimColor={true}>
 					Only hooks from managed settings can run. User-defined hooks from
-					~/.claude/settings.json, .claude/settings.json, and
-					.claude/settings.local.json are blocked.
+					~/.fusion-code/settings.json, .fusion-code/settings.json, and
+					.fusion-code/settings.local.json are blocked.
 				</Text>
 			</Box>
 		);

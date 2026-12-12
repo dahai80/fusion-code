@@ -6,7 +6,7 @@
 import { open, readFile, stat } from "node:fs/promises";
 import { homedir as osHomedir } from "node:os";
 import { join } from "node:path";
-import { getClaudeConfigHomeDir } from "./envUtils.js";
+import { getFusionConfigHomeDir } from "./envUtils.js";
 import { isFsInaccessible } from "./errors.js";
 
 export const CLAUDE_ALIAS_REGEX = /^\s*alias\s+claude\s*=/;
@@ -38,7 +38,7 @@ export function getShellConfigPaths(
 
 /**
  * Filter out installer-created claude aliases from an array of lines
- * Only removes aliases pointing to $HOME/.claude/local/claude
+ * Only removes aliases pointing to $HOME/.fusion-code/local/claude
  * Preserves custom user aliases that point to other locations
  * Returns the filtered lines and whether our default installer alias was found
  */
@@ -64,12 +64,12 @@ export function filterClaudeAliases(lines: string[]): {
 				// The installer always creates aliases with the full expanded path
 				// Legacy managed local install path (installer removed; kept so
 				// old aliases pointing there still get cleaned up)
-				const legacyLocalClaudePath = join(
-					getClaudeConfigHomeDir(),
+				const legacyLocalFusionPath = join(
+					getFusionConfigHomeDir(),
 					"local",
 					"claude",
 				);
-				if (target === legacyLocalClaudePath) {
+				if (target === legacyLocalFusionPath) {
 					hadAlias = true;
 					return false; // Remove this line
 				}

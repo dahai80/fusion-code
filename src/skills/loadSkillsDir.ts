@@ -10,7 +10,7 @@ import {
 import ignore from "ignore";
 import memoize from "lodash-es/memoize.js";
 import {
-	getAdditionalDirectoriesForClaudeMd,
+	getAdditionalDirectoriesForFusionMd,
 	getSessionId,
 } from "../bootstrap/state.js";
 import {
@@ -30,7 +30,7 @@ import {
 	parseEffortValue,
 } from "../utils/effort.js";
 import {
-	getClaudeConfigHomeDir,
+	getFusionConfigHomeDir,
 	isBareMode,
 	isEnvTruthy,
 } from "../utils/envUtils.js";
@@ -83,9 +83,9 @@ export function getSkillsPath(
 		case "policySettings":
 			return join(getManagedFilePath(), ".fusion-code", dir);
 		case "userSettings":
-			return join(getClaudeConfigHomeDir(), dir);
+			return join(getFusionConfigHomeDir(), dir);
 		case "projectSettings":
-			return `.claude/${dir}`;
+			return `.fusion-code/${dir}`;
 		case "plugin":
 			return "plugin";
 		default:
@@ -155,7 +155,7 @@ function parseHooksFromFrontmatter(
 }
 
 /**
- * Parse paths frontmatter from a skill, using the same format as CLAUDE.md rules.
+ * Parse paths frontmatter from a skill, using the same format as FUSION.md rules.
  * Returns undefined if no paths are specified or if all patterns are match-all.
  */
 function parseSkillPaths(frontmatter: FrontmatterData): string[] | undefined {
@@ -670,7 +670,7 @@ async function loadSkillsFromCommandsDir(
  */
 export const getSkillDirCommands = memoize(
 	async (cwd: string): Promise<Command[]> => {
-		const userSkillsDir = join(getClaudeConfigHomeDir(), "skills");
+		const userSkillsDir = join(getFusionConfigHomeDir(), "skills");
 		const managedSkillsDir = join(
 			getManagedFilePath(),
 			".fusion-code",
@@ -683,7 +683,7 @@ export const getSkillDirCommands = memoize(
 		);
 
 		// Load from additional directories (--add-dir)
-		const additionalDirs = getAdditionalDirectoriesForClaudeMd();
+		const additionalDirs = getAdditionalDirectoriesForFusionMd();
 		const skillsLocked = isRestrictedToPluginOnly("skills");
 		const projectSettingsEnabled =
 			isSettingSourceEnabled("projectSettings") && !skillsLocked;
@@ -923,7 +923,7 @@ export async function discoverSkillDirsForPaths(
 				try {
 					await fs.stat(skillDir);
 					// Skills dir exists. Before loading, check if the containing dir
-					// is gitignored — blocks e.g. node_modules/pkg/.claude/skills from
+					// is gitignored — blocks e.g. node_modules/pkg/.fusion-code/skills from
 					// loading silently. `git check-ignore` handles nested .gitignore,
 					// .git/info/exclude, and global gitignore. Fails open outside a
 					// git repo (exit 128 → false); the invocation-time trust dialog
@@ -1038,7 +1038,7 @@ export function registerDynamicSkill(skill: Command): boolean {
  * dynamic skills map, making them available to the model.
  *
  * Uses the `ignore` library (gitignore-style matching), matching the behavior
- * of CLAUDE.md conditional rules.
+ * of FUSION.md conditional rules.
  *
  * @param filePaths Array of file paths being operated on
  * @param cwd Current working directory (paths are matched relative to cwd)

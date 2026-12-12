@@ -11,7 +11,7 @@ import {
 import { uniq } from "../array.js";
 import { logForDebugging } from "../debug.js";
 import { logForDiagnosticsNoPII } from "../diagLogs.js";
-import { getClaudeConfigHomeDir, isEnvTruthy } from "../envUtils.js";
+import { getFusionConfigHomeDir, isEnvTruthy } from "../envUtils.js";
 import { getErrnoCode, isENOENT } from "../errors.js";
 import { writeFileSyncAndFlush } from "../file.js";
 import { readFileSync } from "../fileRead.js";
@@ -231,14 +231,14 @@ function parseSettingsFileUncached(path: string): {
 
 /**
  * Get the absolute path to the associated file root for a given settings source
- * (e.g. for $PROJ_DIR/.claude/settings.json, returns $PROJ_DIR)
+ * (e.g. for $PROJ_DIR/.fusion-code/settings.json, returns $PROJ_DIR)
  * @param source The source of the settings
  * @returns The root path of the settings file
  */
 export function getSettingsRootPathForSource(source: SettingSource): string {
 	switch (source) {
 		case "userSettings":
-			return resolve(getClaudeConfigHomeDir());
+			return resolve(getFusionConfigHomeDir());
 		case "policySettings":
 		case "projectSettings":
 		case "localSettings": {

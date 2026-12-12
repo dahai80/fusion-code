@@ -89,7 +89,7 @@ class FusionCodeExternal(BaseAgent):
     def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
         # The fusion-code process runs on the HOST, so it reaches the engine
         # over plain localhost:11434 (no vpnkit/host.docker.internal hop).
-        return {
+        env = {
             "FUSION_MLX_BASE_URL": os.environ.get(
                 "FUSION_CODE_TB2_ENGINE_URL", "http://localhost:11434"
             ),
@@ -101,6 +101,74 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
             "TMPDIR": str(shell_dir),
         }
+        # Eval-gate arm (#389 Gate B/C): route chat requests to the engine's
+        # (model, adapter) derived instance when an adapter is configured.
+        adapter_path = os.environ.get("FUSION_CODE_TB2_ADAPTER")
+        if adapter_path:
+            # Fail fast on model/adapter mismatch: the adapter's training
+            # base is the parent directory name of the adapter path
+            # (adapters/<BASE>/adapt-*), and FUSION_CODE_TB2_MODEL must be
+            # that base. A mismatch (e.g. 8B LoRA + default 27B) produces
+            # a shape-mismatch engine error and an OPEN circuit breaker
+            # that voids every trial in the run (observed 2026-12-05).
+            expected_model = Path(adapter_path).resolve().parent.name
+            actual_model = env["FUSION_MODEL"]
+            if actual_model != expected_model:
+                raise SystemExit(
+                    f"model/adapter mismatch: FUSION_CODE_TB2_MODEL="
+                    f"{actual_model!r} but adapter {adapter_path!r} was "
+                    f"trained on base {expected_model!r}; pass "
+                    f"MODEL={expected_model}"
+                )
+            env["FUSION_CODE_ADAPTERS"] = adapter_path
+            logger.info("adapter arm: FUSION_CODE_ADAPTERS=%s", adapter_path)
+        # #472 guidelines gate arm: inject mined procedural guidelines into
+        # the system prompt when a guidelines file is configured. Independent
+        # of the adapter arm — both env vars stack.
+        guidelines_path = os.environ.get("FUSION_CODE_GUIDELINES")
+        if guidelines_path:
+            env["FUSION_CODE_GUIDELINES"] = guidelines_path
+            logger.info(
+                "guidelines arm: FUSION_CODE_GUIDELINES=%s", guidelines_path
+            )
+        # Round-3 seed sweep: forward the inference-parameter knobs so a
+        # sweep can vary sampling without rebuilding. Unset = model defaults.
+        for knob in ("FUSION_MLX_TEMPERATURE", "FUSION_MLX_TOP_P"):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("inference knob: %s=%s", knob, value)
+        # Large-teacher arms (32B via mitm): a foreign-evicted 32B reload can
+        # stall the SSE stream past the 90s idle default, and a contended
+        # engine can wedge the scheduler slot past the 60s header-phase
+        # default, so the timeout knobs must be forwardable too.
+        # Unset = adapter defaults.
+        for knob in (
+            "FUSION_MLX_TIMEOUT_MS",
+            "FUSION_MLX_STREAM_IDLE_TIMEOUT_MS",
+            "FUSION_MLX_WARMUP_TIMEOUT_MS",
+            # messages.ts stream watchdog (300s default) — a different knob
+            # from the adapter-level FUSION_MLX_STREAM_IDLE_TIMEOUT_MS.
+            "FUSION_STREAM_IDLE_TIMEOUT_MS",
+            # sseStream.ts budgets: 60s inter-chunk stall / 180s first-token
+            # defaults kill slow teacher models under contention; "0"
+            # disables them and leaves the 600s hard per-read backstop.
+            "FUSION_CODE_SSE_STALL_MS",
+            "FUSION_CODE_SSE_FIRST_TOKEN_MS",
+        ):
+            value = os.environ.get(knob)
+            if value:
+                env[knob] = value
+                logger.info("timeout knob: %s=%s", knob, value)
+        # Script-mode context economy arm (#450): BENCH_REPL_MODE=1 forces
+        # REPL mode on for this build (REPL_ONLY_TOOLS hides the primitive
+        # tools, so long tool chains batch through one script call and only
+        # the final expression enters context). Default off — the baseline
+        # arm keeps the plain per-tool-call loop.
+        if os.environ.get("BENCH_REPL_MODE") == "1":
+            env["FUSION_CODE_REPL"] = "1"
+            logger.info("script-mode arm: FUSION_CODE_REPL=1 (issue #450 measurement)")
+        return env
 
     def _mirror_dir(self) -> Path:
         return Path(os.environ["FUSION_CODE_TB2_MIRROR_DIR"]).resolve()
@@ -207,7 +275,30 @@ class FusionCodeExternal(BaseAgent):
                 "aborted_early": True,
                 "abort_time_s": round(elapsed, 1),
             }
+        self._copy_l2_manifest(mirror)
         self._populate_usage(context, log_path)
+
+    def _copy_l2_manifest(self, mirror: str) -> None:
+        # Copy the L2 event manifest sidecar (FUSION_CODE_L2_MANIFEST=1)
+        # for this run's cwd into logs_dir so stoploss_dataset.py can use
+        # it as the feature source. Best-effort: absent file = no-op.
+        try:
+            projects = Path.home() / ".fusion-code" / "projects"
+            encoded = str(mirror).replace("/", "-").replace("_", "-").strip("-")
+            candidates = [
+                p
+                for p in projects.rglob("*.events.jsonl")
+                if p.name.startswith(encoded[:40])
+            ]
+            if not candidates:
+                return
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            (self.logs_dir / "fusion-code-events.jsonl").write_bytes(
+                newest.read_bytes()
+            )
+            logger.info("copied L2 manifest %s", newest.name)
+        except Exception as error:
+            logger.warning("L2 manifest copy skipped: %s", error)
 
     def _stoploss_config(self, own_timeout: float) -> dict | None:
         if os.environ.get("BENCH_STOPLOSS") != "1":
@@ -262,7 +353,16 @@ class FusionCodeExternal(BaseAgent):
         try:
             lines = log_path.read_text(errors="replace").strip().splitlines()
             for line in reversed(lines):
-                event = json.loads(line)
+                # Trailing non-JSON lines (terminal escape sequences, hook
+                # stderr) are normal — skip them per-line instead of letting
+                # one bad line abort the whole usage parse.
+                line = line.strip()
+                if not line.startswith("{"):
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
                 if event.get("type") != "result":
                     continue
                 usage = event.get("usage") or {}

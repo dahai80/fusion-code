@@ -14,7 +14,7 @@ let _configHome = "";
 const realEnvUtils = await import("../../../utils/envUtils.js");
 mock.module("../../../utils/envUtils.js", () => ({
 	...realEnvUtils,
-	getClaudeConfigHomeDir: () => _configHome,
+	getFusionConfigHomeDir: () => _configHome,
 }));
 
 const { writeToMailbox, getInboxPath } = await import(

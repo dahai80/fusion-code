@@ -58,7 +58,7 @@ function SessionInfo(t0) {
 			t4 = (
 				<Pane>
 					<Text color="warning">
-						Not in remote mode. Start with `claude --remote` to use this
+						Not in remote mode. Start with `fusion-code --remote` to use this
 						command.
 					</Text>
 					<Text dimColor={true}>(press esc to close)</Text>

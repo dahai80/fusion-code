@@ -11,14 +11,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Redirect audit dir to a per-run tmpdir by mocking envUtils.getClaudeConfigHomeDir.
+// Redirect audit dir to a per-run tmpdir by mocking envUtils.getFusionConfigHomeDir.
 // Spread the real module and override only the one export — auditLog imports only
-// getClaudeConfigHomeDir, but the barrel index pulls siblings that need isEnvTruthy etc.
+// getFusionConfigHomeDir, but the barrel index pulls siblings that need isEnvTruthy etc.
 let auditRoot = "";
 const realEnvUtils = await import("../../../utils/envUtils.js");
 mock.module("../../../utils/envUtils.js", () => ({
 	...realEnvUtils,
-	getClaudeConfigHomeDir: () => auditRoot,
+	getFusionConfigHomeDir: () => auditRoot,
 }));
 
 const { appendAuditLog, resetRateLimiter, checkOperationRateLimit } =

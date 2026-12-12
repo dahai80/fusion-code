@@ -29,7 +29,7 @@ describe("projectApiServer", () => {
 			recursive: true,
 		});
 		await writeFile(
-			join(TEST_CWD, "CLAUDE.md"),
+			join(TEST_CWD, "FUSION.md"),
 			"---\ndescription: Test project\n---\n\nTest instructions",
 		);
 		const instance = startProjectApiServer({
@@ -57,11 +57,11 @@ describe("projectApiServer", () => {
 		expect(data.cwd).toBe(TEST_CWD);
 		expect(Array.isArray(data.files)).toBe(true);
 		expect(data.files.length).toBeGreaterThan(0);
-		const claudeMd = data.files.find(
-			(f: { path: string }) => f.path === join(TEST_CWD, "CLAUDE.md"),
+		const fusionMd = data.files.find(
+			(f: { path: string }) => f.path === join(TEST_CWD, "FUSION.md"),
 		);
-		expect(claudeMd).toBeDefined();
-		expect(claudeMd.type).toBe("Project");
+		expect(fusionMd).toBeDefined();
+		expect(fusionMd.type).toBe("Project");
 	});
 
 	it("GET /api/sessions returns session list", async () => {

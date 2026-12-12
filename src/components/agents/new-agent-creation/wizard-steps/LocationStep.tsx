@@ -13,7 +13,7 @@ export function LocationStep() {
 	let t0;
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
 		t0 = {
-			label: "Project (.claude/agents/)",
+			label: "Project (.fusion-code/agents/)",
 			value: "projectSettings" as SettingSource,
 		};
 		$[0] = t0;
@@ -25,7 +25,7 @@ export function LocationStep() {
 		t1 = [
 			t0,
 			{
-				label: "Personal (~/.claude/agents/)",
+				label: "Personal (~/.fusion-code/agents/)",
 				value: "userSettings" as SettingSource,
 			},
 		];

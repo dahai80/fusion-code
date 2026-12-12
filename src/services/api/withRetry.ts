@@ -11,9 +11,9 @@ import {
 } from "src/utils/model/providers.js";
 import {
 	clearApiKeyHelperCache,
-	getClaudeAIOAuthTokens,
+	getFusionAIOAuthTokens,
 	handleOAuth401Error,
-	isClaudeAISubscriber,
+	isFusionAISubscriber,
 	isEnterpriseSubscriber,
 } from "../../utils/auth.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
@@ -290,7 +290,7 @@ export async function* withRetry<T>(
 					(isApiErrorLike(lastError) && lastError.status === 401) ||
 					isOAuthTokenRevokedError(lastError)
 				) {
-					const failedAccessToken = getClaudeAIOAuthTokens()?.accessToken;
+					const failedAccessToken = getFusionAIOAuthTokens()?.accessToken;
 					if (failedAccessToken) {
 						await handleOAuth401Error(failedAccessToken);
 					}
@@ -759,7 +759,7 @@ export function shouldRetry(error: ApiErrorLike): boolean {
 	// Enterprise users can retry because they typically use PAYG instead of rate limits.
 	if (
 		shouldRetryHeader === "true" &&
-		(!isClaudeAISubscriber() || isEnterpriseSubscriber())
+		(!isFusionAISubscriber() || isEnterpriseSubscriber())
 	) {
 		return true;
 	}
@@ -797,10 +797,10 @@ export function shouldRetry(error: ApiErrorLike): boolean {
 	// Retry on lock timeouts.
 	if (error.status === 409) return true;
 
-	// Retry on rate limits, but not for ClaudeAI Subscription users
+	// Retry on rate limits, but not for FusionAI Subscription users
 	// Enterprise users can retry because they typically use PAYG instead of rate limits
 	if (error.status === 429) {
-		return !isClaudeAISubscriber() || isEnterpriseSubscriber();
+		return !isFusionAISubscriber() || isEnterpriseSubscriber();
 	}
 
 	// Clear API key cache on 401 and allow retry.

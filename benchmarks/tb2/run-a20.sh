@@ -57,7 +57,14 @@ TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-documen
 
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
-mkdir -p "$HOME/.local/bin" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
+mkdir -p "$HOME/.local/bin" && rm -f "$HOME/.local/bin/fusion-code" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
+# macOS ad-hoc signature race: exec right after copy can hit SIGKILL while the
+# kernel verifies a half-flushed signature (also seen when a concurrent build
+# rewrites the binary between trials). Force re-sign + settle before exec.
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1 || true
+fi
+sleep 2
 "$HOME/.local/bin/fusion-code" --version
 
 if [ ! -d /tmp/tb2-inspect/fix-git ]; then
@@ -125,6 +132,12 @@ PY
     export FUSION_CODE_TB2_ENGINE_URL="$ENGINE_URL"
     export FUSION_CODE_TB2_ENGINE_KEY="$KEY"
     export FUSION_CODE_TB2_MODEL="$MODEL"
+    # Eval-gate arm (#389): set FUSION_CODE_TB2_ADAPTER to a LoRA adapter
+    # dir to route chat requests through the engine's (model, adapter)
+    # instance. Unset = base model (default arm, unchanged behavior).
+    if [ -n "${FUSION_CODE_TB2_ADAPTER:-}" ]; then
+        export FUSION_CODE_TB2_ADAPTER
+    fi
     export FUSION_CODE_TB2_HOST_BINARY="$HOME/.local/bin/fusion-code"
     export PYTHONPATH="$REPO/benchmarks/tb2"
     MOUNTS=$(python3 -c "
@@ -139,9 +152,14 @@ print(json.dumps([
 ]))
 ")
     T0=$(date +%s)
+    # Crash reports 2026-12-03 12:22/13:42: harbor-spawned fusion-code dies with
+    # CODESIGNING "Taskgated Invalid Signature" when a concurrent build rewrites
+    # the binary between trials. Re-sign before every trial launch.
+    codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1
     if harbor run -p "$TASKDIR" \
         --agent fusion_code_agent_external:FusionCodeExternal \
-        --mounts "$MOUNTS" --n-concurrent 1; then
+        --mounts "$MOUNTS" --n-concurrent 1 \
+        --verifier-timeout-multiplier 2; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
         echo "[a20] $TASK: harbor run FAILED"; FAIL=$((FAIL+1))

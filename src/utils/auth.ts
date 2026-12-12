@@ -21,7 +21,7 @@ import {
 import type { OAuthTokens, SubscriptionType } from "../services/oauth/index.js";
 import {
 	getOauthProfileFromOauthToken,
-	shouldUseClaudeAIAuth,
+	shouldUseFusionAIAuth,
 } from "../services/oauth/index.js";
 import {
 	getApiKeyFromFileDescriptor,
@@ -41,7 +41,7 @@ import {
 } from "./config.js";
 import { logAntError, logForDebugging } from "./debug.js";
 import {
-	getClaudeConfigHomeDir,
+	getFusionConfigHomeDir,
 	isBareMode,
 	isEnvTruthy,
 	isRunningOnHomespace,
@@ -73,7 +73,7 @@ const DEFAULT_API_KEY_HELPER_TTL = 5 * 60 * 1000;
 
 /**
  * CCR and Claude Desktop spawn the CLI with OAuth and should never fall back
- * to the user's ~/.claude/settings.json API-key config (apiKeyHelper,
+ * to the user's ~/.fusion-code/settings.json API-key config (apiKeyHelper,
  * env.FUSION_CLIENT_KEY, env.FUSION_AUTH_TOKEN). Those settings exist for
  * the user's terminal CLI, not managed sessions. Without this guard, a user
  * who runs `claude` in their terminal with an API key sees every CCD session
@@ -95,11 +95,11 @@ export function isAnthropicAuthEnabled(): boolean {
 	// Fusion-MLX local mode: no Anthropic auth needed
 	if (isFusionMlxProvider()) return false;
 
-	// `claude ssh` remote: FUSION_UNIX_SOCKET tunnels API calls through a
+	// `fusion-code ssh` remote: FUSION_UNIX_SOCKET tunnels API calls through a
 	// local auth-injecting proxy. The launcher sets FUSION_CODE_OAUTH_TOKEN as a
 	// placeholder iff the local side is a subscriber (so the remote includes the
 	// oauth-2025 beta header to match what the proxy will inject). The remote's
-	// ~/.claude settings (apiKeyHelper, settings.env.FUSION_CLIENT_KEY) MUST NOT
+	// ~/.fusion-code settings (apiKeyHelper, settings.env.FUSION_CLIENT_KEY) MUST NOT
 	// flip this — they'd cause a header mismatch with the proxy and a bogus
 	// "invalid x-api-key" from the API. See src/ssh/sshAuthProxy.ts.
 	if (process.env.FUSION_UNIX_SOCKET) {
@@ -195,8 +195,8 @@ export function getAuthTokenSource() {
 		return { source: "apiKeyHelper" as const, hasToken: true };
 	}
 
-	const oauthTokens = getClaudeAIOAuthTokens();
-	if (shouldUseClaudeAIAuth(oauthTokens?.scopes) && oauthTokens?.accessToken) {
+	const oauthTokens = getFusionAIOAuthTokens();
+	if (shouldUseFusionAIAuth(oauthTokens?.scopes) && oauthTokens?.accessToken) {
 		return { source: "claude.ai" as const, hasToken: true };
 	}
 
@@ -378,7 +378,7 @@ export function getAnthropicApiKeyWithSource(
 /**
  * Get the configured apiKeyHelper from settings.
  * In bare mode, only the --settings flag source is consulted — apiKeyHelper
- * from ~/.claude/settings.json or project settings is ignored.
+ * from ~/.fusion-code/settings.json or project settings is ignored.
  */
 export function getConfiguredApiKeyHelper(): string | undefined {
 	if (isBareMode()) {
@@ -758,7 +758,7 @@ export function refreshAwsAuth(awsAuthRefresh: string): Promise<boolean> {
 							"AWS auth refresh timed out after 3 minutes. Run your auth command manually in a separate terminal.",
 						)
 					: chalk.red(
-							"Error running awsAuthRefresh (in settings or ~/.claude.json):",
+							"Error running awsAuthRefresh (in settings or ~/.fusion-code.json):",
 						);
 				console.error(message);
 				authStatusManager.endAuthentication(false);
@@ -835,7 +835,7 @@ async function getAwsCredsFromCredentialExport(): Promise<{
 			};
 		} catch (e) {
 			const message = chalk.red(
-				"Error getting AWS credentials from awsCredentialExport (in settings or ~/.claude.json):",
+				"Error getting AWS credentials from awsCredentialExport (in settings or ~/.fusion-code.json):",
 			);
 			if (e instanceof Error) {
 				console.error(message, e.message);
@@ -1027,7 +1027,7 @@ export function refreshGcpAuth(gcpAuthRefresh: string): Promise<boolean> {
 							"GCP auth refresh timed out after 3 minutes. Run your auth command manually in a separate terminal.",
 						)
 					: chalk.red(
-							"Error running gcpAuthRefresh (in settings or ~/.claude.json):",
+							"Error running gcpAuthRefresh (in settings or ~/.fusion-code.json):",
 						);
 				console.error(message);
 				authStatusManager.endAuthentication(false);
@@ -1318,7 +1318,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
 	success: boolean;
 	warning?: string;
 } {
-	if (!shouldUseClaudeAIAuth(tokens.scopes)) {
+	if (!shouldUseFusionAIAuth(tokens.scopes)) {
 		logEvent("fusion_oauth_tokens_not_claude_ai", {});
 		return { success: true };
 	}
@@ -1335,9 +1335,9 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
 
 	try {
 		const storageData = secureStorage.read() || {};
-		const existingOauth = storageData.claudeAiOauth;
+		const existingOauth = storageData.fusionAiOauth;
 
-		storageData.claudeAiOauth = {
+		storageData.fusionAiOauth = {
 			accessToken: tokens.accessToken,
 			refreshToken: tokens.refreshToken,
 			expiresAt: tokens.expiresAt,
@@ -1359,7 +1359,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
 			logEvent("fusion_oauth_tokens_save_failed", { storageBackend });
 		}
 
-		getClaudeAIOAuthTokens.cache?.clear?.();
+		getFusionAIOAuthTokens.cache?.clear?.();
 		clearBetasCaches();
 		clearToolSchemaCache();
 		return updateStatus;
@@ -1375,7 +1375,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
 	}
 }
 
-export const getClaudeAIOAuthTokens = memoize((): OAuthTokens | null => {
+export const getFusionAIOAuthTokens = memoize((): OAuthTokens | null => {
 	// --bare: API-key-only. No OAuth env tokens, no keychain, no credentials file.
 	if (isBareMode()) return null;
 
@@ -1414,7 +1414,7 @@ export const getClaudeAIOAuthTokens = memoize((): OAuthTokens | null => {
 	try {
 		const secureStorage = getSecureStorage();
 		const storageData = secureStorage.read();
-		const oauthData = storageData?.claudeAiOauth;
+		const oauthData = storageData?.fusionAiOauth;
 
 		if (!oauthData?.accessToken) {
 			return null;
@@ -1434,19 +1434,19 @@ export const getClaudeAIOAuthTokens = memoize((): OAuthTokens | null => {
  * server (e.g., due to clock corrections after token was issued).
  */
 export function clearOAuthTokenCache(): void {
-	getClaudeAIOAuthTokens.cache?.clear?.();
+	getFusionAIOAuthTokens.cache?.clear?.();
 	clearKeychainCache();
 }
 
 // ── Codex OAuth token storage ────────────────────────────────────────────────
 // These functions manage OpenAI Codex tokens separately from Anthropic's
-// claudeAiOauth keychain entry. Codex tokens are stored in the GlobalConfig
+// fusionAiOauth keychain entry. Codex tokens are stored in the GlobalConfig
 // JSON file (not in the system keychain) and are only ever sent to OpenAI's
 // API, never to Anthropic's servers.
 
 /**
  * Saves the OpenAI Codex OAuth tokens to SecureStorage.
- * Does NOT overwrite or interfere with Anthropic's claudeAiOauth block.
+ * Does NOT overwrite or interfere with Anthropic's fusionAiOauth block.
  */
 
 /**
@@ -1469,7 +1469,7 @@ let lastCredentialsMtimeMs = 0;
 async function _invalidateOAuthCacheIfDiskChanged(): Promise<void> {
 	try {
 		const { mtimeMs } = await stat(
-			join(getClaudeConfigHomeDir(), ".credentials.json"),
+			join(getFusionConfigHomeDir(), ".credentials.json"),
 		);
 		if (mtimeMs !== lastCredentialsMtimeMs) {
 			lastCredentialsMtimeMs = mtimeMs;
@@ -1480,7 +1480,7 @@ async function _invalidateOAuthCacheIfDiskChanged(): Promise<void> {
 		// the memoize so it delegates to the keychain cache's 30s TTL instead
 		// of caching forever on top. `security find-generic-password` is
 		// ~15ms; bounded to once per 30s by the keychain cache.
-		getClaudeAIOAuthTokens.cache?.clear?.();
+		getFusionAIOAuthTokens.cache?.clear?.();
 	}
 }
 
@@ -1524,7 +1524,7 @@ async function handleOAuth401ErrorImpl(
 ): Promise<boolean> {
 	// Clear caches and re-read from keychain (async — sync read blocks ~100ms/call)
 	clearOAuthTokenCache();
-	const currentTokens = await getClaudeAIOAuthTokensAsync();
+	const currentTokens = await getFusionAIOAuthTokensAsync();
 
 	if (!currentTokens?.refreshToken) {
 		return false;
@@ -1547,7 +1547,7 @@ async function handleOAuth401ErrorImpl(
  * Delegates to the sync memoized version for env var / file descriptor tokens
  * (which don't hit the keychain), and only uses async for storage reads.
  */
-export async function getClaudeAIOAuthTokensAsync(): Promise<OAuthTokens | null> {
+export async function getFusionAIOAuthTokensAsync(): Promise<OAuthTokens | null> {
 	if (isBareMode()) return null;
 
 	// Env var and FD tokens are sync and don't hit the keychain
@@ -1555,13 +1555,13 @@ export async function getClaudeAIOAuthTokensAsync(): Promise<OAuthTokens | null>
 		process.env.FUSION_CODE_OAUTH_TOKEN ||
 		getOAuthTokenFromFileDescriptor()
 	) {
-		return getClaudeAIOAuthTokens();
+		return getFusionAIOAuthTokens();
 	}
 
 	try {
 		const secureStorage = getSecureStorage();
 		const storageData = await secureStorage.readAsync();
-		const oauthData = storageData?.claudeAiOauth;
+		const oauthData = storageData?.fusionAiOauth;
 		if (!oauthData?.accessToken) {
 			return null;
 		}
@@ -1572,12 +1572,12 @@ export async function getClaudeAIOAuthTokensAsync(): Promise<OAuthTokens | null>
 	}
 }
 
-export function isClaudeAISubscriber(): boolean {
+export function isFusionAISubscriber(): boolean {
 	if (!isAnthropicAuthEnabled()) {
 		return false;
 	}
 
-	return shouldUseClaudeAIAuth(getClaudeAIOAuthTokens()?.scopes);
+	return shouldUseFusionAIAuth(getFusionAIOAuthTokens()?.scopes);
 }
 
 // Codex OAuth removed (codex-client.ts deleted) — OpenAI direct connect is
@@ -1597,7 +1597,7 @@ export function isCodexSubscriber(): boolean {
  */
 export function hasProfileScope(): boolean {
 	return (
-		getClaudeAIOAuthTokens()?.scopes?.includes(CLAUDE_AI_PROFILE_SCOPE) ?? false
+		getFusionAIOAuthTokens()?.scopes?.includes(CLAUDE_AI_PROFILE_SCOPE) ?? false
 	);
 }
 
@@ -1614,7 +1614,7 @@ export function is1PApiCustomer(): boolean {
 	}
 
 	// Exclude Claude.ai subscribers
-	if (isClaudeAISubscriber()) {
+	if (isFusionAISubscriber()) {
 		return false;
 	}
 
@@ -1639,7 +1639,7 @@ export function isOverageProvisioningAllowed(): boolean {
 	const billingType = accountInfo?.billingType;
 
 	// Must be a Claude subscriber with a supported subscription type
-	if (!isClaudeAISubscriber() || !billingType) {
+	if (!isFusionAISubscriber() || !billingType) {
 		return false;
 	}
 
@@ -1677,7 +1677,7 @@ export function getSubscriptionType(): SubscriptionType | null {
 	if (!isAnthropicAuthEnabled()) {
 		return null;
 	}
-	const oauthTokens = getClaudeAIOAuthTokens();
+	const oauthTokens = getFusionAIOAuthTokens();
 	if (!oauthTokens) {
 		return null;
 	}
@@ -1696,7 +1696,7 @@ export function isTeamSubscriber(): boolean {
 export function isTeamPremiumSubscriber(): boolean {
 	return (
 		getSubscriptionType() === "team" &&
-		getRateLimitTier() === "default_claude_max_5x"
+		getRateLimitTier() === "default_fusion_max_5x"
 	);
 }
 
@@ -1712,7 +1712,7 @@ export function getRateLimitTier(): string | null {
 	if (!isAnthropicAuthEnabled()) {
 		return null;
 	}
-	const oauthTokens = getClaudeAIOAuthTokens();
+	const oauthTokens = getFusionAIOAuthTokens();
 	if (!oauthTokens) {
 		return null;
 	}
@@ -1852,7 +1852,7 @@ function isConsumerPlan(plan: SubscriptionType): plan is "max" | "pro" {
 export function isConsumerSubscriber(): boolean {
 	const subscriptionType = getSubscriptionType();
 	return (
-		isClaudeAISubscriber() &&
+		isFusionAISubscriber() &&
 		subscriptionType !== null &&
 		isConsumerPlan(subscriptionType)
 	);
@@ -1879,7 +1879,7 @@ export function getAccountInformation() {
 		authTokenSource === "FUSION_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"
 	) {
 		accountInfo.tokenSource = authTokenSource;
-	} else if (isClaudeAISubscriber()) {
+	} else if (isFusionAISubscriber()) {
 		accountInfo.subscription = getSubscriptionName();
 	} else {
 		accountInfo.tokenSource = authTokenSource;
@@ -1927,7 +1927,7 @@ export type OrgValidationResult =
  * token's org (network error, missing profile data), validation fails.
  */
 export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
-	// `claude ssh` remote: real auth lives on the local machine and is injected
+	// `fusion-code ssh` remote: real auth lives on the local machine and is injected
 	// by the proxy. The placeholder token can't be validated against the profile
 	// endpoint. The local side already ran this check before establishing the session.
 	if (process.env.FUSION_UNIX_SOCKET) {
@@ -1944,14 +1944,14 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
 		return { valid: true };
 	}
 
-	const tokens = getClaudeAIOAuthTokens();
+	const tokens = getFusionAIOAuthTokens();
 	if (!tokens) {
 		return { valid: true };
 	}
 
 	// Always fetch the authoritative org UUID from the profile endpoint.
 	// Even keychain-sourced tokens verify server-side: the cached org UUID
-	// in ~/.claude.json is user-writable and cannot be trusted.
+	// in ~/.fusion-code.json is user-writable and cannot be trusted.
 	const { source } = getAuthTokenSource();
 	const isEnvVarToken =
 		source === "FUSION_CODE_OAUTH_TOKEN" ||
@@ -1967,7 +1967,7 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
 				`This machine requires organization ${requiredOrgUuid} but the profile could not be fetched.\n` +
 				`This may be a network error, or the token may lack the user:profile scope required for\n` +
 				`verification (tokens from 'claude setup-token' do not include this scope).\n` +
-				`Try again, or obtain a full-scope token via 'claude auth login'.`,
+				`Try again, or obtain a full-scope token via 'fusion-code auth login'.`,
 		};
 	}
 
@@ -1997,7 +1997,7 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
 		message:
 			`Your authentication token belongs to organization ${tokenOrgUuid},\n` +
 			`but this machine requires organization ${requiredOrgUuid}.\n\n` +
-			`Please log in with the correct organization: claude auth login`,
+			`Please log in with the correct organization: fusion-code auth login`,
 	};
 }
 

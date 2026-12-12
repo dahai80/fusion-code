@@ -212,7 +212,7 @@ export function createPermissionRequestMessage(
 	}
 
 	// Default message without listing allowed commands
-	const message = `Claude requested permissions to use ${toolName}, but you haven't granted it yet.`;
+	const message = `Fusion Code requested permissions to use ${toolName}, but you haven't granted it yet.`;
 
 	return message;
 }
@@ -1287,7 +1287,7 @@ export async function checkRuleBasedPermissions(
 		return toolPermissionResult;
 	}
 
-	// 1g. Safety checks (e.g. .git/, .claude/, .vscode/, shell configs) are
+	// 1g. Safety checks (e.g. .git/, .fusion-code/, .vscode/, shell configs) are
 	// bypass-immune — they must prompt even when a PreToolUse hook returned
 	// allow. checkPathSafetyForAutoEdit returns {type:'safetyCheck'} for these.
 	if (
@@ -1395,7 +1395,7 @@ async function hasPermissionsToUseToolInner(
 		return toolPermissionResult;
 	}
 
-	// 1g. Safety checks (e.g. .git/, .claude/, .vscode/, shell configs) are
+	// 1g. Safety checks (e.g. .git/, .fusion-code/, .vscode/, shell configs) are
 	// bypass-immune — they must prompt even in bypassPermissions mode.
 	// checkPathSafetyForAutoEdit returns {type:'safetyCheck'} for these paths.
 	if (

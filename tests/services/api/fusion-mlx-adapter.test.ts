@@ -17,6 +17,7 @@ import {
 	_resetMlxCircuitBreaker,
 	_resetOriginalFetch,
 	checkFusionMlxHealth,
+	clearMlxCapabilitiesCache,
 	createFusionMlxFetch,
 	getDefaultMlxModel,
 	getFusionMlxEmbeddings,
@@ -25,6 +26,7 @@ import {
 	getRecommendedCodeModel,
 	queryFusionMlx,
 	shouldUseFusionMlx,
+	streamFusionMlx,
 } from "../../../src/services/api/fusion-mlx-adapter.js";
 
 // ─── Helpers ──────────────────────────────────────────────────
@@ -1310,6 +1312,139 @@ describe("createFusionMlxFetch", () => {
 			mockFetch.mockRestore();
 			addSpy.mockRestore();
 			removeSpy.mockRestore();
+		}
+	});
+});
+
+// ─── max_tokens clamp (eval gate) ─────────────────────────────
+// Engine rejects requests whose prompt + max_tokens exceed its context
+// window (400 context_length_exceeded). The adapter must clamp the
+// caller's max_tokens to the engine-declared max_output_tokens.
+
+describe("max_tokens clamp to engine capabilities", () => {
+	beforeEach(() => {
+		clearMlxCapabilitiesCache();
+	});
+
+	function mockModels(maxOutputTokens: number): Response {
+		return mockResponse({
+			object: "list",
+			data: [
+				{
+					id: "test-8b-model",
+					max_output_tokens: maxOutputTokens,
+					context_length: 40960,
+				},
+			],
+		});
+	}
+
+	function mockCompletion(model: string): Response {
+		return mockResponse({
+			id: "chatcmpl-clamp",
+			object: "chat.completion",
+			created: 100,
+			model,
+			choices: [
+				{
+					index: 0,
+					message: { role: "assistant", content: "ok" },
+					finish_reason: "stop",
+				},
+			],
+			usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+		});
+	}
+
+	it("queryFusionMlx clamps caller max_tokens to engine max_output_tokens", async () => {
+		let sentMaxTokens: number | undefined;
+		const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
+			async (url, init) => {
+				const urlStr = String(url);
+				if (urlStr.includes("/v1/models")) {
+					return mockModels(8192);
+				}
+				if (urlStr.includes("/v1/chat/completions")) {
+					const body = JSON.parse((init as RequestInit).body as string);
+					sentMaxTokens = body.max_tokens;
+					return mockCompletion("test-8b-model");
+				}
+				return mockResponse({});
+			},
+		);
+
+		try {
+			await queryFusionMlx({
+				model: "test-8b-model",
+				messages: [{ role: "user", content: "Hi" }],
+				max_tokens: 64000,
+			});
+			expect(sentMaxTokens).toBe(8192);
+		} finally {
+			mockFetch.mockRestore();
+		}
+	});
+
+	it("queryFusionMlx keeps caller max_tokens below the engine budget", async () => {
+		let sentMaxTokens: number | undefined;
+		const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
+			async (url, init) => {
+				const urlStr = String(url);
+				if (urlStr.includes("/v1/models")) {
+					return mockModels(8192);
+				}
+				if (urlStr.includes("/v1/chat/completions")) {
+					const body = JSON.parse((init as RequestInit).body as string);
+					sentMaxTokens = body.max_tokens;
+					return mockCompletion("test-8b-model");
+				}
+				return mockResponse({});
+			},
+		);
+
+		try {
+			await queryFusionMlx({
+				model: "test-8b-model",
+				messages: [{ role: "user", content: "Hi" }],
+				max_tokens: 1024,
+			});
+			expect(sentMaxTokens).toBe(1024);
+		} finally {
+			mockFetch.mockRestore();
+		}
+	});
+
+	it("streamFusionMlx clamps caller max_tokens as well", async () => {
+		let sentMaxTokens: number | undefined;
+		const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
+			async (url, init) => {
+				const urlStr = String(url);
+				if (urlStr.includes("/v1/models")) {
+					return mockModels(8192);
+				}
+				if (urlStr.includes("/v1/chat/completions")) {
+					const body = JSON.parse((init as RequestInit).body as string);
+					sentMaxTokens = body.max_tokens;
+					return mockSSEResponse([
+						'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"test-8b-model","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}',
+						"data: [DONE]",
+					]);
+				}
+				return mockResponse({});
+			},
+		);
+
+		try {
+			for await (const _event of streamFusionMlx({
+				model: "test-8b-model",
+				messages: [{ role: "user", content: "Hi" }],
+				max_tokens: 64000,
+			})) {
+				break;
+			}
+			expect(sentMaxTokens).toBe(8192);
+		} finally {
+			mockFetch.mockRestore();
 		}
 	});
 });

@@ -24,7 +24,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 export type AuditLogEntry = {
 	timestamp: string;
@@ -51,7 +51,7 @@ const MAX_AUDIT_FILES = 30; // Keep 30 rotated files
 const AUDIT_FILE_PREFIX = "audit-";
 
 function getAuditDir(): string {
-	return join(getClaudeConfigHomeDir(), AUDIT_DIR_NAME);
+	return join(getFusionConfigHomeDir(), AUDIT_DIR_NAME);
 }
 
 function getAuditFilePath(): string {

@@ -7,8 +7,8 @@ import type {
     LocalCommandResult,
 } from "../../types/command.js";
 
-const CHECKPOINTS_LOG = ".claude/checkpoints.log";
-const CHECKPOINTS_DIR = ".claude/checkpoints";
+const CHECKPOINTS_LOG = ".fusion-code/checkpoints.log";
+const CHECKPOINTS_DIR = ".fusion-code/checkpoints";
 
 async function getCheckpointsPath(cwd: string): Promise<string> {
     return join(cwd, CHECKPOINTS_LOG);
@@ -29,7 +29,7 @@ function snapshotArgs(cwd: string, name: string): string[] {
         "--exclude",
         "node_modules",
         "--exclude",
-        ".claude/checkpoints",
+        ".fusion-code/checkpoints",
         ".",
     ];
 }

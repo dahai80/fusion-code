@@ -197,7 +197,7 @@ export async function applySkillImprovement(
 	const { join } = await import("node:path");
 	const fs = await import("node:fs/promises");
 
-	// Skills live at .claude/skills/<name>/SKILL.md relative to CWD
+	// Skills live at .fusion-code/skills/<name>/SKILL.md relative to CWD
 	const filePath = join(
 		getCwd(),
 		".fusion-code",

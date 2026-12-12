@@ -7,8 +7,8 @@ title: { zh: "Code Mode 设计说明：REPL 编排工具调用", en: "Code Mode 
 entry: guided-ui
 audience: maintainer
 status: draft
-version: 1
-updated: 2026-12-01
+version: 2
+updated: 2026-12-02
 owner: "@dahai"
 source_of_truth:
     - docs/research/code-mode-design.md
@@ -18,7 +18,7 @@ source_of_truth:
 
 Status: DESIGN (no implementation). Feeds the bench-gated spike described
 in bench report #9 §5. Reference: Claude Code Code Mode docs
-(https://code.claude.com/docs/en/code-mode, experimental v2.1.323+),
+(https://code.fusion-code.com/docs/en/code-mode, experimental v2.1.323+),
 Cloudflare Code Mode (2025-09), Anthropic "code execution with MCP"
 (2025-11) — same pattern family.
 
@@ -141,3 +141,53 @@ step, filtered results before the model reads them.
 - MCP tool mapping, sandbox parity, background code, subagent-in-code,
   permission classifier — all deferred; each is a separate PR with its
   own gate.
+
+## 7. Round-2 direction: persistent REPL kernel (added 2026-12-02)
+
+POC status first (v0.8.67+): REPLTool ships behind REPL mode /
+BENCH_CODE_MODE=1 — JS snippet makes several tool calls, last expression
+returns. Verified on 27B: a count task solved in 2 REPL calls, read+edit
+flow green. State is code-scoped: variables die between REPL calls, and
+the prompt says so.
+
+Scroll ("Context as an Environment", arXiv 2608.21690) argues actions and
+session memory converge on one mechanism: an append-only event log plus a
+persistent kernel whose variables outlive a single code block. fusion-code
+already holds the log half (transcripts + L2 event manifest, #462); the
+missing half is cross-call state in REPLTool.
+
+### 7.1 What persistence buys
+
+- Expensive intermediate results (glob listings, file reads, test output)
+  survive across calls: the model re-references them by name instead of
+  re-running or re-pasting.
+- Multi-step tasks stop paying the re-discovery tax every call — on the
+  27B this is the dominant token cost after the first turn.
+- Same principle as Rule 5: state lives in the runtime, not re-derived
+  from context each turn.
+
+### 7.2 Minimal design (keep it boring)
+
+- REPLTool keeps one `vm.Script`-based context per session instead of a
+  fresh one per call. Explicit, serialized execution (REPL calls are
+  already sequential); no worker pool.
+- Session lifecycle: context created at session start, dropped on
+  `/clear`, compact, or session resume (matches upstream "your earlier
+  script variables are gone" note — keep the prompt warning).
+- Size guard: cap total retained binding size (e.g. 1 MB); on overflow,
+  drop oldest non-function bindings and log. Prevents the upstream
+  freeze-on-large-typed-arrays class of failure.
+- Observability: tool calls made from a later code block keep the same
+  `repl_` marking — no new telemetry surface.
+- No security change: trust level identical to the current POC.
+
+### 7.3 Gate
+
+Same shape as the §5 spike gate: 27B must show a measured delta (fewer
+repeat reads / lower tokens on a multi-step task) before persistence
+replaces the current stateless default. If the model cannot exploit
+named state, persistence is dead weight and stays flag-gated.
+
+Related: Folio L1/L2/L3 folding (2611.16627) for what views over the
+event log can look like; CodeMem (2512.15813) for distilling recurring
+REPL workflows once persistence lands.

@@ -7,12 +7,12 @@ import type {
 } from "../../types/command.js";
 import type { SessionBookmark } from "../../types/sessionBookmark.js";
 import { logForDebugging } from "../../utils/debug.js";
-import { getClaudeConfigHomeDir } from "../../utils/envUtils.js";
+import { getFusionConfigHomeDir } from "../../utils/envUtils.js";
 
 const BOOKMARKS_FILE = "session-bookmarks.json";
 
 async function getBookmarksPath(): Promise<string> {
-	const configDir = getClaudeConfigHomeDir();
+	const configDir = getFusionConfigHomeDir();
 	return join(configDir, BOOKMARKS_FILE);
 }
 
