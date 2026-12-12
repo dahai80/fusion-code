@@ -104,7 +104,7 @@ export function AgentDetail(t0) {
 	if ($[9] === Symbol.for("react.memo_cache_sentinel")) {
 		t10 = (
 			<Text>
-				<Text bold={true}>Description</Text> (tells Claude when to use this
+				<Text bold={true}>Description</Text> (tells Fusion Code when to use this
 				agent):
 			</Text>
 		);

@@ -4302,7 +4302,7 @@ export function REPL({
                   it would sit at the last visible transcript row right above
                   the ▔ divider, showing "❯ /config" as redundant clutter
                   (the modal IS the /config UI). Outside modals it stays so
-                  the user sees their input echoed while Claude processes. */}
+                  the user sees their input echoed while Fusion Code processes. */}
 							{!disabled && placeholderText && !centeredModal && (
 								<UserTextMessage
 									param={{

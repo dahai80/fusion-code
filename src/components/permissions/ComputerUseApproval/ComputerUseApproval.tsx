@@ -461,7 +461,7 @@ function ComputerUseAppListPanel(t0) {
 			request.willHide && request.willHide.length > 0 ? (
 				<Text dimColor={true}>
 					{request.willHide.length} other{" "}
-					{plural(request.willHide.length, "app")} will be hidden while Claude
+					{plural(request.willHide.length, "app")} will be hidden while Fusion Code
 					works.
 				</Text>
 			) : null;

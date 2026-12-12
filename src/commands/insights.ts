@@ -1498,7 +1498,7 @@ async function generateParallelInsights(
 		facetSummaries +
 		"\n\nFRICTION DETAILS:\n" +
 		frictionDetails +
-		"\n\nUSER INSTRUCTIONS TO CLAUDE:\n" +
+		"\n\nUSER INSTRUCTIONS TO FUSION CODE:\n" +
 		(userInstructions || "None captured");
 
 	// Run sections in parallel first (excluding at_a_glance)

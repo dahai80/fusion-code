@@ -98,7 +98,7 @@ export function IdeOnboardingDialog(t0) {
 	if ($[11] === Symbol.for("react.memo_cache_sentinel")) {
 		t9 = (
 			<Text>
-				• Claude has context of {t8} and{" "}
+				• Fusion Code has context of {t8} and{" "}
 				<Text color="suggestion">⧉ selected lines</Text>
 			</Text>
 		);

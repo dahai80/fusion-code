@@ -17,7 +17,7 @@ import { join } from "node:path";
  * @returns Temp file path
  */
 export function generateTempFilePath(
-	prefix: string = "claude-prompt",
+	prefix: string = "fusion-prompt",
 	extension: string = ".md",
 	options?: { contentHash?: string },
 ): string {

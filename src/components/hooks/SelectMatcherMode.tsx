@@ -82,7 +82,7 @@ export function SelectMatcherMode(t0) {
 				<Box flexDirection="column" gap={1}>
 					<Text dimColor={true}>No hooks configured for this event.</Text>
 					<Text dimColor={true}>
-						To add hooks, edit settings.json directly or ask Claude.
+						To add hooks, edit settings.json directly or ask Fusion Code.
 					</Text>
 				</Box>
 			);

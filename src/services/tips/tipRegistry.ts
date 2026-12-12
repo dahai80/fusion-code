@@ -453,7 +453,7 @@ const externalTips: Tip[] = [
 	{
 		id: "opusplan-mode-reminder",
 		content: async () =>
-			`Your default model setting is Opus Plan Mode. Press ${getShortcutDisplay("chat:cycleMode", "Chat", "shift+tab")} twice to activate Plan Mode and plan with Claude Opus.`,
+			`Your default model setting is Opus Plan Mode. Press ${getShortcutDisplay("chat:cycleMode", "Chat", "shift+tab")} twice to activate Plan Mode and plan with the Opus model.`,
 		cooldownSessions: 2,
 		async isRelevant() {
 			if (process.env.USER_TYPE === "ant") return false;

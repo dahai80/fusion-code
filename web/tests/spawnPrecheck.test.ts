@@ -72,8 +72,6 @@ describe('spawn precheck (#234 P1)', () => {
         delete process.env.FUSION_BASE_URL;
         delete process.env.FUSION_AUTH_TOKEN;
         delete process.env.FUSION_CLIENT_KEY;
-        delete process.env.ANTHROPIC_API_KEY;
-        delete process.env.ANTHROPIC_BASE_URL;
 
         const result = await startRun({ sessionId, message: 'x' });
         expect(result.ok).toBe(false);
