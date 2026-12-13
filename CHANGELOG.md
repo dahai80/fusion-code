@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.94
+version: 0.8.95
 updated: 2026-12-13
 owner: "@dahai"
 source_of_truth:
@@ -20,7 +20,23 @@ All notable changes to fusion-code are documented here.
 
 ## Unreleased
 
+## 0.8.95 - 2026-12-13
+
+### Added
+
+- **P1-6 /rewind combo (#539, part of #531)**: /rewind N restores the working tree to the anchor turn's checkpoint in addition to truncating the conversation; conversation-only fallback outside git repos
+
 ### Changed
+
+- **P1-7 capability seam production consumers (#537, part of #531)**: queryModel + toolToAPISchema read ctx.llm via the seam (beta-header gating, thinking selection, strict-tool gating); seams widened to accept a llm-only structural subset; MLX branch of createLlmCapability memoized
+- **P1-9 memory pipeline graduation (#540, part of #531)**: fusion_moth_copse defaults ON via unified isMemoryCopseEnabled() (recall prefetch, index mode, auto-extract work without GrowthBook config); FUSION_CODE_MEMORY_LEGACY=1 escape hatch; [[memory-name]] linking convention in memory prompts
+- **P1-10 /security-review skill (#541, part of #531)**: bundled adversarial security-review skill (injection, credentials, subprocess/sandbox, web sinks, supply chain)
+
+### Fixed
+
+- checkpoint ring test timeout under full-suite load (#539 follow-up)
+
+## 0.8.94 - 2026-12-13
 
 - **P1-10 /security-review skill (#531)**: bundled adversarial security-review skill (injection, credential handling, subprocess/sandbox escapes, web sinks, supply chain) with severity-honest verdicts; complements the existing /code-review and /simplify skills
 - **P1-9 memory pipeline graduation (#531)**: the `fusion_moth_copse` GrowthBook gate now defaults ON — memory recall prefetch (per-query relevant-memory injection), MEMORY.md index mode and auto-extract work without a served GrowthBook config; `FUSION_CODE_MEMORY_LEGACY=1` restores the old default-off. Memory prompts document the [[memory-name]] linking convention. P1-6 checkpoint: /rewind N now restores conversation + working tree (PR 2/3, #539)
