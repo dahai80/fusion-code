@@ -871,7 +871,7 @@ export function ExitPlanModePermissionRequest({
 			>
 				<Box flexDirection="column" marginTop={1}>
 					<Box paddingX={1} flexDirection="column">
-						<Text>Here is Claude&apos;s plan:</Text>
+						<Text>Here is Fusion Code&apos;s plan:</Text>
 					</Box>
 					<Box
 						borderColor="subtle"

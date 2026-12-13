@@ -12,6 +12,6 @@ export function fileSuffixForOauthConfig(): string {
 
 // Scope strings match legacy stored OAuth token files; no new tokens are
 // issued (login flows removed). Kept only so stored-token reads keep working.
-export const CLAUDE_AI_INFERENCE_SCOPE = "user:inference" as const;
-export const CLAUDE_AI_PROFILE_SCOPE = "user:profile" as const;
+export const FUSION_AI_INFERENCE_SCOPE = "user:inference" as const;
+export const FUSION_AI_PROFILE_SCOPE = "user:profile" as const;
 export const OAUTH_BETA_HEADER = "oauth-2025-04-20" as const;

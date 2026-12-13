@@ -348,7 +348,7 @@ export function AgentsList(t0) {
 				if ($[58] === Symbol.for("react.memo_cache_sentinel")) {
 					t24 = (
 						<Text dimColor={true}>
-							No agents found. Create specialized subagents that Claude can
+							No agents found. Create specialized subagents that Fusion Code can
 							delegate to.
 						</Text>
 					);

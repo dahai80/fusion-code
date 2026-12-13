@@ -5,7 +5,7 @@ export const PRODUCT_URL = "https://github.com/dahai80/fusion-code";
 // #220: upstream claude.ai / internal staging domains deleted — remote sessions only exist in
 // the upstream internal deployment and fusion builds never reach it; base URL points to this repo.
 export const FUSION_AI_BASE_URL = PRODUCT_URL;
-export const CLAUDE_AI_LOCAL_BASE_URL = "http://localhost:4000";
+export const FUSION_AI_LOCAL_BASE_URL = "http://localhost:4000";
 
 /**
  * Determine if we're in a local-dev environment for remote sessions.
@@ -29,7 +29,7 @@ export function getFusionAiBaseUrl(
 	ingressUrl?: string,
 ): string {
 	if (isRemoteSessionLocal(sessionId, ingressUrl)) {
-		return CLAUDE_AI_LOCAL_BASE_URL;
+		return FUSION_AI_LOCAL_BASE_URL;
 	}
 	return FUSION_AI_BASE_URL;
 }

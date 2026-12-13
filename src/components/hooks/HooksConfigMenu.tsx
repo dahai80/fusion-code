@@ -401,7 +401,7 @@ export function HooksConfigMenu(t0) {
 			t32 = !disabledByPolicy && (
 				<Text dimColor={true}>
 					To re-enable hooks, remove "disableAllHooks" from settings.json or ask
-					Claude.
+					Fusion Code.
 				</Text>
 			);
 			$[53] = disabledByPolicy;

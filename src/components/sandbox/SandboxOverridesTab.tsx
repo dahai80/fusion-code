@@ -219,7 +219,7 @@ function OverridesSelect(t0) {
 				<Text bold={true} dimColor={true}>
 					Allow unsandboxed fallback:
 				</Text>{" "}
-				When a command fails due to sandbox restrictions, Claude can retry with
+				When a command fails due to sandbox restrictions, Fusion Code can retry with
 				dangerouslyDisableSandbox to run outside the sandbox (falling back to
 				default permissions).
 			</Text>

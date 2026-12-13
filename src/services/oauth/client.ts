@@ -1,5 +1,5 @@
 import { logEvent } from "src/services/analytics/index.js";
-import { CLAUDE_AI_INFERENCE_SCOPE } from "../../constants/oauth.js";
+import { FUSION_AI_INFERENCE_SCOPE } from "../../constants/oauth.js";
 import {
 	getFusionAIOAuthTokens,
 	hasProfileScope,
@@ -21,7 +21,7 @@ import type {
  * @private Only call this if you're OAuth / auth related code!
  */
 export function shouldUseFusionAIAuth(scopes: string[] | undefined): boolean {
-	return Boolean(scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE));
+	return Boolean(scopes?.includes(FUSION_AI_INFERENCE_SCOPE));
 }
 
 export function parseScopes(scopeString?: string): string[] {

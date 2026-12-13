@@ -18,7 +18,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import axios from "axios";
 import {
-	CLAUDE_AI_INFERENCE_SCOPE,
+	FUSION_AI_INFERENCE_SCOPE,
 	OAUTH_BETA_HEADER,
 } from "../../constants/oauth.js";
 import {
@@ -195,7 +195,7 @@ export function isPolicyLimitsEligible(): boolean {
 	}
 
 	// Must have Claude.ai inference scope
-	if (!tokens.scopes?.includes(CLAUDE_AI_INFERENCE_SCOPE)) {
+	if (!tokens.scopes?.includes(FUSION_AI_INFERENCE_SCOPE)) {
 		return false;
 	}
 
