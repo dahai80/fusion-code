@@ -2,6 +2,7 @@ import {
 	checkUndoAvailability,
 	computeUndoSlice,
 } from "../../services/undo/undoEngine.js";
+import { listCheckpoints, restoreCheckpoint } from "../../services/checkpoint/index.js";
 import type { ToolUseContext } from "../../Tool.js";
 import type {
 	LocalJSXCommandCall,
@@ -64,8 +65,32 @@ export const call: LocalJSXCommandCall = async (
 		`[undo] Rewound ${count} turn(s), removed from index ${slice.removeFrom}`,
 	);
 
+	// P1-6 PR2 (#531): restore the working tree to the checkpoint taken at
+	// the start of the anchor turn. Matching is by time: the checkpoint for a
+	// turn is created just before its user message is recorded, so the newest
+	// checkpoint at-or-before the anchor timestamp (+3s tolerance for clock
+	// ordering inside submit) is the pre-turn state.
+	let fileNote = "";
+	try {
+		const checkpoints = await listCheckpoints();
+		const target = [...checkpoints]
+			.reverse()
+			.find((c) => c.time <= slice.anchor.timestamp + 3_000);
+		if (target && (await restoreCheckpoint(target.id))) {
+			fileNote = ` Working tree restored to checkpoint "${target.label}". Run \`git status\` to inspect.`;
+		} else {
+			fileNote =
+				" (No matching file checkpoint — conversation only. Use /rollback to list checkpoints.)";
+		}
+	} catch (e) {
+		logForDebugging(
+			`[undo] checkpoint restore failed (fail-soft): ${(e as Error).message}`,
+		);
+		fileNote = " (File checkpoint restore failed — conversation rewound only.)";
+	}
+
 	onDone(
-		`Rewound ${count} turn(s). Removed everything after: "${slice.anchor.text.slice(0, 60)}..."`,
+		`Rewound ${count} turn(s). Removed everything after: "${slice.anchor.text.slice(0, 60)}..."${fileNote}`,
 	);
 	return null;
 };
