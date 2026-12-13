@@ -21,6 +21,8 @@ import {
 	WEB_SEARCH_BETA_HEADER,
 } from "../constants/betas.js";
 import type { Ctx } from "../services/llm/index.js";
+// P1-7 (#531): callers that only hold a capability pass { llm } — the seam
+// reads ctx.llm exclusively, so the structural subset suffices.
 import { isFusionAISubscriber } from "./auth.js";
 import { has1mContext } from "./context.js";
 import { isEnvDefinedFalsy, isEnvTruthy } from "./envUtils.js";
@@ -118,7 +120,7 @@ export function modelSupportsISP(model: string, ctx?: Ctx): boolean {
 
 export function modelSupportsContextManagement(
 	model: string,
-	ctx?: Ctx,
+	ctx?: Pick<Ctx, "llm">,
 ): boolean {
 	// ctx seam (insight-0902 G1): when a Ctx is passed and matches this model,
 	// read the centralized capability. Falls back to old provider-if when ctx
@@ -144,7 +146,7 @@ export function modelSupportsContextManagement(
 // @[MODEL LAUNCH]: Add the new model ID to this list if it supports structured outputs.
 export function modelSupportsStructuredOutputs(
 	model: string,
-	ctx?: Ctx,
+	ctx?: Pick<Ctx, "llm">,
 ): boolean {
 	// ctx seam (ar-plan PR #3): when a Ctx is passed and matches this model,
 	// read the centralized capability. Falls back to old provider-if when ctx

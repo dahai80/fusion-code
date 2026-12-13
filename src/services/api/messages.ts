@@ -66,6 +66,7 @@ import {
 } from "../../utils/context.js";
 import { resolveAppliedEffort } from "../../utils/effort.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
+import { createLlmCapability } from "../llm/capability.js";
 import { errorMessage, isAbortError } from "../../utils/errors.js";
 import { computeFingerprintFromMessages } from "../../utils/fingerprint.js";
 import { captureAPIRequest, logError } from "../../utils/log.js";
@@ -1534,6 +1535,10 @@ async function* queryModel(
 	// were dynamically added, so we can log and send it to telemetry.
 	let lastRequestBetas: string[] | undefined;
 
+	// P1-7 (#531): capability for this request's model — feeds the
+	// modelSupports* seams (structured outputs, thinking). Falls back to the
+	// legacy provider-if path if construction fails (byte-identical).
+	const llm = await createLlmCapability(options.model).catch(() => undefined);
 	const paramsFromContext = (retryContext: RetryContext) => {
 		const betasParams = [...betas];
 
@@ -1573,7 +1578,7 @@ async function* queryModel(
 			outputConfig.format = options.outputFormat as BetaJSONOutputFormat;
 			// Add beta header if not already present and provider supports it
 			if (
-				modelSupportsStructuredOutputs(options.model) &&
+				modelSupportsStructuredOutputs(options.model, llm && { llm }) &&
 				!betasParams.includes(STRUCTURED_OUTPUTS_BETA_HEADER)
 			) {
 				betasParams.push(STRUCTURED_OUTPUTS_BETA_HEADER);
@@ -1594,7 +1599,7 @@ async function* queryModel(
 		// IMPORTANT: Do not change the adaptive-vs-budget thinking selection below
 		// without notifying the model launch DRI and research. This is a sensitive
 		// setting that can greatly affect model quality and bashing.
-		if (hasThinking && modelSupportsThinking(options.model)) {
+		if (hasThinking && modelSupportsThinking(options.model, llm && { llm })) {
 			if (
 				!isEnvTruthy(process.env.FUSION_CODE_DISABLE_ADAPTIVE_THINKING) &&
 				modelSupportsAdaptiveThinking(options.model)

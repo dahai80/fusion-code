@@ -8,6 +8,8 @@ import { getAPIProvider } from "./model/providers.js";
 import { resolveAntModel } from "./model/antModels.js";
 import { getSettingsWithErrors } from "./settings/settings.js";
 import type { Ctx } from "../services/llm/index.js";
+// P1-7 (#531): callers that only hold a capability pass { llm } — the seam
+// reads ctx.llm exclusively, so the structural subset suffices.
 
 export type ThinkingConfig =
 	| { type: "adaptive" }
@@ -94,7 +96,10 @@ export function getRainbowColor(
 
 // TODO(inigo): add support for probing unknown models via API error detection
 // Provider-aware thinking support detection (aligns with modelSupportsISP in betas.ts)
-export function modelSupportsThinking(model: string, ctx?: Ctx): boolean {
+export function modelSupportsThinking(
+	model: string,
+	ctx?: Pick<Ctx, "llm">,
+): boolean {
 	const supported3P = get3PModelCapabilityOverride(model, "thinking");
 	if (supported3P !== undefined) {
 		return supported3P;

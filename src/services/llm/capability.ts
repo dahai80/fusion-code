@@ -268,7 +268,26 @@ export class GatewayCapabilityProvider implements LlmCapability {
 }
 
 // Factory: resolve provider from env + model, build the right LlmCapability.
-export async function createLlmCapability(
+// Only the MLX branch is memoized per modelId: its capability resolution
+// probes the local model server (async). firstParty/gateway constructors are
+// sync and cheap, and provider resolution is env-dependent — caching those
+// would freeze a stale provider across env changes (tests, runtime flips).
+const mlxCapabilityCache = new Map<string, Promise<LlmCapability>>();
+
+export function createLlmCapability(
+	modelId: string,
+): Promise<LlmCapability> {
+	if (getAPIProvider(modelId) !== "fusionMlx") {
+		return createLlmCapabilityUncached(modelId);
+	}
+	const cached = mlxCapabilityCache.get(modelId);
+	if (cached) return cached;
+	const p = createLlmCapabilityUncached(modelId);
+	mlxCapabilityCache.set(modelId, p);
+	return p;
+}
+
+async function createLlmCapabilityUncached(
 	modelId: string,
 ): Promise<LlmCapability> {
 	const provider = getAPIProvider(modelId);
