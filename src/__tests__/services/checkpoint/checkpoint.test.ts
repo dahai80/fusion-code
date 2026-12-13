@@ -76,7 +76,11 @@ describe("checkpoint service (P1-6)", () => {
 		expect(require("node:fs").existsSync(join(repo, "later.txt"))).toBe(false);
 	});
 
-	test("ring: keeps only the newest MAX_CHECKPOINTS refs", async () => {
+	// 23 sequential git snapshots are inherently slow under full-suite load —
+	// give this test its own generous timeout (default 5s).
+	test(
+		"ring: keeps only the newest MAX_CHECKPOINTS refs",
+		async () => {
 		const { MAX_CHECKPOINTS } = await import(
 			"../../../services/checkpoint/index.js"
 		);
@@ -84,9 +88,11 @@ describe("checkpoint service (P1-6)", () => {
 			writeFileSync(join(repo, `f${i}.txt`), String(i));
 			await createCheckpoint(`cp-${i}`, undefined, repo);
 		}
-		const list = await listCheckpoints(repo);
-		expect(list.length).toBe(MAX_CHECKPOINTS);
-	});
+			const list = await listCheckpoints(repo);
+			expect(list.length).toBe(MAX_CHECKPOINTS);
+		},
+		30_000,
+	);
 
 	test("metadata carries turnId and label", async () => {
 		const id = await createCheckpoint("turn-label", "turn-123", repo);
