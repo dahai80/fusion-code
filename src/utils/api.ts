@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createLlmCapability } from "../services/llm/index.js";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "src/constants/prompts.js";
 import { getSystemContext, getUserContext } from "src/context.js";
 import {
@@ -189,7 +190,11 @@ export async function toolToAPISchema(
 			strictToolsEnabled &&
 			tool.strict === true &&
 			options.model &&
-			modelSupportsStructuredOutputs(options.model)
+			// P1-7 (#531): capability seam (memoized per modelId).
+			modelSupportsStructuredOutputs(
+				options.model,
+				{ llm: await createLlmCapability(options.model) },
+			)
 		) {
 			base.strict = true;
 		}
