@@ -28,8 +28,8 @@ item 25A 落地最小可执行 runtime：脚本能跑 `agent()`/`parallel()`/`pi
 
 两层都满足才执行 runtime，否则 byte-identical 旧桩：
 
-1. **编译期**: `feature("WORKFLOW_SCRIPTS")` —— 仅 `build:dev:full` 启用 (加入 `scripts/build.ts` `fullExperimentalFeatures`)。标准构建里 runtime 死码消除。
-2. **运行期**: `FUSION_WORKFLOW_RUNTIME_ENABLED=1` env。
+1. **编译期**: `feature("WORKFLOW_SCRIPTS")` —— P0-3 毕业 (#531) 起进入默认构建 (`scripts/build.ts` `defaultFeatures`);同时保留在 `fullExperimentalFeatures`。
+2. **运行期**: `FUSION_WORKFLOW_RUNTIME_ENABLED` —— 默认启用;`=0` 显式退出 (P0-3 前 `=1` 才启用)。
 
 ### 启用
 
@@ -38,7 +38,7 @@ item 25A 落地最小可执行 runtime：脚本能跑 `agent()`/`parallel()`/`pi
 bun run build:dev:full
 
 # 运行时开 env
-FUSION_WORKFLOW_RUNTIME_ENABLED=1 ./fusion-code-dev
+FUSION_WORKFLOW_RUNTIME_ENABLED=0 ./fusion-code   # 显式退出时
 ```
 
 未设 env → Workflow 工具返回 `started` 桩，不执行 (byte-identical 旧行为)。

@@ -20,6 +20,14 @@ All notable changes to fusion-code are documented here.
 
 ## Unreleased
 
+### Changed
+
+- workflow runtime graduation (P0-3, #531): `feature("WORKFLOW_SCRIPTS")` enters the default build and `FUSION_WORKFLOW_RUNTIME_ENABLED` defaults ON (`=0` opts out) — the Workflow tool (agent()/parallel()/pipeline()/phase()) no longer requires dev-full builds or env opt-in
+
+### Fixed
+
+- test: green CI baseline (P0-1, #532) — 19 failures fixed (rg fallback in ctx.fs, process-group kill in ctx.exec, import-cycle TDZs, mock.module leak -> DI, --isolate), 15 lint errors fixed
+
 ## 0.8.93 - 2026-12-12
 
 ### Changed

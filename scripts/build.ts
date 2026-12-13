@@ -137,7 +137,7 @@ function getVersionChangelog(): string {
 	);
 }
 
-const defaultFeatures = ["VOICE_MODE"];
+const defaultFeatures = ["VOICE_MODE", "WORKFLOW_SCRIPTS"]; // P0-3 graduation (#531): workflow runtime in the default build
 const featureSet = new Set(defaultFeatures);
 // Release automation: --target=<bun-target> cross-compiles for another
 // platform (e.g. bun-darwin-x64 from an arm64 runner). Default "bun" = host
