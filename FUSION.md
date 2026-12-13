@@ -80,7 +80,7 @@ Run the built binary with `./fusion-code` or `./fusion-code-dev`. Configure `FUS
 - `src/bridge/` — IDE bridge (VS Code, JetBrains).
 - `src/voice/` — Voice input.
 - `src/tasks/` — Background task management.
-- `src/tools/WorkflowTool/` — Workflow script runtime (`agent()`/`parallel()`/`pipeline()`/`phase()` primitives). Double-gated default-off: compile-time `feature("WORKFLOW_SCRIPTS")` (dev-full only, DCE'd from standard builds) + runtime `FUSION_WORKFLOW_RUNTIME_ENABLED=1`; either off = returns the `started` stub, byte-identical. See `docs/workflow-runtime.md`.
+- `src/tools/WorkflowTool/` — Workflow script runtime (`agent()`/`parallel()`/`pipeline()`/`phase()` primitives). Graduated to default-on (P0-3, #531): compile-time `feature("WORKFLOW_SCRIPTS")` now in the default build; runtime `FUSION_WORKFLOW_RUNTIME_ENABLED` defaults on, `=0` opts out (off = returns the `started` stub, byte-identical). See `docs/workflow-runtime.md`.
 - `src/utils/model/` — Model configs, providers, validation. `providers.ts` defines `APIProvider`: `firstParty | bedrock | vertex | foundry | openai | fusionMlx`.
 
 ## Model provider system

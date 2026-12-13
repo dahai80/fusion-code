@@ -18,9 +18,9 @@ import {
 describe("isWorkflowRuntimeEnabled", () => {
 	const orig = process.env.FUSION_WORKFLOW_RUNTIME_ENABLED;
 
-	it("未设 → false (default off)", () => {
+	it("未设 → true (default on, P0-3 graduation)", () => {
 		delete process.env.FUSION_WORKFLOW_RUNTIME_ENABLED;
-		expect(isWorkflowRuntimeEnabled()).toBe(false);
+		expect(isWorkflowRuntimeEnabled()).toBe(true);
 	});
 
 	it("0 → false", () => {
@@ -33,9 +33,9 @@ describe("isWorkflowRuntimeEnabled", () => {
 		expect(isWorkflowRuntimeEnabled()).toBe(true);
 	});
 
-	it("其他值 → false", () => {
+	it("其他值 → true (仅 =0 为显式退出)", () => {
 		process.env.FUSION_WORKFLOW_RUNTIME_ENABLED = "true";
-		expect(isWorkflowRuntimeEnabled()).toBe(false);
+		expect(isWorkflowRuntimeEnabled()).toBe(true);
 	});
 
 	if (orig === undefined) {

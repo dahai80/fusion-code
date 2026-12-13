@@ -1,6 +1,8 @@
 // item 25A (CC 2.1.229): minimal workflow execution runtime.
-// Double gate: feature("WORKFLOW_SCRIPTS") (compile time) AND FUSION_WORKFLOW_RUNTIME_ENABLED=1 (runtime).
-// When disabled, WorkflowTool.execute() behaves byte-identical to the old stub.
+// Gates (P0-3 graduation, #531): feature("WORKFLOW_SCRIPTS") (compile time,
+// now in the default build) AND FUSION_WORKFLOW_RUNTIME_ENABLED (runtime,
+// default ON since 0.8.94 — set =0 to opt out). When disabled,
+// WorkflowTool.execute() behaves byte-identical to the old stub.
 // agent() uses runAgent drain → getAssistantMessageText for the final text, transcriptSubdir="workflows/<runId>".
 // v1 DEFERRED: schema (agent returns plain text), nested workflow() (throws NotImplemented). budget landed (audit 1.4.6).
 
@@ -21,10 +23,11 @@ import { runAgent } from "../AgentTool/runAgent.js";
 
 // ─── runtime env gate ───
 
-// Runtime gate. The compile-time gate feature("WORKFLOW_SCRIPTS") lives inside WorkflowTool.execute().
-// The runtime executes only when both layers are satisfied; otherwise byte-identical validation stub.
+// Runtime gate (P0-3 graduation #531): default ON. The compile-time gate
+// feature("WORKFLOW_SCRIPTS") lives inside WorkflowTool.execute(). Explicit
+// opt-out: FUSION_WORKFLOW_RUNTIME_ENABLED=0.
 export function isWorkflowRuntimeEnabled(): boolean {
-	return process.env.FUSION_WORKFLOW_RUNTIME_ENABLED === "1";
+	return process.env.FUSION_WORKFLOW_RUNTIME_ENABLED !== "0";
 }
 
 // ─── concurrency cap (prevents runaway cost, aligned with prompt.ts docs min(16, cpu-2)) ───
