@@ -22,6 +22,7 @@ All notable changes to fusion-code are documented here.
 
 ### Changed
 
+- **P1-10 /security-review skill (#531)**: bundled adversarial security-review skill (injection, credential handling, subprocess/sandbox escapes, web sinks, supply chain) with severity-honest verdicts; complements the existing /code-review and /simplify skills
 - **P1-9 memory pipeline graduation (#531)**: the `fusion_moth_copse` GrowthBook gate now defaults ON — memory recall prefetch (per-query relevant-memory injection), MEMORY.md index mode and auto-extract work without a served GrowthBook config; `FUSION_CODE_MEMORY_LEGACY=1` restores the old default-off. Memory prompts document the [[memory-name]] linking convention. P1-6 checkpoint: /rewind N now restores conversation + working tree (PR 2/3, #539)
 
 ## 0.8.94 - 2026-12-13

@@ -13,6 +13,7 @@ import { registerRememberSkill } from "./remember.js";
 import { registerSantaLoopSkill } from "./santaLoop.js";
 import { registerSddSkill } from "./sdd.js";
 import { registerSimplifySkill } from "./simplify.js";
+import { registerSecurityReviewSkill } from "./securityReview.js";
 import { registerSkillifySkill } from "./skillify.js";
 import { registerStuckSkill } from "./stuck.js";
 import { registerSystematicDebuggingSkill } from "./systematicDebugging.js";
@@ -50,6 +51,7 @@ export function initBundledSkills(): void {
 	registerTddSkill();
 	registerFinishingBranchSkill();
 	registerCodeReviewSkill();
+	registerSecurityReviewSkill();
 	registerSantaLoopSkill();
 	registerVerifyCompleteSkill();
 	registerMemorySaveSkill();
