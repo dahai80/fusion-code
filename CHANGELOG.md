@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.93
-updated: 2026-12-12
+version: 0.8.94
+updated: 2026-12-13
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -20,7 +20,16 @@ All notable changes to fusion-code are documented here.
 
 ## Unreleased
 
+## 0.8.94 - 2026-12-13
+
 ### Changed
+
+- **P0-1 green CI baseline (#532, part of #531)**: 19 test failures fixed (rg->grep fallback in ctx.fs, process-group kill in ctx.exec timeout, import-cycle TDZs in tool constants, bun mock.module leak replaced with DI in autoCollect, bun test now runs --isolate), 15 lint errors fixed — bun run check exits 0
+- **P0-3 workflow runtime graduation (#534, part of #531)**: Workflow tool (agent()/parallel()/pipeline()/phase()) ships in the standard build; FUSION_WORKFLOW_RUNTIME_ENABLED defaults ON (=0 opts out)
+- **P0-4 stream resume graduation (#535, part of #531)**: MLX mid-generation drops reconnect via Last-Event-ID instead of restarting the turn; FUSION_CODE_STREAM_RESUME_ENABLED=0|false opts out (was opt-in =1)
+- **P0-2 de-brand regression guard (#533, part of #531)**: scripts/check-brand.ts wired into bun run check — comment-stripping scanner, protocol/external-contract allowlist, ratchet baseline (222 entries, new brand residue fails CI); residue fixed while calibrating (tmp prefixes, CLAUDE_AI_* constants, permission-pattern names, remaining user-visible copy)
+
+## 0.8.93 - 2026-12-12
 
 - stream resume graduation (P0-4, #531): MLX mid-generation drop now reconnects via Last-Event-ID instead of restarting the turn; `FUSION_CODE_STREAM_RESUME_ENABLED=0|false` opts out (was opt-in `=1`)
 - workflow runtime graduation (P0-3, #531): `feature("WORKFLOW_SCRIPTS")` enters the default build and `FUSION_WORKFLOW_RUNTIME_ENABLED` defaults ON (`=0` opts out) — the Workflow tool (agent()/parallel()/pipeline()/phase()) no longer requires dev-full builds or env opt-in
