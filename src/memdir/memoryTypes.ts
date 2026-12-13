@@ -38,6 +38,7 @@ export const TYPES_SECTION_COMBINED: readonly string[] = [
 	"## Types of memory",
 	"",
 	"There are several discrete types of memory that you can store in your memory system. Each type below declares a <scope> of `private`, `team`, or guidance for choosing between the two.",
+	"When one memory references another, link them with [[memory-name]] (the linked memory's filename). Links mark related memories for future recall — they do not auto-load the linked file.",
 	"",
 	"<types>",
 	"<type>",

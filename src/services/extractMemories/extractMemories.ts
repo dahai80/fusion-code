@@ -26,6 +26,7 @@ import {
 	getAutoMemPath,
 	isAutoMemoryEnabled,
 	isAutoMemPath,
+	isMemoryCopseEnabled,
 } from "../../memdir/paths.js";
 import type { Tool } from "../../Tool.js";
 import { BASH_TOOL_NAME } from "../../tools/BashTool/toolName.js";
@@ -363,10 +364,7 @@ export function initExtractMemories(): void {
 			? teamMemPaths?.isTeamMemoryEnabled()
 			: false;
 
-		const skipIndex = getFeatureValue_CACHED_MAY_BE_STALE(
-			"fusion_moth_copse",
-			false,
-		);
+		const skipIndex = isMemoryCopseEnabled();
 
 		const canUseTool = createAutoMemCanUseTool(memoryDir);
 		const cacheSafeParams = createCacheSafeParams(context);
