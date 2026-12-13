@@ -1,8 +1,7 @@
 import {
-	isTurnSnapshotEnabled,
-	listTurnSnapshots,
-	rollbackToTurn,
-} from "../../services/executor/index.js";
+	listCheckpoints,
+	restoreCheckpoint,
+} from "../../services/checkpoint/index.js";
 import type {
 	LocalJSXCommandCall,
 	LocalJSXCommandOnDone,
@@ -14,45 +13,42 @@ export const call: LocalJSXCommandCall = async (
 	_context,
 	args: string,
 ) => {
-	if (!isTurnSnapshotEnabled()) {
+	const checkpoints = await listCheckpoints();
+	if (checkpoints.length === 0) {
 		onDone(
-			"/rollback is disabled. Set FUSION_CODE_EXECUTOR_ENABLED=1 and FUSION_CODE_EXECUTOR_TURN_SNAPSHOT=1 to enable turn-boundary snapshots.",
+			"No checkpoints available. Checkpoints are taken automatically at the start of each turn (git repos only).",
 		);
 		return null;
 	}
 
 	const trimmed = args.trim();
-	const snaps = listTurnSnapshots();
-
-	if (snaps.length === 0) {
-		onDone(
-			"No turn snapshots available. Snapshots are taken at the start of each turn when enabled.",
-		);
-		return null;
-	}
-
-	const targetId = trimmed || undefined;
+	let target = trimmed || checkpoints[0]?.id;
 	if (trimmed) {
-		const exists = snaps.some((s) => s.turnId === trimmed);
+		const exists = checkpoints.some((c) => c.id === trimmed);
 		if (!exists) {
 			onDone(
-				`No snapshot found for turn "${trimmed}". Available turns: ${snaps.map((s) => s.turnId.slice(0, 8)).join(", ")}`,
+				`No checkpoint found for "${trimmed}". Available (newest first): ${checkpoints
+					.slice(0, 5)
+					.map((c) => `${c.id.slice(0, 10)} (${c.label})`)
+					.join(", ")}${checkpoints.length > 5 ? " …" : ""}`,
 			);
 			return null;
 		}
+	} else if (!target) {
+		onDone("No checkpoints available.");
+		return null;
 	}
 
-	logForDebugging(
-		`/rollback: reverting to turn ${targetId ?? snaps[snaps.length - 1].turnId}`,
-	);
-	const ok = await rollbackToTurn(targetId);
+	const label = checkpoints.find((c) => c.id === target)?.label ?? target;
+	logForDebugging(`/rollback: restoring checkpoint ${target} (${label})`);
+	const ok = await restoreCheckpoint(target as string);
 	if (ok) {
 		onDone(
-			`Working tree reverted to before turn ${targetId ?? snaps[snaps.length - 1].turnId}. Run \`git status\` to inspect.`,
+			`Working tree restored to checkpoint "${label}". Run \`git status\` to inspect.`,
 		);
 	} else {
 		onDone(
-			`Rollback failed for turn ${targetId ?? snaps[snaps.length - 1].turnId}. Check logs (FUSION_CODE_DEBUG=1) — executor may be unavailable or the snapshot was already rolled back.`,
+			`Restore failed for checkpoint "${label}". Check logs (FUSION_CODE_DEBUG=1).`,
 		);
 	}
 	return null;
