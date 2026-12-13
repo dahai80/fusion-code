@@ -15,22 +15,22 @@ import type { OptionWithDescription } from "../../CustomSelect/select.js";
  * Check if a path is within the project's .fusion-code/ folder.
  * This is used to determine whether to show the special ".fusion-code folder" permission option.
  */
-export function isInClaudeFolder(filePath: string): boolean {
+export function isInProjectConfigFolder(filePath: string): boolean {
 	const absolutePath = expandPath(filePath);
-	const claudeFolderPath = expandPath(`${getOriginalCwd()}/.fusion-code`);
+	const projectConfigFolderPath = expandPath(`${getOriginalCwd()}/.fusion-code`);
 
 	// Check if the path is within the project's .fusion-code folder
 	const normalizedAbsolutePath = normalizeCaseForComparison(absolutePath);
-	const normalizedClaudeFolderPath =
-		normalizeCaseForComparison(claudeFolderPath);
+	const normalizedProjectConfigFolderPath =
+		normalizeCaseForComparison(projectConfigFolderPath);
 
 	// Path must start with the .fusion-code folder path (and be inside it, not just the folder itself)
 	return (
 		normalizedAbsolutePath.startsWith(
-			normalizedClaudeFolderPath + sep.toLowerCase(),
+			normalizedProjectConfigFolderPath + sep.toLowerCase(),
 		) ||
 		// Also match case where sep is / on posix systems
-		normalizedAbsolutePath.startsWith(`${normalizedClaudeFolderPath}/`)
+		normalizedAbsolutePath.startsWith(`${normalizedProjectConfigFolderPath}/`)
 	);
 }
 
@@ -41,10 +41,10 @@ export function isInClaudeFolder(filePath: string): boolean {
  */
 export function isInGlobalFusionFolder(filePath: string): boolean {
 	const absolutePath = expandPath(filePath);
-	const globalClaudeFolderPath = join(homedir(), ".fusion-code");
+	const globalProjectConfigFolderPath = join(homedir(), ".fusion-code");
 	const normalizedAbsolutePath = normalizeCaseForComparison(absolutePath);
 	const normalizedGlobalFusionFolderPath = normalizeCaseForComparison(
-		globalClaudeFolderPath,
+		globalProjectConfigFolderPath,
 	);
 	return (
 		normalizedAbsolutePath.startsWith(
@@ -120,14 +120,14 @@ export function getFilePermissionOptions({
 	);
 
 	// Check if this is a .fusion-code/ folder path (project or global)
-	const inClaudeFolder = isInClaudeFolder(filePath);
+	const inProjectConfigFolder = isInProjectConfigFolder(filePath);
 	const inGlobalFusionFolder = isInGlobalFusionFolder(filePath);
 
 	// Option 2: For .fusion-code/ folder, show special option instead of generic session option
 	// Note: Session-level options are always shown since they only affect in-memory state,
 	// not persisted settings. The allowManagedPermissionRulesOnly setting only restricts
 	// persisted permission rules.
-	if ((inClaudeFolder || inGlobalFusionFolder) && operationType !== "read") {
+	if ((inProjectConfigFolder || inGlobalFusionFolder) && operationType !== "read") {
 		options.push({
 			label:
 				"Yes, and allow the assistant to edit its own settings for this session",

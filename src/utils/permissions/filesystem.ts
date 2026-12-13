@@ -7,9 +7,9 @@ import memoize from "lodash-es/memoize.js";
 import { hasAutoMemPathOverride, isAutoMemPath } from "src/memdir/paths.js";
 import { isAgentMemoryPath } from "src/tools/AgentTool/agentMemory.js";
 import {
-	CLAUDE_FOLDER_PERMISSION_PATTERN,
+	FUSION_FOLDER_PERMISSION_PATTERN,
 	FILE_EDIT_TOOL_NAME,
-	GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN,
+	GLOBAL_FUSION_FOLDER_PERMISSION_PATTERN,
 } from "src/tools/FileEditTool/constants.js";
 import type { z } from "zod/v4";
 import { getOriginalCwd, getSessionId } from "../../bootstrap/state.js";
@@ -1283,9 +1283,9 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 		const ruleContent = claudeFolderAllowRule.ruleValue.ruleContent;
 		if (
 			ruleContent &&
-			(ruleContent.startsWith(CLAUDE_FOLDER_PERMISSION_PATTERN.slice(0, -2)) ||
+			(ruleContent.startsWith(FUSION_FOLDER_PERMISSION_PATTERN.slice(0, -2)) ||
 				ruleContent.startsWith(
-					GLOBAL_CLAUDE_FOLDER_PERMISSION_PATTERN.slice(0, -2),
+					GLOBAL_FUSION_FOLDER_PERMISSION_PATTERN.slice(0, -2),
 				)) &&
 			!ruleContent.includes("..") &&
 			ruleContent.endsWith("/**")

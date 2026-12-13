@@ -4,7 +4,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { execa } from "execa";
 import memoize from "lodash-es/memoize.js";
-import { CLAUDE_AI_PROFILE_SCOPE } from "src/constants/oauth.js";
+import { FUSION_AI_PROFILE_SCOPE } from "src/constants/oauth.js";
 import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	logEvent,
@@ -1597,7 +1597,7 @@ export function isCodexSubscriber(): boolean {
  */
 export function hasProfileScope(): boolean {
 	return (
-		getFusionAIOAuthTokens()?.scopes?.includes(CLAUDE_AI_PROFILE_SCOPE) ?? false
+		getFusionAIOAuthTokens()?.scopes?.includes(FUSION_AI_PROFILE_SCOPE) ?? false
 	);
 }
 

@@ -532,7 +532,7 @@ export function CollapsedReadSearchContent({
 	if (mcpCallCount > 0) {
 		const serverLabel =
 			message.mcpServerNames
-				?.map((n) => n.replace(/^claude\.ai /, ""))
+				?.map((n) => n.replace(/^(?:claude\.ai|fusion\.ai) /, ""))
 				.join(", ") || "MCP";
 		const isFirst_3 = nonMemParts.length === 0;
 		const verb_0 = isActiveGroup

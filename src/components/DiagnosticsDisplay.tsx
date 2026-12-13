@@ -107,7 +107,7 @@ function _temp3(file_0, fileIndex) {
 						{file_0.uri.startsWith("file://")
 							? "(file://)"
 							: file_0.uri.startsWith("_fusion_fs_right:")
-								? "(claude_fs_right)"
+								? "(fs_right)"
 								: `(${file_0.uri.split(":")[0]})`}
 					</Text>
 					:

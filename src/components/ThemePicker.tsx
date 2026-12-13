@@ -302,7 +302,7 @@ export function ThemePicker(t0) {
 			lines: [
 				" function greet() {",
 				'-  console.log("Hello, World!");',
-				'+  console.log("Hello, Claude!");',
+				'+  console.log("Hello, Fusion!");',
 				" }",
 			],
 		};

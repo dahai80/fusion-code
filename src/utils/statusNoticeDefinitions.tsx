@@ -77,7 +77,7 @@ const largeMemoryFilesNotice: StatusNoticeDefinition = {
 	},
 };
 const fusionAiSubscriberExternalTokenNotice: StatusNoticeDefinition = {
-	id: "claude-ai-external-token",
+	id: "fusion-ai-external-token",
 	type: "warning",
 	isActive: () => {
 		const { isFusionMlxProvider } = require("../utils/model/providers.js");
@@ -181,7 +181,7 @@ const bothAuthMethodsNotice: StatusNoticeDefinition = {
 					<Text color="warning">
 						· Trying to use {apiKeySource}?{" "}
 						{authTokenInfo.source === "fusion.ai"
-							? "fusion-code /logout to sign out of claude.ai."
+							? "fusion-code /logout to sign out of the remote service."
 							: `Unset the ${authTokenInfo.source} environment variable.`}
 					</Text>
 				</Box>
