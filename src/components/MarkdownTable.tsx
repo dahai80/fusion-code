@@ -9,23 +9,32 @@ import type { CliHighlight } from "../utils/cliHighlight.js";
 import { formatToken, padAligned } from "../utils/markdown.js";
 import { getInitialSettings } from "../utils/settings/settings.js";
 
-// screen-reader table borders: read once at module load. Downgrade Unicode
-// box-drawing to ASCII (+/-/|) when prefersReducedMotion is active so screen
-// readers read plain text. Default off = byte-identical current borders.
-const REDUCED_MOTION = getInitialSettings().prefersReducedMotion === true;
-const BORDERS = REDUCED_MOTION
-	? {
-			top: ["+", "-", "+", "+"],
-			middle: ["+", "-", "+", "+"],
-			bottom: ["+", "-", "+", "+"],
-		}
-	: {
-			top: ["┌", "─", "┬", "┐"],
-			middle: ["├", "─", "┼", "┤"],
-			bottom: ["└", "─", "┴", "┘"],
-		};
-const VBAR = REDUCED_MOTION ? "|" : "│";
-const HBAR = REDUCED_MOTION ? "-" : "─";
+// Screen-reader table borders: downgrade Unicode box-drawing to ASCII
+// (+/-/|) when prefersReducedMotion is active so screen readers read plain
+// text. Default off = byte-identical current borders.
+// Lazy, not module-top-level: this module is reachable from settings.ts'
+// import graph, and a module-top-level getInitialSettings() re-enters
+// settings mid-evaluation (TDZ on its module state).
+let REDUCED_MOTION: boolean | undefined;
+function isReducedMotion(): boolean {
+	if (REDUCED_MOTION === undefined) {
+		REDUCED_MOTION = getInitialSettings().prefersReducedMotion === true;
+	}
+	return REDUCED_MOTION;
+}
+const BORDERS_ASCII = {
+	top: ["+", "-", "+", "+"],
+	middle: ["+", "-", "+", "+"],
+	bottom: ["+", "-", "+", "+"],
+};
+const BORDERS_UNICODE = {
+	top: ["┌", "─", "┬", "┐"],
+	middle: ["├", "─", "┼", "┤"],
+	bottom: ["└", "─", "┴", "┘"],
+};
+const borders = () => (isReducedMotion() ? BORDERS_ASCII : BORDERS_UNICODE);
+const vbar = () => (isReducedMotion() ? "|" : "│");
+const hbar = () => (isReducedMotion() ? "-" : "─");
 
 /** Accounts for parent indentation (e.g. message dot prefix) and terminal
  *  resize races. Without enough margin the table overflows its layout box
@@ -249,7 +258,7 @@ export function MarkdownTable({
 		// Build each line of the row as a single string
 		const result: string[] = [];
 		for (let lineIdx = 0; lineIdx < maxLines_0; lineIdx++) {
-			let line = VBAR;
+			let line = vbar();
 			for (let colIndex_2 = 0; colIndex_2 < cells.length; colIndex_2++) {
 				const lines_1 = cellLines[colIndex_2] ?? [];
 				const offset = verticalOffsets[colIndex_2] ?? 0;
@@ -263,7 +272,7 @@ export function MarkdownTable({
 				const align = isHeader
 					? "center"
 					: (token.align?.[colIndex_2] ?? "left");
-				line += ` ${padAligned(lineText, stringWidth(lineText), width_0, align)} ${VBAR}`;
+				line += ` ${padAligned(lineText, stringWidth(lineText), width_0, align)} ${vbar()}`;
 			}
 			result.push(line);
 		}
@@ -272,7 +281,7 @@ export function MarkdownTable({
 
 	// Render horizontal border as a single string
 	function renderBorderLine(type: "top" | "middle" | "bottom"): string {
-		const [left, mid, cross, right] = BORDERS[type] as [
+		const [left, mid, cross, right] = borders()[type] as [
 			string,
 			string,
 			string,
@@ -291,7 +300,7 @@ export function MarkdownTable({
 		const lines_2: string[] = [];
 		const headers = token.header.map((h) => getPlainText(h.tokens));
 		const separatorWidth = Math.min(terminalWidth - 1, 40);
-		const separator = HBAR.repeat(separatorWidth);
+		const separator = hbar().repeat(separatorWidth);
 		// Small indent for wrapped lines (just 2 spaces)
 		const wrapIndent = "  ";
 		token.rows.forEach((row_2, rowIndex) => {

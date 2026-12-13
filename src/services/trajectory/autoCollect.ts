@@ -27,11 +27,19 @@ export function isTrajectoryAutoCollectEnabled(): boolean {
 // SessionEnd hook: automatically collect the current session trajectory. fail-open.
 // sourceDir uses DEFAULT_SOURCE_DIR (includes all cwd-slug subdirectories, collector scans recursively),
 // destDir uses DEFAULT_DEST_DIR (~/.fusion/trajectories).
-export async function autoCollectTrajectoryOnSessionEnd(): Promise<void> {
+// collectFn: optional injection point for tests — bun's mock.module registry
+// is process-global with no working restore, so tests must not mock this
+// module's collaborators; they pass a spy here instead.
+export async function autoCollectTrajectoryOnSessionEnd(
+	collectFn: typeof collectTrajectories = collectTrajectories,
+	opts: { testEnv?: boolean } = {},
+): Promise<void> {
 	if (!isTrajectoryAutoCollectEnabled()) {
 		return;
 	}
-	if (isTestEnv()) {
+	// testEnv: injectable for tests — real isTestEnv is always true under
+	// bun:test, and the guard must be bypassable to exercise the collect path.
+	if (opts.testEnv ?? isTestEnv()) {
 		logForDebugging("[trajectory] autoCollect skipped in test env");
 		return;
 	}
@@ -39,7 +47,7 @@ export async function autoCollectTrajectoryOnSessionEnd(): Promise<void> {
 		logForDebugging(
 			`[trajectory] autoCollect start source=${DEFAULT_SOURCE_DIR} dest=${DEFAULT_DEST_DIR}`,
 		);
-		const manifest = await collectTrajectories({
+		const manifest = await collectFn({
 			sourceDir: DEFAULT_SOURCE_DIR,
 			destDir: DEFAULT_DEST_DIR,
 			product: DEFAULT_PRODUCT,

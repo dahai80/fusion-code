@@ -201,7 +201,9 @@ export function createAcpAgent(
 	}
 
 	async function handleRequest(msg: JsonRpcMessage): Promise<void> {
-		const id = msg.id!;
+		// Notifications (no id) are not requests — nothing to reply to.
+		if (msg.id === undefined) return;
+		const id = msg.id;
 		const params = (msg.params ?? {}) as Record<string, unknown>;
 		switch (msg.method) {
 			case "initialize": {

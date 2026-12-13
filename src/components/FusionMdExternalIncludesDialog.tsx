@@ -12,18 +12,19 @@ type Props = {
 	isStandaloneDialog?: boolean;
 	externalIncludes?: ExternalFusionMdInclude[];
 };
-export function FusionMdExternalIncludesDialog(t0) {
+export function FusionMdExternalIncludesDialog(t0: Props) {
 	const $ = _c(18);
 	const { onDone, isStandaloneDialog, externalIncludes } = t0;
-	let t1;
+	let t1: unknown[];
 	if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
 		t1 = [];
 		$[0] = t1;
 	} else {
 		t1 = $[0];
 	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: react-compiler memoized constant deps
 	React.useEffect(_temp, t1);
-	let t2;
+	let t2: (value: string) => void;
 	if ($[1] !== onDone) {
 		t2 = (value) => {
 			if (value === "no") {
@@ -41,7 +42,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 		t2 = $[2];
 	}
 	const handleSelection = t2;
-	let t3;
+	let t3: () => void;
 	if ($[3] !== handleSelection) {
 		t3 = () => {
 			handleSelection("no");
@@ -54,7 +55,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	const handleEscape = t3;
 	const t4 = !isStandaloneDialog;
 	const t5 = !isStandaloneDialog;
-	let t6;
+	let t6: React.ReactElement;
 	if ($[5] === Symbol.for("react.memo_cache_sentinel")) {
 		t6 = (
 			<Text>
@@ -66,7 +67,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	} else {
 		t6 = $[5];
 	}
-	let t7;
+	let t7: React.ReactElement | null | undefined | false;
 	if ($[6] !== externalIncludes) {
 		t7 = externalIncludes && externalIncludes.length > 0 && (
 			<Box flexDirection="column">
@@ -79,7 +80,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	} else {
 		t7 = $[7];
 	}
-	let t8;
+	let t8: React.ReactElement;
 	if ($[8] === Symbol.for("react.memo_cache_sentinel")) {
 		t8 = (
 			<Text dimColor={true}>
@@ -91,7 +92,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	} else {
 		t8 = $[8];
 	}
-	let t9;
+	let t9: unknown[];
 	if ($[9] === Symbol.for("react.memo_cache_sentinel")) {
 		t9 = [
 			{
@@ -107,7 +108,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	} else {
 		t9 = $[9];
 	}
-	let t10;
+	let t10: React.ReactElement;
 	if ($[10] !== handleSelection) {
 		t10 = (
 			<Select
@@ -120,7 +121,7 @@ export function FusionMdExternalIncludesDialog(t0) {
 	} else {
 		t10 = $[11];
 	}
-	let t11;
+	let t11: React.ReactElement;
 	if (
 		$[12] !== handleEscape ||
 		$[13] !== t10 ||

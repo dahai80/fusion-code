@@ -69,23 +69,43 @@ export class LocalFsCapability implements FsCapability {
 	): Promise<string> {
 		const cwd = opts?.cwd ?? this.cwd;
 		const modeFlag = opts?.outputMode === "files_with_matches" ? "-l" : "-n";
+		const quoted = JSON.stringify(pattern);
 		try {
 			// ripgrep preferred (embedded in bun binary for ant builds); falls back
-			// to grep. Thin facade — full Tool-grade grep reuse is a later consumer
-			// migration, not this seam-defining PR.
-			const { stdout } = await execAsync(
-				`rg ${modeFlag} -- ${JSON.stringify(pattern)} .`,
-				{ cwd, maxBuffer: 2 * 1024 * 1024 },
-			);
+			// to grep -r when rg is not on PATH. Thin facade — full Tool-grade grep
+			// reuse is a later consumer migration, not this seam-defining PR.
+			const { stdout } = await execAsync(`rg ${modeFlag} -- ${quoted} .`, {
+				cwd,
+				maxBuffer: 2 * 1024 * 1024,
+			});
 			return stdout;
 		} catch (err) {
-			// rg exits 1 on no matches (not an error) or 2 on real failure.
 			const code = (err as { code?: number }).code;
+			// rg exits 1 on no matches (not an error) or 2 on real failure.
 			if (code === 1) return "";
-			logForDebugging(
-				`[ctx.fs] grep failed (code=${code}): ${(err as Error).message}`,
-			);
-			return "";
+			if (code !== 127 && code !== undefined) {
+				logForDebugging(
+					`[ctx.fs] grep failed (code=${code}): ${(err as Error).message}`,
+				);
+				return "";
+			}
+			// 127 (rg not on PATH) or spawn-level ENOENT: fall back to grep -r.
+			// grep -n/-l output is format-compatible for this facade's consumers
+			// (./path:line:match for content, ./path for files_with_matches).
+			try {
+				const { stdout } = await execAsync(
+					`grep -r ${modeFlag === "-l" ? "-l" : "-n"} -- ${quoted} .`,
+					{ cwd, maxBuffer: 2 * 1024 * 1024 },
+				);
+				return stdout;
+			} catch (err2) {
+				const code2 = (err2 as { code?: number }).code;
+				if (code2 === 1) return "";
+				logForDebugging(
+					`[ctx.fs] grep fallback failed (code=${code2}): ${(err2 as Error).message}`,
+				);
+				return "";
+			}
 		}
 	}
 }

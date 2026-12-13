@@ -150,7 +150,9 @@ function parseFindings(resultText: string): ReviewFinding[] {
 	const match = resultText.match(/```json\s*([\s\S]*?)```/);
 	if (!match) return [];
 	try {
-		const parsed = JSON.parse(match[1]!) as Array<Record<string, unknown>>;
+		const raw = match[1];
+		if (raw === undefined) return [];
+		const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
 		if (!Array.isArray(parsed)) return [];
 		return parsed.map((f) => ({
 			file: String(f.file ?? ""),

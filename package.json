@@ -21,7 +21,7 @@
     "build:dev:full": "bun run ./scripts/build.ts --dev --feature-set=dev-full",
     "compile": "bun run ./scripts/build.ts --compile",
     "dev": "bun run ./src/entrypoints/cli.tsx",
-    "test": "bun test src/__tests__/",
+    "test": "bun test src/__tests__/ --isolate",
     "test:e2e": "bunx playwright test --config tests/e2e/playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src/ scripts/",

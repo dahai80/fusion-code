@@ -24,37 +24,50 @@ const schema = JSON.parse(
 
 // Minimal JSON-Schema validator for the subset the tier schema uses
 // (no new runtime dependency — the schema is deliberately small).
-function validate(value: unknown, sch: Record<string, any>): string[] {
+type SchemaNode = Record<string, unknown>;
+function validate(value: unknown, sch: SchemaNode): string[] {
     const errors: string[] = [];
-    const types = Array.isArray(sch.type) ? sch.type : [sch.type];
+    // Schema scalar fields are JSON Schema primitives — coerce once so the
+    // comparisons below stay on concrete types instead of unknown.
+    const typeSpec = sch.type;
+    const types: string[] = Array.isArray(typeSpec)
+        ? typeSpec.map(String)
+        : typeSpec !== undefined
+          ? [String(typeSpec)]
+          : [];
     const actual = Array.isArray(value)
         ? "array"
         : value === null
           ? "null"
           : typeof value;
-    if (sch.type && !types.includes(actual)) {
+    if (typeSpec !== undefined && !types.includes(actual)) {
         errors.push(`type: expected ${types.join("|")}, got ${actual}`);
         return errors;
     }
     if (typeof value === "string") {
-        if (sch.minLength !== undefined && value.length < sch.minLength)
-            errors.push(`minLength: ${value.length} < ${sch.minLength}`);
-        if (sch.pattern && !new RegExp(sch.pattern).test(value))
-            errors.push(`pattern: ${value} !~ ${sch.pattern}`);
+        const minLength = sch.minLength as number | undefined;
+        if (minLength !== undefined && value.length < minLength)
+            errors.push(`minLength: ${value.length} < ${minLength}`);
+        const pattern = sch.pattern as string | undefined;
+        if (pattern !== undefined && !new RegExp(pattern).test(value))
+            errors.push(`pattern: ${value} !~ ${pattern}`);
     }
-    if (typeof value === "number" && sch.exclusiveMinimum !== undefined) {
-        if (value <= sch.exclusiveMinimum)
-            errors.push(`exclusiveMinimum: ${value} <= ${sch.exclusiveMinimum}`);
+    const exclusiveMinimum = sch.exclusiveMinimum as number | undefined;
+    if (typeof value === "number" && exclusiveMinimum !== undefined) {
+        if (value <= exclusiveMinimum)
+            errors.push(`exclusiveMinimum: ${value} <= ${exclusiveMinimum}`);
     }
     if (Array.isArray(value)) {
-        if (sch.minItems !== undefined && value.length < sch.minItems)
-            errors.push(`minItems: ${value.length} < ${sch.minItems}`);
+        const minItems = sch.minItems as number | undefined;
+        if (minItems !== undefined && value.length < minItems)
+            errors.push(`minItems: ${value.length} < ${minItems}`);
         if (sch.uniqueItems && new Set(value).size !== value.length)
             errors.push("uniqueItems violated");
-        if (sch.items) {
+        const items = sch.items as SchemaNode | undefined;
+        if (items) {
             value.forEach((item, i) => {
                 errors.push(
-                    ...validate(item, sch.items as Record<string, any>).map(
+                    ...validate(item, items).map(
                         (e) => `[${i}].${e}`,
                     ),
                 );
@@ -62,23 +75,23 @@ function validate(value: unknown, sch: Record<string, any>): string[] {
         }
     }
     if (actual === "object" && sch.type === "object") {
-        for (const key of sch.required ?? []) {
+        for (const key of (sch.required as string[] | undefined) ?? []) {
             if (!(key in (value as object)))
                 errors.push(`required: missing ${key}`);
         }
-        for (const [key, sub] of Object.entries(sch.properties ?? {})) {
+        for (const [key, sub] of Object.entries((sch.properties as SchemaNode | undefined) ?? {})) {
             if (key in (value as object)) {
                 errors.push(
                     ...validate(
                         (value as Record<string, unknown>)[key],
-                        sub as Record<string, any>,
+                        sub as SchemaNode,
                     ).map((e) => `${key}.${e}`),
                 );
             }
         }
         if (sch.additionalProperties === false) {
             for (const key of Object.keys(value as object)) {
-                if (!(key in (sch.properties ?? {})))
+                if (!(key in ((sch.properties as SchemaNode | undefined) ?? {})))
                     errors.push(`additionalProperties: unexpected ${key}`);
             }
         }
@@ -120,7 +133,10 @@ describe("tier-spec v1.0.0 conformance (P3.2)", () => {
             .map((t) => t.maxParamsB)
             .filter((b): b is number => b !== null);
         for (let i = 1; i < bounds.length; i++) {
-            expect(bounds[i]!).toBeGreaterThan(bounds[i - 1]!);
+            const prev = bounds[i - 1];
+            const curr = bounds[i];
+            if (prev === undefined || curr === undefined) continue;
+            expect(curr).toBeGreaterThan(prev);
         }
     });
 
@@ -151,7 +167,9 @@ describe("tier-spec v1.0.0 conformance (P3.2)", () => {
     test("tier selection follows §2 (boundaries + unknown → full)", () => {
         const names = (s: Set<string>) => [...s].sort().join(",");
         const tableBySize = (sizeB: number | null): string => {
-            let chosen = table.tiers.find((t) => t.maxParamsB === null)!;
+            const fallback = table.tiers.find((t) => t.maxParamsB === null);
+            if (!fallback) throw new Error("no null-maxParamsB fallback tier");
+            let chosen = fallback;
             if (sizeB !== null) {
                 for (const t of table.tiers) {
                     if (t.maxParamsB !== null && sizeB <= t.maxParamsB) {

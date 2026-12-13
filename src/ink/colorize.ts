@@ -67,8 +67,17 @@ export const CHALK_CLAMPED_FOR_TMUX = clampChalkLevelForTmux();
 // render path. In-function gate (not global chalk.level=0) to avoid touching
 // non-Ink chalk imports (telemetry/gracefulShutdown/markdown.ts). Default off
 // = byte-identical current behavior.
-let screenReaderAnsiGateActive =
-	getInitialSettings().prefersReducedMotion === true;
+// Lazy, not module-top-level: this module sits inside an import cycle
+// (settings -> ... -> colorize) and evaluating settings during colorize's
+// module body TDZ-throws on settings.ts module state. Resolve on first use.
+let screenReaderAnsiGateActive: boolean | undefined;
+function isScreenReaderAnsiGateActive(): boolean {
+	if (screenReaderAnsiGateActive === undefined) {
+		screenReaderAnsiGateActive =
+			getInitialSettings().prefersReducedMotion === true;
+	}
+	return screenReaderAnsiGateActive;
+}
 export function applyScreenReaderAnsiGate(active: boolean): void {
 	screenReaderAnsiGateActive = active;
 }
@@ -87,7 +96,7 @@ export const colorize = (
 		return str;
 	}
 
-	if (screenReaderAnsiGateActive) {
+	if (isScreenReaderAnsiGateActive()) {
 		return str;
 	}
 
@@ -194,7 +203,7 @@ export const colorize = (
 export function applyTextStyles(text: string, styles: TextStyles): string {
 	let result = text;
 
-	if (screenReaderAnsiGateActive) {
+	if (isScreenReaderAnsiGateActive()) {
 		return text;
 	}
 

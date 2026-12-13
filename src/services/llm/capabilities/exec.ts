@@ -37,17 +37,46 @@ export class InProcessExecCapability implements ExecCapability {
 		const cwd = opts?.cwd ?? this.cwd;
 		const timeoutMs = opts?.timeoutMs ?? 120_000;
 		return await new Promise<ExecResult>((resolve) => {
+			// detached on POSIX: the child becomes a process-group leader so the
+			// timeout kill can take down grandchildren (sh -c "sleep 5" leaves
+			// sleep holding the stdio pipes — killing only the shell never fires
+			// 'close' until the grandchild exits on its own).
 			const child = spawn(command, {
 				cwd,
 				shell: true,
 				stdio: ["ignore", "pipe", "pipe"],
+				detached: process.platform !== "win32",
 			});
 			let stdout = "";
 			let stderr = "";
 			let timedOut = false;
+			const killTree = () => {
+				try {
+					if (child.pid && process.platform !== "win32") {
+						process.kill(-child.pid, "SIGTERM");
+					} else {
+						child.kill("SIGTERM");
+					}
+				} catch {
+					child.kill("SIGTERM");
+				}
+			};
 			const timer = setTimeout(() => {
 				timedOut = true;
-				child.kill("SIGTERM");
+				killTree();
+				// Escalate to SIGKILL if the group ignores SIGTERM.
+				setTimeout(() => {
+					if (!timedOut) return;
+					try {
+						if (child.pid && process.platform !== "win32") {
+							process.kill(-child.pid, "SIGKILL");
+						} else {
+							child.kill("SIGKILL");
+						}
+					} catch {
+						// already gone
+					}
+				}, 1_000).unref?.();
 			}, timeoutMs);
 			child.stdout?.on("data", (d) => (stdout += d.toString()));
 			child.stderr?.on("data", (d) => (stderr += d.toString()));

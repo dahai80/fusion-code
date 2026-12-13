@@ -65,6 +65,13 @@ function flatSpans(): FlatSpan[] {
 	return out;
 }
 
+
+// Narrow startOtelSpan's nullable return without non-null assertions.
+function mustSpan(span: ReturnType<typeof startOtelSpan>) {
+	if (span === null) throw new Error("expected non-null span");
+	return span;
+}
+
 beforeEach(() => {
 	resetOtelTracingForTest();
 	delete process.env.FUSION_CODE_OTEL_ENDPOINT;
@@ -78,6 +85,7 @@ afterEach(() => {
 });
 
 describe("otelTracing off-state (byte-identical)", () => {
+
 	test("disabled without env", () => {
 		expect(isOtelTracingEnabled()).toBe(false);
 	});
@@ -105,9 +113,10 @@ describe("otelTracing enabled", () => {
 			"session.id": "s1",
 		});
 		expect(span).not.toBeNull();
-		expect(span!.traceId).toHaveLength(32);
-		expect(span!.spanId).toHaveLength(16);
-		endOtelSpan(span!, { ok: true });
+		const sp = mustSpan(span);
+		expect(sp.traceId).toHaveLength(32);
+		expect(sp.spanId).toHaveLength(16);
+		endOtelSpan(sp, { ok: true });
 		await flushOtelSpans();
 		const spans = flatSpans();
 		expect(spans).toHaveLength(1);
@@ -131,7 +140,7 @@ describe("otelTracing enabled", () => {
 			"gen_ai.usage.input_tokens": 10,
 			"gen_ai.usage.output_tokens": 5,
 		});
-		endOtelSpan(span!);
+		endOtelSpan(mustSpan(span));
 		await flushOtelSpans();
 		const body = JSON.parse(capturedBodies[0]);
 		const rs = body.resourceSpans[0];
@@ -150,7 +159,7 @@ describe("otelTracing enabled", () => {
 			throw new Error("connection refused");
 		}) as unknown as typeof fetch;
 		const span = startOtelSpan("fusion.turn");
-		endOtelSpan(span!);
+		endOtelSpan(mustSpan(span));
 		await expect(flushOtelSpans()).resolves.toBeUndefined();
 	});
 });
@@ -161,26 +170,32 @@ describe("turn → tool → llm chain linkage", () => {
 		installMockFetch();
 		const turnId = "turn-abc";
 		endOtelSpan(
-			startOtelSpan("fusion.turn", {
-				"fusion.turn.id": turnId,
-				"session.id": "s1",
-			})!,
+			mustSpan(
+				startOtelSpan("fusion.turn", {
+					"fusion.turn.id": turnId,
+					"session.id": "s1",
+				}),
+			),
 		);
 		endOtelSpan(
-			startOtelSpan("gen_ai.tool", {
-				"fusion.turn.id": turnId,
-				"session.id": "s1",
-				"gen_ai.tool.name": "Read",
-			})!,
+			mustSpan(
+				startOtelSpan("gen_ai.tool", {
+					"fusion.turn.id": turnId,
+					"session.id": "s1",
+					"gen_ai.tool.name": "Read",
+				}),
+			),
 		);
 		endOtelSpan(
-			startOtelSpan("gen_ai.llm", {
-				"fusion.turn.id": turnId,
-				"session.id": "s1",
-				"gen_ai.request.model": "m",
-				"gen_ai.usage.input_tokens": 100,
-				"gen_ai.usage.output_tokens": 20,
-			})!,
+			mustSpan(
+				startOtelSpan("gen_ai.llm", {
+					"fusion.turn.id": turnId,
+					"session.id": "s1",
+					"gen_ai.request.model": "m",
+					"gen_ai.usage.input_tokens": 100,
+					"gen_ai.usage.output_tokens": 20,
+				}),
+			),
 		);
 		await flushOtelSpans();
 		const spans = flatSpans();

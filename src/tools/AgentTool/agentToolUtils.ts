@@ -2,10 +2,10 @@ import { feature } from "bun:bundle";
 import { z } from "zod/v4";
 import { clearInvokedSkillsForAgent } from "../../bootstrap/state.js";
 import {
-	ALL_AGENT_DISALLOWED_TOOLS,
-	ASYNC_AGENT_ALLOWED_TOOLS,
-	CUSTOM_AGENT_DISALLOWED_TOOLS,
-	IN_PROCESS_TEAMMATE_ALLOWED_TOOLS,
+	getAllAgentDisallowedTools,
+	getAsyncAgentAllowedTools,
+	getCustomAgentDisallowedTools,
+	getInProcessTeammateAllowedTools,
 } from "../../constants/tools.js";
 import { startAgentSummarization } from "../../services/AgentSummary/index.js";
 import {
@@ -84,20 +84,20 @@ export function filterToolsForAgent({
 			return true;
 		}
 		// Allow ExitPlanMode for agents in plan mode (e.g., in-process teammates)
-		// This bypasses both the ALL_AGENT_DISALLOWED_TOOLS and async tool filters
+		// This bypasses both the getAllAgentDisallowedTools() and async tool filters
 		if (
 			toolMatchesName(tool, EXIT_PLAN_MODE_V2_TOOL_NAME) &&
 			permissionMode === "plan"
 		) {
 			return true;
 		}
-		if (ALL_AGENT_DISALLOWED_TOOLS.has(tool.name)) {
+		if (getAllAgentDisallowedTools().has(tool.name)) {
 			return false;
 		}
-		if (!isBuiltIn && CUSTOM_AGENT_DISALLOWED_TOOLS.has(tool.name)) {
+		if (!isBuiltIn && getCustomAgentDisallowedTools().has(tool.name)) {
 			return false;
 		}
-		if (isAsync && !ASYNC_AGENT_ALLOWED_TOOLS.has(tool.name)) {
+		if (isAsync && !getAsyncAgentAllowedTools().has(tool.name)) {
 			if (isAgentSwarmsEnabled() && isInProcessTeammate()) {
 				// Allow AgentTool for in-process teammates to spawn sync subagents.
 				// Validation in AgentTool.call() prevents background agents and teammate spawning.
@@ -105,7 +105,7 @@ export function filterToolsForAgent({
 					return true;
 				}
 				// Allow task tools for in-process teammates to coordinate via shared task list
-				if (IN_PROCESS_TEAMMATE_ALLOWED_TOOLS.has(tool.name)) {
+				if (getInProcessTeammateAllowedTools().has(tool.name)) {
 					return true;
 				}
 			}

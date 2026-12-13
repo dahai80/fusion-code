@@ -72,7 +72,7 @@ function cmdAdd(args: string[]): number {
 	let repo = process.cwd();
 	let issue = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i]!;
+		const a = args[i] ?? "";
 		if (a === "--cron") cron = args[++i] ?? "";
 		else if (a === "--preset") preset = args[++i] ?? "";
 		else if (a === "--repo") repo = args[++i] ?? process.cwd();
@@ -147,7 +147,7 @@ async function fireRoutine(record: RoutineRecord): Promise<void> {
 	logInfo(`firing routine ${record.id} (${record.preset}) on ${record.repo}`);
 	let status: "completed" | "failed" = "completed";
 	let summary = "";
-	let prUrl: string | null = null;
+	const prUrl: string | null = null;
 	try {
 		const run = await runReviewer({
 			preset: record.preset,
