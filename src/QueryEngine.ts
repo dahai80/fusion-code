@@ -55,6 +55,7 @@ import {
 	takeTurnSnapshot,
 	lastHint as turnSnapshotHint,
 } from "./services/executor/index.js";
+import { createCheckpoint } from "./services/checkpoint/index.js";
 import type { MCPServerConnection } from "./services/mcp/index.js";
 import type { AppState } from "./state/AppState.js";
 import { type Tools, type ToolUseContext, toolMatchesName } from "./Tool.js";
@@ -316,6 +317,13 @@ export class QueryEngine {
 		const turnSnapshotId = randomUUID();
 		try {
 			await takeTurnSnapshot(turnSnapshotId);
+		} catch {}
+		// P1-6 (#531): unified checkpoint — in-process git backend, default-on
+		// (executor turnSnapshot stays opt-in and double-gated; when it is
+		// enabled both run, which is harmless — two independent git snapshots).
+		// Fail-soft: never blocks the turn.
+		try {
+			await createCheckpoint(`turn ${turnSnapshotId.slice(0, 8)}`, turnSnapshotId);
 		} catch {}
 
 		// Wrap canUseTool to track permission denials
