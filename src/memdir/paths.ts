@@ -27,6 +27,18 @@ import {
  *   4. autoMemoryEnabled in settings.json (supports project-level opt-out)
  *   5. Default: enabled
  */
+// P1-9 (#531): memory pipeline graduation. `fusion_moth_copse` (GrowthBook)
+// previously defaulted to false, which disabled the recall prefetch, index
+// mode and auto-extract for anyone without a served GrowthBook config. The
+// default is now ON; FUSION_CODE_MEMORY_LEGACY=1 restores the old behavior
+// (GrowthBook can still force either side remotely — env wins for local).
+export function isMemoryCopseEnabled(): boolean {
+	if (isEnvTruthy(process.env.FUSION_CODE_MEMORY_LEGACY)) {
+		return false;
+	}
+	return getFeatureValue_CACHED_MAY_BE_STALE("fusion_moth_copse", true);
+}
+
 export function isAutoMemoryEnabled(): boolean {
 	const envVal = process.env.FUSION_CODE_DISABLE_AUTO_MEMORY;
 	if (isEnvTruthy(envVal)) {

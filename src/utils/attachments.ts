@@ -219,6 +219,7 @@ import { getPDFPageCount } from "./pdf.js";
 import { PDF_AT_MENTION_INLINE_THRESHOLD } from "../constants/apiLimits.js";
 import { isAgentSwarmsEnabled } from "./agentSwarmsEnabled.js";
 import { findRelevantMemories } from "../memdir/findRelevantMemories.js";
+import { isMemoryCopseEnabled } from "../memdir/paths.js";
 import { memoryAge, memoryFreshnessText } from "../memdir/memoryAge.js";
 import { getAutoMemPath, isAutoMemoryEnabled } from "../memdir/paths.js";
 import { getAgentMemoryDir } from "../tools/AgentTool/agentMemory.js";
@@ -2378,10 +2379,7 @@ export function startRelevantMemoryPrefetch(
 	messages: ReadonlyArray<Message>,
 	toolUseContext: ToolUseContext,
 ): MemoryPrefetch | undefined {
-	if (
-		!isAutoMemoryEnabled() ||
-		!getFeatureValue_CACHED_MAY_BE_STALE("fusion_moth_copse", false)
-	) {
+	if (!isAutoMemoryEnabled() || !isMemoryCopseEnabled()) {
 		return undefined;
 	}
 
