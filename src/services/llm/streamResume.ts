@@ -35,9 +35,15 @@ import { isTimeoutErrorLike } from "./errors.js";
 
 // ─── Gating ─────────────────────────────────────────────────────
 
-// Whether resume is enabled (env-gated, default-off byte-identical).
+// Whether resume is enabled. P0-4 graduation (#531): default ON — set
+// FUSION_CODE_STREAM_RESUME_ENABLED=0 to opt out (off = byte-identical
+// pre-resume behavior). Only an explicit "0" disables; isEnvTruthy("0")
+// is false, so invert explicitly.
 export function isStreamResumeEnabled(): boolean {
-	return isEnvTruthy(process.env.FUSION_CODE_STREAM_RESUME_ENABLED);
+	const v = process.env.FUSION_CODE_STREAM_RESUME_ENABLED;
+	if (v === "0" || v === "false") return false;
+	if (v === undefined || v === "") return true;
+	return isEnvTruthy(v);
 }
 
 // Max resume reconnect attempts per turn (default 3).

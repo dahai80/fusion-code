@@ -22,6 +22,7 @@ All notable changes to fusion-code are documented here.
 
 ### Changed
 
+- stream resume graduation (P0-4, #531): MLX mid-generation drop now reconnects via Last-Event-ID instead of restarting the turn; `FUSION_CODE_STREAM_RESUME_ENABLED=0|false` opts out (was opt-in `=1`)
 - workflow runtime graduation (P0-3, #531): `feature("WORKFLOW_SCRIPTS")` enters the default build and `FUSION_WORKFLOW_RUNTIME_ENABLED` defaults ON (`=0` opts out) — the Workflow tool (agent()/parallel()/pipeline()/phase()) no longer requires dev-full builds or env opt-in
 
 ### Fixed

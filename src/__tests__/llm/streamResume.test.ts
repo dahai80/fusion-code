@@ -747,8 +747,15 @@ describe("isResumeEligibleError", () => {
 // ─── gate (isStreamResumeEnabled / maxAttempts) ──────────────
 
 describe("gate", () => {
-	test("default off -> isStreamResumeEnabled() false", () => {
+	test("default on -> isStreamResumeEnabled() true (P0-4 graduation)", () => {
 		delete process.env.FUSION_CODE_STREAM_RESUME_ENABLED;
+		expect(isStreamResumeEnabled()).toBe(true);
+	});
+
+	test("=0 / false -> opt-out", () => {
+		setEnv("FUSION_CODE_STREAM_RESUME_ENABLED", "0");
+		expect(isStreamResumeEnabled()).toBe(false);
+		setEnv("FUSION_CODE_STREAM_RESUME_ENABLED", "false");
 		expect(isStreamResumeEnabled()).toBe(false);
 	});
 

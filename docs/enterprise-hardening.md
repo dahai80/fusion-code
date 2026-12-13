@@ -112,7 +112,7 @@ source_of_truth:
 客户端 env (进程启动读, 无需重编译):
 
 ```bash
-FUSION_CODE_STREAM_RESUME_ENABLED=1
+FUSION_CODE_STREAM_RESUME_ENABLED=0  # 如需退出 stream resume
 # 可选调参 (留空走默认)
 FUSION_CODE_STREAM_RESUME_MAX_ATTEMPTS=3        # 每轮 resume 重连上限, 默认 3
 FUSION_CODE_STREAM_RESUME_FETCH_TIMEOUT_MS=30000  # resume GET 硬超时 ms, 默认 30000

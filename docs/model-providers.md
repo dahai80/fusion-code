@@ -464,7 +464,7 @@ fusion-code MLX 路径不发 `/v1/messages`，`createFusionMlxFetch` 拦截改�
 
 ### 门控与边界
 
-- `FUSION_CODE_STREAM_RESUME_ENABLED`（默认未设 = off，**byte-identical**）——经 `isEnvTruthy` 读，非 `feature()` 运行期 cast（避 PR #9 build bug：`feature()` 要字符串字面量做 DCE）。
+- `FUSION_CODE_STREAM_RESUME_ENABLED`（P0-4 #531 起默认 on；`=0`/`false` 显式退出 = byte-identical）——非 `feature()` 运行期读（避 PR #9 build bug：`feature()` 要字符串字面量做 DCE）。
 - `FUSION_CODE_STREAM_RESUME_MAX_ATTEMPTS`（默认 3）。
 - 404（disabled/evicted/TTL）/ 超限 / 重复传输错 → 落到既有 non-streaming fallback。无新失败模式，最坏 = 今天行为。
 
