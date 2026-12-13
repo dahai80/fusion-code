@@ -103,6 +103,7 @@ describe("query terminal classification for unverified completions", () => {
 	// (bun:test mock cache spans files), inflating token counts. Raise the
 	// blocking limit so query() is not preempted with blocking_limit.
 	const prevBlocking = process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
+	const prevMlxEnabled = process.env.FUSION_MLX_ENABLED;
 	beforeEach(() => {
 		process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE = "10000000";
 	});
@@ -111,6 +112,13 @@ describe("query terminal classification for unverified completions", () => {
 			delete process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
 		} else {
 			process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE = prevBlocking;
+		}
+		// tests set FUSION_MLX_ENABLED=1 to force the isLocalMlx path — restore
+		// it or the leaked env flips getAPIProvider() for later files.
+		if (prevMlxEnabled === undefined) {
+			delete process.env.FUSION_MLX_ENABLED;
+		} else {
+			process.env.FUSION_MLX_ENABLED = prevMlxEnabled;
 		}
 	});
 

@@ -1,4 +1,7 @@
-import { getMainLoopModel } from "./model/model.js";
+// Lazy import — NOT a static one: model/model.js drags the entire tool graph
+// into this module's import scope, and prompt.ts (FileReadTool) imports this
+// file for DOCUMENT_EXTENSIONS, closing an import cycle that TDZ-throws on
+// tool-name consts when the cycle re-enters FileReadTool mid-evaluation.
 
 // Document extensions that are handled specially
 export const DOCUMENT_EXTENSIONS = new Set(["pdf"]);
@@ -63,6 +66,9 @@ export function parsePDFPageRange(
  * covers all provider ID formats (Bedrock prefixes, Vertex @-dates).
  */
 export function isPDFSupported(): boolean {
+	// eslint-disable-next-line @typescript-eslint/no-require-imports
+	const { getMainLoopModel } =
+		require("./model/model.js") as typeof import("./model/model.js");
 	return !getMainLoopModel().toLowerCase().includes("claude-3-haiku");
 }
 

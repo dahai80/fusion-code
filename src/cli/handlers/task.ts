@@ -169,7 +169,8 @@ function cmdStart(promptParts: string[]): number {
 	// terminal exit. The worker re-execs fusion-code in worker mode.
 	const logFd = openSync(logPath(id), "a");
 	const workerCmd = workerSpawnArgs(id);
-	const child = spawn(workerCmd[0]!, workerCmd.slice(1), {
+	const workerBin = workerCmd[0] ?? "";
+	const child = spawn(workerBin, workerCmd.slice(1), {
 		detached: true,
 		stdio: ["ignore", logFd, logFd],
 	});
@@ -415,9 +416,10 @@ function cmdCancel(id: string): number {
 		return 1;
 	}
 	if (record.status === "running") {
-		if (isProcessAlive(record.pid)) {
+		const pid = record.pid;
+		if (pid !== undefined && isProcessAlive(pid)) {
 			try {
-				process.kill(record.pid!, "SIGTERM");
+				process.kill(pid, "SIGTERM");
 			} catch {
 				// already gone
 			}

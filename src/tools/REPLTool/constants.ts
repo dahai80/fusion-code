@@ -36,7 +36,11 @@ export function isReplModeEnabled(): boolean {
  * When REPL mode is on, these tools are hidden from the assistant's direct use,
  * forcing the assistant to use REPL for batch operations.
  */
-export const REPL_ONLY_TOOLS = new Set([
+// Lazy: this module sits inside tool-constant import cycles (e.g.
+// FileReadTool/prompt -> ... -> REPLTool/constants). Evaluating the Set at
+// module body time TDZ-throws on the upstream constant when the cycle enters
+// here mid-evaluation. Resolve on first access instead.
+const replOnlyToolNames = () => [
 	FILE_READ_TOOL_NAME,
 	FILE_WRITE_TOOL_NAME,
 	FILE_EDIT_TOOL_NAME,
@@ -45,4 +49,11 @@ export const REPL_ONLY_TOOLS = new Set([
 	BASH_TOOL_NAME,
 	NOTEBOOK_EDIT_TOOL_NAME,
 	AGENT_TOOL_NAME,
-]);
+];
+let replOnlyToolsSet: Set<string> | undefined;
+export function getReplOnlyTools(): Set<string> {
+	if (!replOnlyToolsSet) {
+		replOnlyToolsSet = new Set(replOnlyToolNames());
+	}
+	return replOnlyToolsSet;
+}

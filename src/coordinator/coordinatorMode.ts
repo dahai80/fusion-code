@@ -1,7 +1,7 @@
 import { feature } from "bun:bundle";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ASYNC_AGENT_ALLOWED_TOOLS } from "../constants/tools.js";
+import { getAsyncAgentAllowedTools } from "../constants/tools.js";
 import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	checkStatsigFeatureGate_CACHED_MAY_BE_STALE,
@@ -98,7 +98,7 @@ export function getCoordinatorUserContext(
 		? [BASH_TOOL_NAME, FILE_READ_TOOL_NAME, FILE_EDIT_TOOL_NAME]
 				.sort()
 				.join(", ")
-		: Array.from(ASYNC_AGENT_ALLOWED_TOOLS)
+		: Array.from(getAsyncAgentAllowedTools())
 				.filter((name) => !INTERNAL_WORKER_TOOLS.has(name))
 				.sort()
 				.join(", ");

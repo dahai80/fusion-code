@@ -38,17 +38,24 @@ export const TIME_BASED_MC_CLEARED_MESSAGE =
 
 const IMAGE_MAX_TOKEN_SIZE = 2000;
 
-// Only compact these tools
-const COMPACTABLE_TOOLS = new Set<string>([
-	FILE_READ_TOOL_NAME,
-	...SHELL_TOOL_NAMES,
-	GREP_TOOL_NAME,
-	GLOB_TOOL_NAME,
-	WEB_SEARCH_TOOL_NAME,
-	WEB_FETCH_TOOL_NAME,
-	FILE_EDIT_TOOL_NAME,
-	FILE_WRITE_TOOL_NAME,
-]);
+// Only compact these tools. Lazy: tool-name constants sit in import cycles;
+// a module-body Set TDZ-throws when the cycle enters here mid-evaluation.
+let compactableToolsSet: Set<string> | undefined;
+function getCompactableTools(): Set<string> {
+	if (!compactableToolsSet) {
+		compactableToolsSet = new Set<string>([
+			FILE_READ_TOOL_NAME,
+			...SHELL_TOOL_NAMES,
+			GREP_TOOL_NAME,
+			GLOB_TOOL_NAME,
+			WEB_SEARCH_TOOL_NAME,
+			WEB_FETCH_TOOL_NAME,
+			FILE_EDIT_TOOL_NAME,
+			FILE_WRITE_TOOL_NAME,
+		]);
+	}
+	return compactableToolsSet;
+}
 
 // --- Cached microcompact state (ant-only, gated by feature('CACHED_MICROCOMPACT')) ---
 
@@ -233,7 +240,7 @@ function collectCompactableToolIds(messages: Message[]): string[] {
 			Array.isArray(message.message.content)
 		) {
 			for (const block of message.message.content) {
-				if (block.type === "tool_use" && COMPACTABLE_TOOLS.has(block.name)) {
+				if (block.type === "tool_use" && getCompactableTools().has(block.name)) {
 					ids.push(block.id);
 				}
 			}

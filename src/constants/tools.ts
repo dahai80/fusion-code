@@ -29,54 +29,81 @@ import { EXIT_WORKTREE_TOOL_NAME } from "../tools/ExitWorktreeTool/constants.js"
 // WorkflowTool removed - cloud-only
 // ScheduleCronTool removed - cloud-only
 
-export const ALL_AGENT_DISALLOWED_TOOLS = new Set([
-	TASK_OUTPUT_TOOL_NAME,
-	EXIT_PLAN_MODE_V2_TOOL_NAME,
-	ENTER_PLAN_MODE_TOOL_NAME,
-	// Allow Agent tool for agents when user is ant (enables nested agents)
-	...(process.env.USER_TYPE === "ant" ? [] : [AGENT_TOOL_NAME]),
-	ASK_USER_QUESTION_TOOL_NAME,
-	TASK_STOP_TOOL_NAME,
-	// WorkflowTool removed - cloud-only
-]);
+// All Sets below are lazy: this module imports tool-name constants from
+// nearly every tool dir, and several of those sit in import cycles. Building
+// the Sets at module body time TDZ-throws when the cycle enters here
+// mid-evaluation. Resolve on first access instead.
 
-export const CUSTOM_AGENT_DISALLOWED_TOOLS = new Set([
-	...ALL_AGENT_DISALLOWED_TOOLS,
-]);
+let allAgentDisallowedToolsSet: Set<string> | undefined;
+export function getAllAgentDisallowedTools(): Set<string> {
+	if (!allAgentDisallowedToolsSet) {
+		allAgentDisallowedToolsSet = new Set([
+			TASK_OUTPUT_TOOL_NAME,
+			EXIT_PLAN_MODE_V2_TOOL_NAME,
+			ENTER_PLAN_MODE_TOOL_NAME,
+			// Allow Agent tool for agents when user is ant (enables nested agents)
+			...(process.env.USER_TYPE === "ant" ? [] : [AGENT_TOOL_NAME]),
+			ASK_USER_QUESTION_TOOL_NAME,
+			TASK_STOP_TOOL_NAME,
+			// WorkflowTool removed - cloud-only
+		]);
+	}
+	return allAgentDisallowedToolsSet;
+}
+
+let customAgentDisallowedToolsSet: Set<string> | undefined;
+export function getCustomAgentDisallowedTools(): Set<string> {
+	if (!customAgentDisallowedToolsSet) {
+		customAgentDisallowedToolsSet = new Set(getAllAgentDisallowedTools());
+	}
+	return customAgentDisallowedToolsSet;
+}
 
 /*
  * Async Agent Tool Availability Status (Source of Truth)
  */
-export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
-	FILE_READ_TOOL_NAME,
-	WEB_SEARCH_TOOL_NAME,
-	TODO_WRITE_TOOL_NAME,
-	GREP_TOOL_NAME,
-	WEB_FETCH_TOOL_NAME,
-	GLOB_TOOL_NAME,
-	...SHELL_TOOL_NAMES,
-	FILE_EDIT_TOOL_NAME,
-	FILE_WRITE_TOOL_NAME,
-	NOTEBOOK_EDIT_TOOL_NAME,
-	SKILL_TOOL_NAME,
-	SYNTHETIC_OUTPUT_TOOL_NAME,
-	TOOL_SEARCH_TOOL_NAME,
-	ENTER_WORKTREE_TOOL_NAME,
-	EXIT_WORKTREE_TOOL_NAME,
-]);
+let asyncAgentAllowedToolsSet: Set<string> | undefined;
+export function getAsyncAgentAllowedTools(): Set<string> {
+	if (!asyncAgentAllowedToolsSet) {
+		asyncAgentAllowedToolsSet = new Set([
+			FILE_READ_TOOL_NAME,
+			WEB_SEARCH_TOOL_NAME,
+			TODO_WRITE_TOOL_NAME,
+			GREP_TOOL_NAME,
+			WEB_FETCH_TOOL_NAME,
+			GLOB_TOOL_NAME,
+			...SHELL_TOOL_NAMES,
+			FILE_EDIT_TOOL_NAME,
+			FILE_WRITE_TOOL_NAME,
+			NOTEBOOK_EDIT_TOOL_NAME,
+			SKILL_TOOL_NAME,
+			SYNTHETIC_OUTPUT_TOOL_NAME,
+			TOOL_SEARCH_TOOL_NAME,
+			ENTER_WORKTREE_TOOL_NAME,
+			EXIT_WORKTREE_TOOL_NAME,
+		]);
+	}
+	return asyncAgentAllowedToolsSet;
+}
 /**
  * Tools allowed only for in-process teammates (not general async agents).
  * These are injected by inProcessRunner.ts and allowed through filterToolsForAgent
  * via isInProcessTeammate() check.
  */
-export const IN_PROCESS_TEAMMATE_ALLOWED_TOOLS = new Set([
-	TASK_CREATE_TOOL_NAME,
-	TASK_GET_TOOL_NAME,
-	TASK_LIST_TOOL_NAME,
-	TASK_UPDATE_TOOL_NAME,
-	SEND_MESSAGE_TOOL_NAME,
-	// ScheduleCronTool removed - cloud-only
-]);
+let inProcessTeammateAllowedToolsSet: Set<string> | undefined;
+export function getInProcessTeammateAllowedTools(): Set<string> {
+	if (!inProcessTeammateAllowedToolsSet) {
+		inProcessTeammateAllowedToolsSet = new Set([
+			TASK_CREATE_TOOL_NAME,
+			TASK_GET_TOOL_NAME,
+			TASK_LIST_TOOL_NAME,
+			TASK_UPDATE_TOOL_NAME,
+			SEND_MESSAGE_TOOL_NAME,
+			// ScheduleCronTool removed - cloud-only
+		]);
+	}
+	return inProcessTeammateAllowedToolsSet;
+}
 
 /*
  * BLOCKED FOR ASYNC AGENTS:
@@ -95,9 +122,15 @@ export const IN_PROCESS_TEAMMATE_ALLOWED_TOOLS = new Set([
 /**
  * Tools allowed in coordinator mode - only output and agent management tools for the coordinator
  */
-export const COORDINATOR_MODE_ALLOWED_TOOLS = new Set([
-	AGENT_TOOL_NAME,
-	TASK_STOP_TOOL_NAME,
-	SEND_MESSAGE_TOOL_NAME,
-	SYNTHETIC_OUTPUT_TOOL_NAME,
-]);
+let coordinatorModeAllowedToolsSet: Set<string> | undefined;
+export function getCoordinatorModeAllowedTools(): Set<string> {
+	if (!coordinatorModeAllowedToolsSet) {
+		coordinatorModeAllowedToolsSet = new Set([
+			AGENT_TOOL_NAME,
+			TASK_STOP_TOOL_NAME,
+			SEND_MESSAGE_TOOL_NAME,
+			SYNTHETIC_OUTPUT_TOOL_NAME,
+		]);
+	}
+	return coordinatorModeAllowedToolsSet;
+}

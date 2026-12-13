@@ -1,7 +1,7 @@
 import { feature } from "bun:bundle";
 import partition from "lodash-es/partition.js";
 import uniqBy from "lodash-es/uniqBy.js";
-import { COORDINATOR_MODE_ALLOWED_TOOLS } from "../constants/tools.js";
+import { getCoordinatorModeAllowedTools } from "../constants/tools.js";
 import { isMcpTool } from "../services/mcp/index.js";
 import type { Tool, ToolPermissionContext, Tools } from "../Tool.js";
 
@@ -35,7 +35,7 @@ const coordinatorModeModule = feature("COORDINATOR_MODE")
 export function applyCoordinatorToolFilter(tools: Tools): Tools {
 	return tools.filter(
 		(t) =>
-			COORDINATOR_MODE_ALLOWED_TOOLS.has(t.name) ||
+			getCoordinatorModeAllowedTools().has(t.name) ||
 			isPrActivitySubscriptionTool(t.name),
 	);
 }

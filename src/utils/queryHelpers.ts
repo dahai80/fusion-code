@@ -629,7 +629,9 @@ export function editsAfterLastTest(messages: readonly unknown[]): boolean {
 	let lastTest = -1;
 	let seq = 0;
 	for (const m of messages) {
-		const content = (m as any)?.message?.content;
+		const content = (
+			m as { message?: { content?: unknown } } | undefined
+		)?.message?.content;
 		if (!Array.isArray(content)) continue;
 		for (const block of content) {
 			if (!block || block.type !== "tool_use") continue;
@@ -670,7 +672,9 @@ export function lastTestExitCode(messages: readonly unknown[]): number | null {
 	const results = new Map<string, string>();
 	let lastTestId: string | null = null;
 	for (const m of messages) {
-		const content = (m as any)?.message?.content;
+		const content = (
+			m as { message?: { content?: unknown } } | undefined
+		)?.message?.content;
 		if (!Array.isArray(content)) continue;
 		for (const block of content) {
 			if (!block) continue;
@@ -685,7 +689,7 @@ export function lastTestExitCode(messages: readonly unknown[]): number | null {
 						? raw
 						: Array.isArray(raw)
 							? raw
-									.map((p: any) => (p?.type === "text" ? p.text : ""))
+									.map((p: { type?: string; text?: string }) => (p?.type === "text" ? p.text : ""))
 									.join("\n")
 							: "";
 				results.set(block.tool_use_id, text);

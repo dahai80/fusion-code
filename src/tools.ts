@@ -89,10 +89,10 @@ import { isTodoV2Enabled } from "./utils/tasks.js";
 // Cloud-only VerifyPlanExecutionTool removed
 import { SYNTHETIC_OUTPUT_TOOL_NAME } from "./tools/SyntheticOutputTool/SyntheticOutputTool.js";
 export {
-	ALL_AGENT_DISALLOWED_TOOLS,
-	CUSTOM_AGENT_DISALLOWED_TOOLS,
-	ASYNC_AGENT_ALLOWED_TOOLS,
-	COORDINATOR_MODE_ALLOWED_TOOLS,
+	getAllAgentDisallowedTools,
+	getCustomAgentDisallowedTools,
+	getAsyncAgentAllowedTools,
+	getCoordinatorModeAllowedTools,
 } from "./constants/tools.js";
 // SnipTool (HISTORY_SNIP) + ListPeersTool (UDS_INBOX) require() blocks removed:
 // both targets were never committed — the tool-class modules don't exist. Dead
@@ -117,10 +117,10 @@ import { isPowerShellToolEnabled } from "./utils/shell/shellToolUtils.js";
 import { isWorktreeModeEnabled } from "./utils/worktreeModeEnabled.js";
 import {
 	REPL_TOOL_NAME,
-	REPL_ONLY_TOOLS,
+	getReplOnlyTools,
 	isReplModeEnabled,
 } from "./tools/REPLTool/constants.js";
-export { REPL_ONLY_TOOLS };
+export { getReplOnlyTools };
 /* eslint-disable @typescript-eslint/no-require-imports */
 const getPowerShellTool = () => {
 	if (!isPowerShellToolEnabled()) return null;
@@ -316,7 +316,9 @@ export const getTools = (permissionContext: ToolPermissionContext): Tools => {
 		// this the tier table (FULL_TOOLS for large models) keeps primitives
 		// exposed regardless of FUSION_CODE_REPL=1.
 		if (isReplModeEnabled() && allowed.some((tool) => tool.name === REPL_TOOL_NAME)) {
-			allowed = allowed.filter((tool) => !REPL_ONLY_TOOLS.has(tool.name));
+			allowed = allowed.filter(
+					(tool) => !getReplOnlyTools().has(tool.name),
+				);
 		}
 		return filterToolsByProfile(allowed, getSessionProfile());
 	}
@@ -336,7 +338,7 @@ export const getTools = (permissionContext: ToolPermissionContext): Tools => {
 		);
 		if (replEnabled) {
 			allowedTools = allowedTools.filter(
-				(tool) => !REPL_ONLY_TOOLS.has(tool.name),
+				(tool) => !getReplOnlyTools().has(tool.name),
 			);
 		}
 	}

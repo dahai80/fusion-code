@@ -48,8 +48,8 @@ export function useFusionCodeHintRecommendation() {
 	const { addNotification } = useNotifications();
 	const { recommendation, clearRecommendation, tryResolve } =
 		usePluginRecommendationBase();
-	let t0;
-	let t1;
+	let t0: () => void;
+	let t1: unknown[];
 	if ($[0] !== pendingHint || $[1] !== tryResolve) {
 		t0 = () => {
 			if (!pendingHint) {
@@ -78,8 +78,9 @@ export function useFusionCodeHintRecommendation() {
 		t0 = $[2];
 		t1 = $[3];
 	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: react-compiler memoized deps
 	React.useEffect(t0, t1);
-	let t2;
+	let t2: (response: "yes" | "no" | "disable") => void;
 	if (
 		$[4] !== addNotification ||
 		$[5] !== clearRecommendation ||
@@ -139,7 +140,7 @@ export function useFusionCodeHintRecommendation() {
 		t2 = $[7];
 	}
 	const handleResponse = t2;
-	let t3;
+	let t3: UseFusionCodeHintRecommendationResult;
 	if ($[8] !== handleResponse || $[9] !== recommendation) {
 		t3 = {
 			recommendation,

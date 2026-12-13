@@ -78,20 +78,25 @@ export const FUSION_CODE_GUIDE_AGENT: BuiltInAgentDefinition = {
 	whenToUse: `Use this agent when the user asks questions ("How do I...", "What is...", "Does Fusion-Code support...") about Fusion-Code (the CLI tool) - features, hooks, slash commands, MCP servers, settings, IDE integrations, keyboard shortcuts. **IMPORTANT:** Before spawning a new agent, check if there is already a running or recently completed fusion-guide agent that you can continue via ${SEND_MESSAGE_TOOL_NAME}.`,
 	// Ant-native builds: Glob/Grep tools are removed; use Bash (with embedded
 	// bfs/ugrep via find/grep aliases) for local file search instead.
-	tools: hasEmbeddedSearchTools()
-		? [
-				BASH_TOOL_NAME,
-				FILE_READ_TOOL_NAME,
-				WEB_FETCH_TOOL_NAME,
-				WEB_SEARCH_TOOL_NAME,
-			]
-		: [
-				GLOB_TOOL_NAME,
-				GREP_TOOL_NAME,
-				FILE_READ_TOOL_NAME,
-				WEB_FETCH_TOOL_NAME,
-				WEB_SEARCH_TOOL_NAME,
-			],
+	// Lazy getter: tool-name constants live inside tool-constant import cycles;
+	// evaluating the array at module body time TDZ-throws when the cycle enters
+	// this module mid-evaluation.
+	get tools() {
+		return hasEmbeddedSearchTools()
+			? [
+					BASH_TOOL_NAME,
+					FILE_READ_TOOL_NAME,
+					WEB_FETCH_TOOL_NAME,
+					WEB_SEARCH_TOOL_NAME,
+				]
+			: [
+					GLOB_TOOL_NAME,
+					GREP_TOOL_NAME,
+					FILE_READ_TOOL_NAME,
+					WEB_FETCH_TOOL_NAME,
+					WEB_SEARCH_TOOL_NAME,
+				];
+	},
 	source: "built-in",
 	baseDir: "built-in",
 	model: "haiku",

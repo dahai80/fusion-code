@@ -6,7 +6,6 @@ import {
 	type CapabilityManifestOptions,
 	isCapabilityManifestEnabled,
 } from "../../../services/capability/index.js";
-import { getAllBaseTools } from "../../../tools.js";
 
 // Mock getCommands + loadAllPlugins before importing manifest (pure-mapping test,
 // avoid auth env + disk/network). getAllBaseTools stays real (sync, env-only).
@@ -28,6 +27,10 @@ await mock.module("../../../utils/plugins/pluginLoader.js", () => ({
 	loadAllPlugins: mockLoadAllPlugins,
 }));
 
+// Dynamic, AFTER the mock.module registrations: a static import would hoist
+// above them, and tools.js's graph hits import-cycle TDZs (tool-name consts)
+// when evaluated through the mocked commands.js path.
+const { getAllBaseTools } = await import("../../../tools.js");
 const { exportCapabilityManifest } = await import(
 	"../../../services/capability/index.js"
 );
