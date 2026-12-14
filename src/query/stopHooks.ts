@@ -5,6 +5,11 @@ import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	logEvent,
 } from "../services/analytics/index.js";
+import {
+	consumePhase2Notice,
+	maybeRunDeliveryGate,
+	resolveDeliveryGateConfig,
+} from "../services/deliveryGate/index.js";
 import type { ToolUseContext } from "../Tool.js";
 import type { HookProgress } from "../types/hooks.js";
 import type {
@@ -17,6 +22,7 @@ import type {
 	ToolUseSummaryMessage,
 } from "../types/message.js";
 import { createAttachmentMessage } from "../utils/attachments.js";
+import { getCwd } from "../utils/cwd.js";
 import { logForDebugging } from "../utils/debug.js";
 import { errorMessage } from "../utils/errors.js";
 import type { REPLHookContext } from "../utils/hooks/postSamplingHooks.js";
@@ -34,6 +40,7 @@ import {
 	createUserInterruptionMessage,
 	createUserMessage,
 } from "../utils/messages.js";
+import { editsAfterLastTest } from "../utils/queryHelpers.js";
 import type { SystemPrompt } from "../utils/systemPromptType.js";
 import { getTaskListId, listTasks } from "../utils/tasks.js";
 import { getAgentName, getTeamName, isTeammate } from "../utils/teammate.js";
@@ -477,6 +484,47 @@ export async function* handleStopHooks(
 					blockingErrors: teammateBlockingErrors,
 					preventContinuation: false,
 				};
+			}
+		}
+
+		// Delivery gate (#543): after user hooks pass, verify pending edits by
+		// running the repo's detected test command. A failure blocks the turn
+		// with structured feedback so the agent fixes it before stopping.
+		// NODE_ENV=test guard: query-loop tests must never spawn the host repo's
+		// own test suite from inside the suite (recursive-gate hazard).
+		if (
+			!toolUseContext.agentId &&
+			!isBareMode() &&
+			process.env.NODE_ENV !== "test"
+		) {
+			try {
+				const gateDecision = await maybeRunDeliveryGate({
+					projectDir: getCwd(),
+					editsPendingVerification: editsAfterLastTest([
+						...messagesForQuery,
+						...assistantMessages,
+					]),
+					abortSignal: toolUseContext.abortController.signal,
+				});
+				const phase2Notice = consumePhase2Notice(
+					resolveDeliveryGateConfig().mode,
+				);
+				if (phase2Notice) {
+					yield createSystemMessage(phase2Notice, "info");
+				}
+				if (gateDecision.action === "block") {
+					const gateMessage = createUserMessage({
+						content: gateDecision.feedback,
+						isMeta: true, // Hidden from UI; surfaced via the loop continuation
+					});
+					yield gateMessage;
+					return { blockingErrors: [gateMessage], preventContinuation: false };
+				}
+			} catch (gateError) {
+				// Fail-open: a broken gate must never trap the turn.
+				logForDebugging(`[delivery-gate] error: ${errorMessage(gateError)}`, {
+					level: "error",
+				});
 			}
 		}
 

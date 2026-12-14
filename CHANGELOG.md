@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.95
-updated: 2026-12-13
+version: 0.8.96
+updated: 2026-12-14
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,17 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.96 - 2026-12-14
+
+### Added
+
+- **Delivery gate (#543 phase 1)**: automatic post-edit verification — after user Stop hooks pass on a turn with edits pending verification, the repo's test command is detected (package.json via npm/pnpm/yarn/bun runner lockfiles, pyproject.toml, Cargo.toml, Makefile) and run; failure blocks the turn with structured feedback (command, exit code, duration, output tail) so the agent fixes it before stopping. Gate results are recorded to `~/.fusion-code/delivery-gate/gate-<date>.jsonl` and `fusion_delivery_gate_result` analytics.
+- **`deliveryGate` settings section**: `mode: off | tests | tests+autotest` (default `tests`), `timeoutSeconds` (default 300), `maxConsecutiveBlocks` (default 3); env override `FUSION_CODE_DELIVERY_GATE=off|tests|tests+autotest`. `tests+autotest` currently runs the tests leg only and emits a one-time notice — the fusion-autotest leg is pending a headless single-shot CLI upstream.
+
+### Fixed
+
+- t17 fixture verify() test timeout under full-suite load (pytest cold start)
 
 ## 0.8.95 - 2026-12-13
 

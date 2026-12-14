@@ -77,7 +77,7 @@ describe("checkpoint service (P1-6)", () => {
 	});
 
 	// 23 sequential git snapshots are inherently slow under full-suite load —
-	// give this test its own generous timeout (default 5s).
+	// 30s proved marginal on loaded machines (30.3s observed); give it headroom.
 	test(
 		"ring: keeps only the newest MAX_CHECKPOINTS refs",
 		async () => {
@@ -91,7 +91,7 @@ describe("checkpoint service (P1-6)", () => {
 			const list = await listCheckpoints(repo);
 			expect(list.length).toBe(MAX_CHECKPOINTS);
 		},
-		30_000,
+		60_000,
 	);
 
 	test("metadata carries turnId and label", async () => {
