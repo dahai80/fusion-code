@@ -48,6 +48,7 @@ describe("T17 fixture", () => {
         expect(r.resolved).toBe(true);
     });
 
+    // Spawns pytest; cold start exceeds the 5s default under full-suite load.
     test("empty fixture fails through verify()", () => {
         const dir = mkdtempSync(join(tmpdir(), "t17-fixture-"));
         cleanups.push(dir);
@@ -55,7 +56,7 @@ describe("T17 fixture", () => {
         mkdirSync(join(dir, "tests"), { recursive: true });
         writeFileSync(join(dir, "tests/test_difftool.py"), extractFixtureTests());
         expect(verify(t17.verify, dir).resolved).toBe(false);
-    });
+    }, 30_000);
 });
 
 function extractFixtureTests(): string {

@@ -682,6 +682,32 @@ All 34 historically-broken flags were fixed on 2026-07-23. See [docs/feature-fla
 
 ---
 
+## Delivery Gate
+
+After a turn with edits pending verification and user Stop hooks passing, fusion-code detects the repo's test command and runs it automatically (issue #543 phase 1). A failure blocks the turn and feeds structured output (command, exit code, duration, output tail) back to the agent. Gate results are recorded to `~/.fusion-code/delivery-gate/gate-<date>.jsonl`.
+
+Detected commands, in order: `package.json` `test` script (runner chosen from lockfiles: `bun test` / `pnpm test` / `yarn test` / `npm test`; placeholder scripts are skipped), `pyproject.toml` (`python -m pytest -q`), `Cargo.toml` (`cargo test --quiet`), `Makefile` with a `test:` target (`make test`). No manifest, no gate.
+
+Configure in `settings.json` (any source; project settings override user settings):
+
+```json
+{
+  "deliveryGate": {
+    "mode": "tests",
+    "timeoutSeconds": 300,
+    "maxConsecutiveBlocks": 3
+  }
+}
+```
+
+- `mode`: `off` | `tests` | `tests+autotest`. Default `tests`. `tests+autotest` currently runs the tests leg only — the fusion-autotest leg needs a headless single-shot CLI upstream (a one-time notice is emitted per session).
+- `timeoutSeconds`: wall-clock limit for the test run (default 300).
+- `maxConsecutiveBlocks`: stop blocking the turn after this many consecutive failed gate runs (default 3).
+
+Environment override: `FUSION_CODE_DELIVERY_GATE=off|tests|tests+autotest` takes precedence over settings.
+
+---
+
 ## Project Structure
 
 ```

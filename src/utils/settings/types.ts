@@ -953,6 +953,35 @@ export const SettingsSchema = lazySchema(() =>
 				.describe(
 					"Enable background memory consolidation (auto-dream). When set, overrides the server-side default.",
 				),
+			deliveryGate: z
+				.object({
+					mode: z
+						.enum(["off", "tests", "tests+autotest"])
+						.optional()
+						.describe(
+							"Post-edit verification gate. 'off' disables it, 'tests' runs the repo test command after edits, 'tests+autotest' additionally routes UI-facing changes through fusion-autotest (pending headless CLI support). Default: 'tests'.",
+						),
+					timeoutSeconds: z
+						.number()
+						.int()
+						.positive()
+						.optional()
+						.describe(
+							"Maximum wall-clock time for the gate test run. Default: 300.",
+						),
+					maxConsecutiveBlocks: z
+						.number()
+						.int()
+						.positive()
+						.optional()
+						.describe(
+							"Stop blocking the turn after this many consecutive failed gate runs (the agent keeps its latest test output). Default: 3.",
+						),
+				})
+				.optional()
+				.describe(
+					"Delivery gate: automatic post-edit verification. Env override FUSION_CODE_DELIVERY_GATE=off|tests|tests+autotest takes precedence over this section.",
+				),
 			showThinkingSummaries: z
 				.boolean()
 				.optional()
