@@ -292,7 +292,7 @@ function countToolShapedText(stdout: string): number {
 	return hits ? hits.length : 0;
 }
 
-function loadEngineKey(): string {
+export function loadEngineKey(): string {
 	if (process.env.FUSION_ENGINE_KEY) return process.env.FUSION_ENGINE_KEY;
 	try {
 		const settings = JSON.parse(
@@ -301,7 +301,9 @@ function loadEngineKey(): string {
 				"utf8",
 			),
 		);
-		return settings?.auth?.api_key ?? "";
+		const key = settings?.api_key ?? settings?.auth?.api_key;
+		if (typeof key === "string") return key;
+		return "";
 	} catch {
 		return "";
 	}
@@ -473,6 +475,9 @@ async function runHarness(
 				process.env.FUSION_MLX_BASE_URL ?? "http://127.0.0.1:11434",
 			FUSION_CLIENT_KEY: engineKey,
 			FUSION_MODEL: process.env.BENCH_MODEL ?? "",
+			// Auxiliary clients read FUSION_MLX_MODEL. Keep every client on the
+			// benchmark model instead of loading a second, larger registry model.
+			FUSION_MLX_MODEL: process.env.BENCH_MODEL ?? "",
 			FUSION_CODE_CONFIG_DIR: configDir,
 		};
 	} else if (harness === "opencode") {
