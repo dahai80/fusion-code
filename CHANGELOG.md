@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.96
-updated: 2026-12-14
+version: 0.8.97
+updated: 2026-12-15
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,13 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.97 - 2026-12-15
+
+### Fixed
+
+- harness-gain reads the current top-level fusion-mlx engine API key while retaining the legacy nested fallback (#546).
+- Auxiliary MLX clients in harness-gain use the selected benchmark model instead of loading a second, larger registry model (#546).
 
 ## 0.8.96 - 2026-12-14
 
