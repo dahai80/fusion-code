@@ -51,6 +51,29 @@ describe("teammateMailbox concurrency (audit-0902 P2-2)", () => {
 		);
 	});
 
+	it("waits for a slow lock holder without dropping writers", async () => {
+		await writeToMailbox("lead", {
+			from: "seed",
+			text: "seed",
+			timestamp: new Date(0).toISOString(),
+		});
+		const { lock } = await import("../../../utils/lockfile.js");
+		const inbox = getInboxPath("lead");
+		const release = await lock(inbox, { lockfilePath: `${inbox}.lock` });
+		const writes = Array.from({ length: 10 }, (_, i) =>
+			writeToMailbox("lead", {
+				from: `slow-agent${i}`,
+				text: `slow-msg-${i}`,
+				timestamp: new Date(0).toISOString(),
+			}),
+		);
+		await new Promise((resolve) => setTimeout(resolve, 450));
+		await release();
+		await Promise.all(writes);
+		const messages = await readMailbox("lead");
+		expect(messages.length).toBe(11);
+	});
+
 	it("written message persists with read=false", async () => {
 		await writeToMailbox("lead", {
 			from: "alice",

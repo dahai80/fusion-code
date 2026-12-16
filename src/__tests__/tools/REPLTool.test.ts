@@ -1,16 +1,8 @@
-import {
-	afterAll,
-	afterEach,
-	beforeAll,
-	describe,
-	expect,
-	it,
-} from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// dynamic import: the REPLTool→Tool.js→AgentTool chain has a module-load TDZ
-// loop (see primitiveTools.ts); importing after load is safe
+// dynamic import keeps module loading inside beforeAll's async boundary
 import type * as REPLModule from "../../tools/REPLTool/REPLTool.js";
 
 let REPLTool: typeof REPLModule.REPLTool;
@@ -22,10 +14,8 @@ afterAll(() => {
 });
 
 beforeAll(async () => {
-	// load the registry first: it initializes FileReadTool/prompt.js in
-	// production order, so the REPLTool chain's fusionGuideAgent top-level
-	// const is already initialized when its module evaluates
-	await import("../../tools.js");
+	// REPLTool only needs buildTool's type-only imports, not the full registry.
+	// Loading tools.js here parses 3,652 modules and exceeds Bun's 5s hook budget.
 	({ REPLTool } = await import("../../tools/REPLTool/REPLTool.js"));
 	// pin the stateless path: bun may interleave test files in one worker,
 	// and REPLKernel.test's persist-flag window must not redirect these

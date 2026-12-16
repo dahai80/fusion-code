@@ -63,11 +63,9 @@ export class GitCheckpointBackend {
 				v: 1,
 			};
 			// Ephemeral commit; parent = current HEAD when it exists.
-			const head = await this.git(
-				"rev-parse",
-				"--verify",
-				"HEAD",
-			).then((h) => h.trim()).catch(() => null);
+			const head = await this.git("rev-parse", "--verify", "HEAD")
+				.then((h) => h.trim())
+				.catch(() => null);
 			// Two -m args: git joins them with a blank line, so %b (body) yields
 			// exactly the metadata JSON for list() to parse.
 			const commitArgs = [
@@ -99,28 +97,23 @@ export class GitCheckpointBackend {
 	async list(): Promise<Checkpoint[]> {
 		try {
 			if (!(await this.isRepo())) return [];
-			// Two-step (for-each-ref has no NUL record separator): list refs, then
-			// read each ref's commit body for the metadata JSON. Refs are capped
-			// at MAX_CHECKPOINTS by gc() so the per-ref calls stay bounded.
 			const refs = (
 				await this.git(
 					"for-each-ref",
-					"--format=%(refname)",
+					"--format=%(refname)%00%(contents:body)%00",
 					"--sort=-creatordate",
 					`${REF_PREFIX}*`,
 				)
 			)
-				.split("\n")
-				.map((r) => r.trim())
+				.split("\0\n")
 				.filter(Boolean);
 			const checkpoints: Checkpoint[] = [];
-			for (const ref of refs) {
-				const id = ref.slice(REF_PREFIX.length);
+			for (const entry of refs) {
+				const [ref, body = ""] = entry.split("\0");
+				const id = ref?.slice(REF_PREFIX.length);
 				if (!id) continue;
 				let metadata: CheckpointMetadata = { label: id, time: 0, v: 1 };
 				try {
-					// %b = body (everything after the subject line) = our JSON blob.
-					const body = await this.git("show", "-s", "--format=%b", ref);
 					const jsonStart = body.indexOf("{");
 					if (jsonStart !== -1) {
 						metadata = JSON.parse(
