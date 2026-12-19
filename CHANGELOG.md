@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.97
-updated: 2026-12-15
+version: 0.8.98
+updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,13 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.98 - 2026-12-19
+
+### Fixed
+
+- Test and checkpoint maintenance timeouts: import REPLTool directly, load client transport only after lightweight provider rejection, read checkpoint refs and metadata in one Git invocation (#549).
+- Teammate mailbox writers use jittered lock retries with a three-second bounded wait, avoiding synchronized polling under contention (#549).
 
 ## 0.8.97 - 2026-12-15
 
