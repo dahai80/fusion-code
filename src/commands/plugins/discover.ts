@@ -127,7 +127,7 @@ export async function discoverPlugins(
 	lines.push("");
 	lines.push(
 		chalk.dim(
-			"Install with the existing install command using the source shown. Use /plugins list to see installed.",
+			"Preview with /plugins preview <name>. Install with /plugins install <name> [--scope=user|project|local].",
 		),
 	);
 	return { type: "text", value: lines.join("\n") };
