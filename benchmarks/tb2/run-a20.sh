@@ -46,11 +46,27 @@ watcher_hit() {
     [ -s "$WATCH_FLAG" ]
 }
 
-REPO=${REPO:-/Users/dahai/fusion/.worktrees/fc-textrec}
-KEY=$(python3 -c "import json;print(json.load(open('$HOME/.fusion-mlx/settings.json'))['auth']['api_key'])")
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO=${REPO:-$(cd "$SCRIPT_DIR/../.." && pwd)}
+KEY=$(python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+key = os.environ.get("FUSION_ENGINE_KEY", "")
+if not key:
+    settings = json.loads((Path.home() / ".fusion-mlx/settings.json").read_text())
+    key = settings.get("api_key") or (settings.get("auth") or {}).get("api_key") or ""
+if not key:
+    raise SystemExit("fusion-mlx engine key is missing")
+print(key)
+PY
+)
 MODEL=${MODEL:-Qwen3.8-27B-4bit-mtp}
-MIRROR_ROOT=/tmp/tb2-a20
-SHELL_DIR=/tmp/tb2-shell
+A20_OUTPUT=${A20_OUTPUT:-$REPO/benchmarks/tb2/jobs}
+MIRROR_ROOT=${TB2_MIRROR_ROOT:-/tmp/tb2-a20}
+TB2_SOURCE_PATH=${TB2_SOURCE_PATH:-/tmp/tb2-inspect}
+TB2_SOURCE_REVISION=${TB2_SOURCE_REVISION:-2fd12b88aafdd04a52c298e3940bcb189f9766d6}
+SHELL_DIR=${TB2_SHELL_DIR:-/tmp/tb2-shell}
 ENGINE_URL=${ENGINE_URL:-http://localhost:11434}
 # Comma-separated subset override (spike-style single task debugging).
 TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-document-processor,gcode-to-text,kv-store-grpc,merge-diff-arc-agi-task,polyglot-c-py,pytorch-model-cli,raman-fitting,regex-log,reshard-c4-data,sqlite-db-truncate,sqlite-with-gcov,cancel-async-tasks,dna-assembly,llm-inference-batching-scheduler,protein-assembly,torch-pipeline-parallelism,torch-tensor-parallelism}
@@ -67,10 +83,20 @@ fi
 sleep 2
 "$HOME/.local/bin/fusion-code" --version
 
-if [ ! -d /tmp/tb2-inspect/fix-git ]; then
-    git clone --depth 1 --filter=blob:none \
-        https://github.com/laude-institute/terminal-bench-2 /tmp/tb2-inspect
+if [ ! -d "$TB2_SOURCE_PATH/.git" ]; then
+    git clone --filter=blob:none \
+        https://github.com/laude-institute/terminal-bench-2 "$TB2_SOURCE_PATH"
 fi
+git -C "$TB2_SOURCE_PATH" fetch --depth 1 origin "$TB2_SOURCE_REVISION"
+git -C "$TB2_SOURCE_PATH" checkout --detach "$TB2_SOURCE_REVISION"
+SOURCE_ACTUAL=$(git -C "$TB2_SOURCE_PATH" rev-parse HEAD)
+[ "$SOURCE_ACTUAL" = "$TB2_SOURCE_REVISION" ] || {
+    echo "[a20] source revision mismatch: $SOURCE_ACTUAL"
+    exit 1
+}
+echo "[a20] TB2 source revision: $SOURCE_ACTUAL"
+export FUSION_CODE_TB2_SOURCE_REVISION="$SOURCE_ACTUAL"
+export FUSION_CODE_TB2_MODEL="$MODEL"
 
 echo "[a20] task list: $TASKS" | tr ',' '\n' | sed 's/^/  /'
 start_watcher
@@ -80,19 +106,19 @@ IFS=',' read -ra LIST <<< "$TASKS"
 for TASK in "${LIST[@]}"; do
     TASKDIR="$MIRROR_ROOT/$TASK/task"
     REPO_PATH=$(python3 - "$TASK" <<'PY'
-import sys, re
+import sys, re, os
 from pathlib import Path
 task = sys.argv[1]
-dockerfile = Path('/tmp/tb2-inspect') / task / 'environment' / 'Dockerfile'
+dockerfile = Path(os.environ['TB2_SOURCE_PATH']) / task / 'environment' / 'Dockerfile'
 text = dockerfile.read_text(errors='replace') if dockerfile.exists() else ''
 matches = re.findall(r'^WORKDIR\s+(\S+)', text, re.MULTILINE)
 print(matches[-1] if matches else '/app')
 PY
 )
     IMAGE=$(python3 - "$TASK" <<'PY'
-import sys, re
+import sys, re, os
 from pathlib import Path
-toml = Path('/tmp/tb2-inspect') / sys.argv[1] / 'task.toml'
+toml = Path(os.environ['TB2_SOURCE_PATH']) / sys.argv[1] / 'task.toml'
 m = re.search(r'docker_image\s*=\s*"([^"]+)"', toml.read_text(errors='replace'))
 print(m.group(1) if m else '')
 PY
@@ -107,7 +133,7 @@ PY
         echo "[a20] $TASK: image pull took $(( $(date +%s) - T0 ))s (recorded separately)"
     fi
     rm -rf "$MIRROR_ROOT/$TASK" && mkdir -p "$MIRROR_ROOT/$TASK/mirror" "$TASKDIR"
-    cp -r "/tmp/tb2-inspect/$TASK/." "$TASKDIR/"
+    cp -r "$TB2_SOURCE_PATH/$TASK/." "$TASKDIR/"
     # Census finding: every TB2 task sets allow_internet=true (task level);
     # the frozen A20 tasks are fully local, so the agent never needs
     # egress. Default stays PUBLIC for official-TB2 parity; set
@@ -159,6 +185,7 @@ print(json.dumps([
     if harbor run -p "$TASKDIR" \
         --agent fusion_code_agent_external:FusionCodeExternal \
         --mounts "$MOUNTS" --n-concurrent 1 \
+        --jobs-dir "$A20_OUTPUT" \
         --verifier-timeout-multiplier 2; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
@@ -182,4 +209,4 @@ echo "[a20] complete: $(( ${#LIST[@]} - FAIL ))/${#LIST[@]} trials ran (failures
 if [ "$FOREIGN_TOTAL" -gt 0 ]; then
     echo "[a20] foreign requests observed during run: $FOREIGN_TOTAL (pin mode: informational only)"
 fi
-echo "[a20] collect scores: harbor view jobs  (jobs land in $REPO/benchmarks/tb2/jobs/)"
+echo "[a20] collect scores: harbor view jobs  (jobs land in $A20_OUTPUT)"

@@ -68,8 +68,10 @@ wall, record pull time separately from agent time.
 2. Binary serving: host a static server with the built `fusion-code`
    binary; set `FUSION_CODE_TB2_BINARY_URL`.
 3. Engine env: set `FUSION_CODE_TB2_ENGINE_URL` / `FUSION_CODE_TB2_ENGINE_KEY`
-   (key from `~/.fusion-mlx/settings.json auth.api_key`) and
-   `FUSION_CODE_TB2_MODEL`.
+   (the runner reads top-level `api_key`, then legacy `auth.api_key`, from
+   `~/.fusion-mlx/settings.json`) and `FUSION_CODE_TB2_MODEL`. The standing
+   quality-bar runner routes through gateway `http://127.0.0.1:11432/v1`
+   instead of calling the engine directly.
 4. Pick one task: start from the TB2 task list, choose a simple, explicitly
    non-network-restricted task. Record its task id here.
 5. Run: `harbor run --dataset terminal-bench@2.0 --agent fusion-code
@@ -86,6 +88,13 @@ wall, record pull time separately from agent time.
 ## A20 runner (run-a20.sh) notes
 
 - Sequential over the frozen list, single 27B engine, concurrency 1.
+- TB2 source is pinned to revision
+  `2fd12b88aafdd04a52c298e3940bcb189f9766d6`. `A20_OUTPUT` selects an
+  isolated Harbor jobs directory; the quality-bar runner also isolates the
+  source checkout and mirror under its candidate output directory.
+- Agent metadata records model, source revision, timeout and process exit
+  code. Usage parsing preserves that evidence. The quality collector
+  rejects nonzero process exits, stale results and duplicate trials.
 - Image + initial-workdir detection per task from `task.toml` and the
   Dockerfile `WORKDIR`. Image-pull wall time is recorded separately from
   agent wall time.

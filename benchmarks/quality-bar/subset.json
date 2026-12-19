@@ -1,0 +1,58 @@
+{
+    "schema_version": 1,
+    "suite": "fusion-code-quality-bar-v1",
+    "description": "Fixed representative coding subset for release-gate evidence. The same pinned subset, model, harness and budgets must be used for incumbent and candidate comparisons.",
+    "minimum_tasks": 30,
+    "sources": {
+        "harness-gain": {
+            "suite": "benchmarks/harness-gain/tasks.json",
+            "digest_algorithm": "sha256",
+            "command": "bun run benchmarks/harness-gain/run.ts --harness fusion-code --only <selected-ids> --out <result-dir>"
+        },
+        "tb2-a20": {
+            "suite": "benchmarks/tb2/README.md",
+            "tasks": "benchmarks/tb2/census-2026-11-30.json",
+            "revision": "2fd12b88aafdd04a52c298e3940bcb189f9766d6",
+            "repository": "https://github.com/laude-institute/terminal-bench-2",
+            "digest_algorithm": "sha256",
+            "command": "TASKS=<selected-ids> A20_STRICT=1 MODEL=<model> bash benchmarks/tb2/run-a20.sh"
+        }
+    },
+    "tasks": [
+        { "id": "T01", "source": "harness-gain", "difficulty": "easy", "kind": "edit" },
+        { "id": "T02", "source": "harness-gain", "difficulty": "easy", "kind": "create" },
+        { "id": "T03", "source": "harness-gain", "difficulty": "easy", "kind": "fix" },
+        { "id": "T04", "source": "harness-gain", "difficulty": "easy", "kind": "edit" },
+        { "id": "T05", "source": "harness-gain", "difficulty": "medium", "kind": "implement" },
+        { "id": "T06", "source": "harness-gain", "difficulty": "medium", "kind": "debug" },
+        { "id": "T07", "source": "harness-gain", "difficulty": "medium", "kind": "implement" },
+        { "id": "T08", "source": "harness-gain", "difficulty": "medium", "kind": "refactor" },
+        { "id": "T11", "source": "harness-gain", "difficulty": "medium", "kind": "search-edit" },
+        { "id": "T13", "source": "harness-gain", "difficulty": "hard", "kind": "debug" },
+        { "id": "T15", "source": "harness-gain", "difficulty": "hard", "kind": "multifile" },
+        { "id": "T16", "source": "harness-gain", "difficulty": "hard", "kind": "debug" },
+        { "id": "T17", "source": "harness-gain", "difficulty": "hard", "kind": "implement" },
+        { "id": "T19", "source": "harness-gain", "difficulty": "hard", "kind": "fix" },
+        { "id": "T20", "source": "harness-gain", "difficulty": "hard", "kind": "multifile" },
+        { "id": "code-from-image", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "count-dataset-tokens", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "dna-insert", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "financial-document-processor", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "gcode-to-text", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "kv-store-grpc", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "merge-diff-arc-agi-task", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "polyglot-c-py", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "pytorch-model-cli", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "raman-fitting", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "regex-log", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "reshard-c4-data", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "sqlite-db-truncate", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "sqlite-with-gcov", "source": "tb2-a20", "difficulty": "medium" },
+        { "id": "cancel-async-tasks", "source": "tb2-a20", "difficulty": "hard" },
+        { "id": "dna-assembly", "source": "tb2-a20", "difficulty": "hard" },
+        { "id": "llm-inference-batching-scheduler", "source": "tb2-a20", "difficulty": "hard" },
+        { "id": "protein-assembly", "source": "tb2-a20", "difficulty": "hard" },
+        { "id": "torch-pipeline-parallelism", "source": "tb2-a20", "difficulty": "hard" },
+        { "id": "torch-tensor-parallelism", "source": "tb2-a20", "difficulty": "hard" }
+    ]
+}

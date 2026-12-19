@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -8,16 +9,21 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadEngineKey } from "../../benchmarks/harness-gain/run.ts";
+import {
+	loadEngineKey,
+	runHarness,
+} from "../../benchmarks/harness-gain/run.ts";
 
 describe("harness engine configuration", () => {
 	let home: string;
 	let previousHome: string | undefined;
 	let previousKey: string | undefined;
+	let previousPath: string | undefined;
 
 	beforeEach(() => {
 		previousHome = process.env.HOME;
 		previousKey = process.env.FUSION_ENGINE_KEY;
+		previousPath = process.env.PATH;
 		home = mkdtempSync(join(tmpdir(), "harness-engine-settings-"));
 		process.env.HOME = home;
 		delete process.env.FUSION_ENGINE_KEY;
@@ -28,6 +34,8 @@ describe("harness engine configuration", () => {
 		else process.env.HOME = previousHome;
 		if (previousKey === undefined) delete process.env.FUSION_ENGINE_KEY;
 		else process.env.FUSION_ENGINE_KEY = previousKey;
+		if (previousPath === undefined) delete process.env.PATH;
+		else process.env.PATH = previousPath;
 		rmSync(home, { recursive: true, force: true });
 	});
 
@@ -61,6 +69,58 @@ describe("harness engine configuration", () => {
 		writeSettings({ api_key: "settings-engine-key" });
 		process.env.FUSION_ENGINE_KEY = "environment-engine-key";
 		expect(loadEngineKey()).toBe("environment-engine-key");
+	});
+
+	it("preserves a nonzero harness process exit", async () => {
+		const workdir = mkdtempSync(join(tmpdir(), "harness-exit-"));
+		try {
+			const bin = join(workdir, "bin");
+			mkdirSync(bin);
+			const opencode = join(bin, "opencode");
+			writeFileSync(opencode, "#!/bin/sh\nexit 7\n");
+			chmodSync(opencode, 0o755);
+			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
+			const run = await runHarness(
+				"opencode",
+				"ignored",
+				workdir,
+				2,
+				join(workdir, "task.log"),
+			);
+			expect(run.exitCode).toBe(7);
+		} finally {
+			rmSync(workdir, { recursive: true, force: true });
+		}
+	});
+
+	it("preserves stream model identity and execution outcome", async () => {
+		const workdir = mkdtempSync(join(tmpdir(), "harness-stream-"));
+		try {
+			const bin = join(workdir, "bin");
+			mkdirSync(bin);
+			const opencode = join(bin, "opencode");
+			writeFileSync(
+				opencode,
+				"#!/bin/sh\n" +
+					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"modelUsage\":{\"other-model\":{\"inputTokens\":100}}}'\n",
+			);
+			chmodSync(opencode, 0o755);
+			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
+			const run = await runHarness(
+				"opencode",
+				"ignored",
+				workdir,
+				2,
+				join(workdir, "task.log"),
+			);
+			expect(run.modelUsage).toEqual({ "other-model": { inputTokens: 100 } });
+			expect(run.executionOutcome).toEqual({
+				isError: true,
+				subtype: "error_max_turns",
+			});
+		} finally {
+			rmSync(workdir, { recursive: true, force: true });
+		}
 	});
 
 	it("pins auxiliary MLX clients to the selected benchmark model", () => {
