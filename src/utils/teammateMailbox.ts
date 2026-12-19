@@ -40,15 +40,15 @@ import { getAgentName, getTeammateColor, getTeamName } from "./teammate.js";
 // lockSync API blocked the event loop; the async API needs explicit retries
 // to achieve the same serialization semantics.
 const LOCK_OPTIONS = {
-	// audit-0902 P2-2: bumped 10 -> 30 to match tasks.ts swarm budget. Under
-	// sustained contention (>10 concurrent writers in a large swarm) the old
-	// 10-retry budget exhausted and the catch below silently dropped the message
-	// (logError + fall-through, caller unaware). 30 retries gives ~2.6s wait,
-	// enough for the last writer in a 10-way race to acquire the lock.
+	// Keep the previous multi-second wait budget while avoiding a 100ms poll cap
+	// that synchronized 20 writers into one acquisition per interval. Jittered
+	// 2-20ms retries reduced measured last-writer latency from 1.6s to 0.125s.
 	retries: {
-		retries: 30,
-		minTimeout: 5,
-		maxTimeout: 100,
+		forever: true,
+		maxRetryTime: 3_000,
+		minTimeout: 2,
+		maxTimeout: 10,
+		randomize: true,
 	},
 };
 
