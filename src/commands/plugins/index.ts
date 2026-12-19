@@ -4,6 +4,11 @@ import type { Command, LocalCommandCall } from "../../types/command.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { loadInstalledPluginsV2 } from "../../utils/plugins/installedPluginsManager.js";
 import { discoverPlugins, parseDiscoverArgs } from "./discover.js";
+import {
+	installRegistryPlugin,
+	parseRegistryInstallArgs,
+	previewRegistryPlugin,
+} from "./registry.js";
 
 const call: LocalCommandCall = async (args, _context) => {
 	try {
@@ -13,7 +18,13 @@ const call: LocalCommandCall = async (args, _context) => {
 		}
 		if (trimmed === "preview" || trimmed.startsWith("preview ")) {
 			const pluginName = trimmed.replace(/^preview\s+/, "").trim();
-			return previewPlugin(pluginName);
+			return await previewPlugin(pluginName);
+		}
+		if (trimmed === "install" || trimmed.startsWith("install ")) {
+			const { name, scope } = parseRegistryInstallArgs(
+				trimmed.replace(/^install\s*/, ""),
+			);
+			return await installRegistryPlugin(name, scope);
 		}
 		if (trimmed === "discover" || trimmed.startsWith("discover ")) {
 			const opts = parseDiscoverArgs(
@@ -100,7 +111,9 @@ function listPlugins(): { type: "text"; value: string } {
 	return { type: "text", value: lines.join("\n") };
 }
 
-function previewPlugin(name: string): { type: "text"; value: string } {
+async function previewPlugin(
+	name: string,
+): Promise<{ type: "text"; value: string }> {
 	if (!name) {
 		return {
 			type: "text",
@@ -163,10 +176,7 @@ function previewPlugin(name: string): { type: "text"; value: string } {
 		}
 	}
 
-	return {
-		type: "text",
-		value: `Plugin "${name}" not found. Use /plugins to list available plugins.`,
-	};
+	return previewRegistryPlugin(name);
 }
 
 const plugins = {

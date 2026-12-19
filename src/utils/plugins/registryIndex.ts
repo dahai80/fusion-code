@@ -26,17 +26,14 @@ export const RegistryEntrySchema = z.object({
 	category: z
 		.enum(["official", "community", "integration", "model", "other"])
 		.optional(),
-	source: z
-		.object({
-			type: z.enum(["git", "github", "archive", "directory"]),
-			url: z.string().optional(),
-			repo: z.string().optional(),
-			ref: z.string().optional(),
-			path: z.string().optional(),
-		})
-		.passthrough(),
+	source: z.unknown(),
 	sha256: z.string().optional(),
 	builtin: z.boolean().optional(),
+	// Declared surface — preview-only (registry declarations are untrusted;
+	// install verifies the downloaded manifest instead of trusting these).
+	commands: z.array(z.string()).optional(),
+	agents: z.array(z.string()).optional(),
+	mcpServers: z.array(z.string()).optional(),
 });
 
 export const RegistryIndexSchema = z.object({
@@ -105,7 +102,7 @@ export function defaultRegistryUrl(): string {
 	}
 	return (
 		override ??
-		"https://raw.githubusercontent.com/dahai80/fusion-plugins-official/main/registry.json"
+		"https://raw.githubusercontent.com/dahai80/fusion-plugins-ecosystem/main/registry/registry.json"
 	);
 }
 
@@ -149,6 +146,48 @@ async function writeCache(index: RegistryIndex): Promise<void> {
 	} catch (err) {
 		logForDebugging(`[registry] cache write failed: ${(err as Error).message}`);
 	}
+}
+
+export async function fetchRegistryIndexForInstall(
+	url: string = defaultRegistryUrl(),
+): Promise<RegistryIndex> {
+	const cached = await readCache();
+	if (isOffline()) {
+		if (cached) return cached;
+		throw new Error(
+			"Registry installation is unavailable offline without a valid cached registry",
+		);
+	}
+	let remoteError: Error;
+	try {
+		const res = await axios.get(url, {
+			timeout: 10_000,
+			responseType: "json",
+			maxContentLength: 50_000_000,
+			maxBodyLength: 50_000_000,
+		});
+		const parsed = RegistryIndexSchema.safeParse(res.data);
+		if (!parsed.success) {
+			throw new Error(`Invalid registry data: ${parsed.error.message}`);
+		}
+		await writeCache(parsed.data);
+		logForDebugging(
+			`[registry] install fetched ${parsed.data.plugins.length} entries from ${url}`,
+		);
+		return parsed.data;
+	} catch (err) {
+		remoteError = err as Error;
+		logForDebugging(`[registry] install fetch failed: ${remoteError.message}`);
+	}
+	if (cached) {
+		logForDebugging(
+			"[registry] install using valid cached index after fetch failure",
+		);
+		return cached;
+	}
+	throw new Error(
+		`Unable to load registry for installation: ${remoteError.message}`,
+	);
 }
 
 // Fetch the registry index. Returns cached copy when fresh or offline; fetches

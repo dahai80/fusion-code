@@ -633,11 +633,40 @@ export async function marketplaceUpdateHandler(
 	}
 }
 
+// plugin discover (explicit registry access for scripts)
+export async function pluginDiscoverHandler(query = ""): Promise<void> {
+	try {
+		const { discoverPlugins } = await import(
+			"../../commands/plugins/discover.js"
+		);
+		const result = await discoverPlugins({ query, source: "all" });
+		cliOk(result.value);
+	} catch (error) {
+		handleMarketplaceError(error, "discover plugins");
+	}
+}
+
+// plugin preview (registry metadata only, no payload installation)
+export async function pluginPreviewHandler(plugin: string): Promise<void> {
+	try {
+		const { previewRegistryPlugin } = await import(
+			"../../commands/plugins/registry.js"
+		);
+		const result = await previewRegistryPlugin(plugin);
+		cliOk(result.value);
+	} catch (error) {
+		handleMarketplaceError(error, `preview plugin ${plugin}`);
+	}
+}
+
 // plugin install (lines 5690–5721)
 export async function pluginInstallHandler(
 	plugin: string,
-	options: { scope?: string; cowork?: boolean },
+	options: { scope?: string; cowork?: boolean; registry?: boolean },
 ): Promise<void> {
+	if (options.registry && options.cowork) {
+		cliError("--cowork cannot be combined with --registry");
+	}
 	if (options.cowork) setUseCoworkPlugins(true);
 	const scope = options.scope || "user";
 	if (options.cowork && scope !== "user") {
@@ -665,6 +694,21 @@ export async function pluginInstallHandler(
 		}),
 		scope: scope as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	});
+
+	if (options.registry) {
+		try {
+			const { installRegistryPlugin } = await import(
+				"../../commands/plugins/registry.js"
+			);
+			const result = await installRegistryPlugin(
+				plugin,
+				scope as "user" | "project" | "local",
+			);
+			cliOk(result.value);
+		} catch (error) {
+			handleMarketplaceError(error, `install registry plugin ${plugin}`);
+		}
+	}
 
 	await installPlugin(plugin, scope as "user" | "project" | "local");
 }

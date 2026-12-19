@@ -579,7 +579,7 @@ JS workflows use `agent()`, `phase()`, `pipeline()`, and `parallel()` directly (
 | `/tui` | Toggle flicker-free fullscreen rendering (`/tui on\|off`) |
 | `/dataviz` | Generate terminal data visualizations (bar charts, sparklines, tables) |
 | `/recap` | Show a recap of the current session (useful when returning after a break) |
-| `/plugins` | List installed plugins with scope, version, and install date |
+| `/plugins` | List installed plugins; `/plugins discover`/`preview`/`install <name>` for the pinned official registry |
 | `/less-permission-prompts` | Suggest allow rules for read-only tools; `--apply` to persist |
 | `/screen-reader` (`/ax`) | Toggle screen reader mode (disable animations, plain text status) |
 | `/memory-search` | Search saved memories and project context files |

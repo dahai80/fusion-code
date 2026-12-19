@@ -62,6 +62,26 @@ export function registerPluginCommands(program: CommanderCommand): void {
 			},
 		);
 
+	// Plugin registry discovery and metadata preview
+	pluginCmd
+		.command("discover [query]")
+		.description("Discover plugins from the official registry")
+		.action(async (query = "") => {
+			const { pluginDiscoverHandler } = await import(
+				"../cli/handlers/plugins.js"
+			);
+			await pluginDiscoverHandler(query);
+		});
+	pluginCmd
+		.command("preview <plugin>")
+		.description("Preview an official registry plugin without installing it")
+		.action(async (plugin: string) => {
+			const { pluginPreviewHandler } = await import(
+				"../cli/handlers/plugins.js"
+			);
+			await pluginPreviewHandler(plugin);
+		});
+
 	// Marketplace subcommands
 	const marketplaceCmd = pluginCmd
 		.command("marketplace")
@@ -155,6 +175,10 @@ export function registerPluginCommands(program: CommanderCommand): void {
 			"Installation scope: user, project, or local",
 			"user",
 		)
+		.option(
+			"--registry",
+			"Install by name from the official pinned plugin registry",
+		)
 		.addOption(coworkOption())
 		.action(
 			async (
@@ -162,6 +186,7 @@ export function registerPluginCommands(program: CommanderCommand): void {
 				options: {
 					scope?: string;
 					cowork?: boolean;
+					registry?: boolean;
 				},
 			) => {
 				const { pluginInstallHandler } = await import(

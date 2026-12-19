@@ -73,8 +73,9 @@ function entryMatchesSource(
 	if (source === "official")
 		return entry.category === "official" || entry.builtin === true;
 	if (source === "community") return entry.category === "community";
-	// git/archive → match the per-entry install source type.
-	return entry.source?.type === source;
+	const entrySource = entry.source;
+	if (!entrySource || typeof entrySource !== "object") return false;
+	return (entrySource as { type?: unknown }).type === source;
 }
 
 function entryMatchesQuery(entry: RegistryEntry, query: string): boolean {
@@ -126,7 +127,7 @@ export async function discoverPlugins(
 	lines.push("");
 	lines.push(
 		chalk.dim(
-			"Install with the existing install command using the source shown. Use /plugins list to see installed.",
+			"Preview with /plugins preview <name>. Install with /plugins install <name> [--scope=user|project|local].",
 		),
 	);
 	return { type: "text", value: lines.join("\n") };
