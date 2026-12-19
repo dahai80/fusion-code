@@ -172,15 +172,17 @@ export async function fetchRegistryIndexForInstall(
 		return parsed.data;
 	} catch (err) {
 		remoteError = err as Error;
-		logForDebugging(
-			`[registry] install fetch failed: ${remoteError.message}`,
-		);
+		logForDebugging(`[registry] install fetch failed: ${remoteError.message}`);
 	}
 	if (cached) {
-		logForDebugging("[registry] install using valid cached index after fetch failure");
+		logForDebugging(
+			"[registry] install using valid cached index after fetch failure",
+		);
 		return cached;
 	}
-	throw new Error(`Unable to load registry for installation: ${remoteError.message}`);
+	throw new Error(
+		`Unable to load registry for installation: ${remoteError.message}`,
+	);
 }
 
 // Fetch the registry index. Returns cached copy when fresh or offline; fetches
