@@ -92,6 +92,21 @@ function validatedSource(entry: RegistryEntry): PluginSource {
 		};
 	}
 
+	if (
+		source.type === "git-subdir" &&
+		typeof source.sha === "string" &&
+		FULL_GIT_SHA.test(source.sha) &&
+		typeof source.path === "string" &&
+		source.path.length > 0
+	) {
+		return {
+			source: "git-subdir",
+			url: source.url as string,
+			path: source.path,
+			sha: source.sha,
+		};
+	}
+
 	if (source.type === "archive") {
 		if (
 			typeof source.sha256 !== "string" ||

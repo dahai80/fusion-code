@@ -94,6 +94,27 @@ describe("registry install source validation", () => {
 			sha: GIT_SHA,
 		});
 
+		const gitSubdirEntry = resolveRegistryEntry(
+			indexWith([
+				{
+					name: "subdir-fixture",
+					source: {
+						type: "git-subdir",
+						url: "dahai80/fusion-plugins-ecosystem",
+						path: "registry/plugins/registry-smoke",
+						sha: GIT_SHA,
+					},
+				},
+			]),
+			"subdir-fixture",
+		);
+		expect(toRegistryMarketplaceEntry(gitSubdirEntry).source).toEqual({
+			source: "git-subdir",
+			url: "dahai80/fusion-plugins-ecosystem",
+			path: "registry/plugins/registry-smoke",
+			sha: GIT_SHA,
+		});
+
 		const archiveEntry = resolveRegistryEntry(
 			indexWith([
 				{

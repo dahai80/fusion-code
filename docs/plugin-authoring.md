@@ -139,11 +139,12 @@ Behavior:
 
 - **sha256 present**: downloaded bytes verified with a constant-time compare;
   mismatch → throw, archive is not extracted.
-- **sha256 absent** (default, fail-open): skipped with a debug log. Accepted
-  during the compat window — the download still trusts HTTPS transport.
-- **`FUSION_CODE_PLUGIN_SHA256_STRICT=1`**: a missing sha256 itself throws
-  (fail-visible), forcing supply-chain pinning. Set this in CI / hardened
-  environments to block unpinned archive sources entirely.
+- **sha256 absent** (default, fail-closed): the install throws with
+  "integrity pinning required by default". Unpinned archives are refused.
+- **`FUSION_CODE_PLUGIN_SHA256_LENIENT=1`**: opt back into the legacy
+  fail-open behavior (missing sha256 skips verification with a debug log).
+  Intended only for trusted internal registries during migration; do not set
+  it in CI or hardened environments.
 
 sha256 must be lowercase hex, exactly 64 chars.
 
@@ -184,34 +185,61 @@ marketplace-only fields, path-traversal in referenced files, and
 
 ## Submitting to the registry
 
-The official registry (`fusion-plugins-official`) is a `registry.json` index
-of curated plugins. Each entry mirrors the install source + metadata:
+The official registry (`dahai80/fusion-plugins-ecosystem`) is a
+`registry/registry.json` index of curated plugins. Each entry mirrors the
+install source + metadata:
 
 ```json
 {
   "schemaVersion": 0,
-  "updated": "2026-08-27T00:00:00Z",
   "plugins": [
     {
       "name": "my-plugin",
       "version": "1.0.0",
       "description": "Does useful thing X",
-      "category": "official",
-      "source": { "type": "github", "repo": "you/my-plugin", "sha": "a1b2c3d..." },
-      "sha256": "9f86d081..."
+      "source": {
+        "type": "git-subdir",
+        "url": "dahai80/fusion-plugins-ecosystem",
+        "path": "registry/plugins/my-plugin",
+        "sha": "a1b2c3d4e5f67890123456789abcdef012345678"
+      }
     }
   ]
 }
 ```
 
-Users discover it via:
+Users discover and install it via:
 
 ```bash
-fusion-code plugins discover
-fusion-code plugins discover build         # filter by query
+fusion-code plugins discover [query]      # list / filter registry entries
+fusion-code plugins preview my-plugin     # metadata + pin, no installation
+fusion-code plugins install my-plugin --registry [--scope=user|project|local]
 ```
 
-To submit a plugin to the official registry, open a PR on the
-`fusion-plugins-official` repo adding your entry to `registry.json`. Pin both
-`sha` (git) or `sha256` (archive) so installs are reproducible and
-tamper-evident.
+Inside a session, the same flows exist as `/plugins discover`,
+`/plugins preview <name>`, and `/plugins install <name>`.
+
+### Immutable pins are mandatory at install time
+
+Explicit registry installs validate the source before anything is
+downloaded. `git`, `github`, and `git-subdir` sources require `sha` to be a
+full 40-character lowercase commit SHA; `archive` sources require their own
+`source.sha256` (64-character lowercase hex) — a top-level registry
+`sha256` is never accepted as a substitute. Unpinned or under-pinned
+entries are refused with exit code 1 and nothing is installed.
+
+Discovery remains best-effort: when the registry is unreachable, `discover`
+falls back to a stale cached copy (or an empty list offline via
+`FUSION_OFFLINE=1`), but explicit `install`/`preview` fail visibly instead
+of installing from unverified data. Valid cached registry data is reused
+for installs when the remote fetch fails.
+
+### Trust boundary
+
+Registry entries declare commands, agents, and MCP servers, but those
+declarations are untrusted hints — preview labels them as such. The
+downloaded manifest is validated when the plugin is loaded in a fresh
+process. The pins above guarantee byte integrity (what you install is what
+the registry author pinned); they are not publisher signatures — any
+committer to the registry repo can re-pin a plugin to new bytes. Review the
+pinned source in `preview` before installing plugins you do not control.

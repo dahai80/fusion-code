@@ -1,3 +1,20 @@
+---
+doc_id: fusion-code/platform/plugin-registry-install
+product: fusion-code
+class: platform
+entry: developer
+doc_type: guide
+title: Plugin registry install
+audience: [developer]
+status: stable
+version: 1.0.0
+updated: 2026-12-19
+owner: "@dahai"
+source_of_truth:
+  - docs/superpowers/plans/2026-12-19-plugin-registry-install.md
+---
+
+
 # Plugin Registry Install Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

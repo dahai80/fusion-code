@@ -484,7 +484,7 @@ JS 工作流直接使用 `agent()`、`phase()`、`pipeline()` 和 `parallel()`�
 | `/tui` | 切换无闪烁全屏渲染 |
 | `/dataviz` | 生成终端数据可视化（柱状图、迷你图、表格） |
 | `/recap` | 显示当前会话回顾 |
-| `/plugins` | 列出已安装插件 |
+| `/plugins` | 列出已安装插件；`/plugins discover`/`preview`/`install <name>` 用于官方固定 pin 注册表 |
 | `/screen-reader`（`/ax`） | 切换屏幕阅读器模式 |
 | `/memory-search` | 搜索已保存记忆和项目上下文文件 |
 | `/history-search` | 搜索对话记录，带隐私脱敏 |

@@ -14,7 +14,8 @@ import {
 	logEvent,
 } from "../../services/analytics/index.js";
 import { getCwd } from "../cwd.js";
-import { toError } from "../errors.js";
+import { logForDebugging } from "../debug.js";
+import { errorMessage, toError } from "../errors.js";
 import { getFsImplementation } from "../fsOperations.js";
 import { logError } from "../log.js";
 import {
@@ -392,6 +393,12 @@ export async function installResolvedPlugin({
 	}
 	if (marketplaceInstallLocation) {
 		depInfo.set(pluginId, { entry, marketplaceInstallLocation });
+	} else if (!isLocalPluginSource(entry.source)) {
+		// Registry/direct installs have no marketplace checkout. Remote sources
+		// materialize from entry.source alone, so seed the root with an empty
+		// location — without this, the materialize loop's `if (!info) continue`
+		// skips the root and the user sees success while nothing is cached.
+		depInfo.set(pluginId, { entry, marketplaceInstallLocation: "" });
 	}
 
 	const rootMarketplace = parsePluginIdentifier(pluginId).marketplace;
@@ -442,11 +449,13 @@ export async function installResolvedPlugin({
 	}
 
 	// ── ACTION: write entire closure to settings in one call ──
+	const previousEnabled =
+		getSettingsForSource(settingSource)?.enabledPlugins ?? {};
 	const closureEnabled: Record<string, true> = {};
 	for (const id of resolution.closure) closureEnabled[id] = true;
 	const { error } = updateSettingsForSource(settingSource, {
 		enabledPlugins: {
-			...getSettingsForSource(settingSource)?.enabledPlugins,
+			...previousEnabled,
 			...closureEnabled,
 		},
 	});
@@ -460,32 +469,56 @@ export async function installResolvedPlugin({
 
 	// ── Materialize: cache each closure member ──
 	const projectPath = scope !== "user" ? getCwd() : undefined;
-	for (const id of resolution.closure) {
-		let info = depInfo.get(id);
-		// Root wasn't pre-seeded (caller didn't pass marketplaceInstallLocation
-		// for a non-local source). Fetch now; it's needed for the cache write.
-		if (!info && id === pluginId) {
-			const mktLocation = (await getPluginById(id))?.marketplaceInstallLocation;
-			if (mktLocation)
-				info = { entry, marketplaceInstallLocation: mktLocation };
-		}
-		if (!info) continue;
+	try {
+		for (const id of resolution.closure) {
+			let info = depInfo.get(id);
+			// Root wasn't pre-seeded (caller didn't pass marketplaceInstallLocation
+			// for a non-local source). Fetch now; it's needed for the cache write.
+			if (!info && id === pluginId) {
+				const mktLocation =
+					(await getPluginById(id))?.marketplaceInstallLocation;
+				if (mktLocation)
+					info = { entry, marketplaceInstallLocation: mktLocation };
+			}
+			if (!info) continue;
 
-		let localSourcePath: string | undefined;
-		const { source } = info.entry;
-		if (isLocalPluginSource(source)) {
-			localSourcePath = validatePathWithinBase(
-				info.marketplaceInstallLocation,
-				source,
+			let localSourcePath: string | undefined;
+			const { source } = info.entry;
+			if (isLocalPluginSource(source)) {
+				localSourcePath = validatePathWithinBase(
+					info.marketplaceInstallLocation,
+					source,
+				);
+			}
+			await cacheAndRegisterPlugin(
+				id,
+				info.entry,
+				scope,
+				projectPath,
+				localSourcePath,
 			);
 		}
-		await cacheAndRegisterPlugin(
-			id,
-			info.entry,
-			scope,
-			projectPath,
-			localSourcePath,
+	} catch (err) {
+		// Atomicity: a materialization failure must not leave an enabled but
+		// unusable plugin behind. Restore exactly the pre-install enabled map —
+		// entries this operation added disappear, pre-existing state is kept —
+		// then rethrow so callers never report success. The settings merge
+		// treats an explicit undefined value as deletion; entries absent from
+		// both maps would otherwise survive the merge.
+		const rollbackEnabled: Record<string, boolean | undefined> = {
+			...previousEnabled,
+		};
+		for (const id of resolution.closure) {
+			if (!(id in previousEnabled)) rollbackEnabled[id] = undefined;
+		}
+		updateSettingsForSource(settingSource, {
+			enabledPlugins: rollbackEnabled,
+		});
+		clearAllCaches();
+		logForDebugging(
+			`[plugins] install rollback for ${pluginId}: settings restored after materialization failure: ${errorMessage(err)}`,
 		);
+		throw err;
 	}
 
 	clearAllCaches();
