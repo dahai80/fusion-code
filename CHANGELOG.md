@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.99
+version: 0.8.100
 updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,17 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.100 - 2026-12-19
+
+### Added
+
+- **Integrity-pinned direct registry plugin installation (#531 P2 item 1)**: `plugin discover [query]` and `plugin preview <name>` commands; `plugin install <name> --registry [--scope=user|project|local]` installs from the official registry with mandatory immutable pins — git/github/git-subdir sources require a full 40-char commit SHA, archive sources require a canonical `source.sha256` (a top-level registry sha256 never substitutes). Discovery is loose best-effort with stale-cache fallback; explicit install is strict fail-visible with no fallback to an empty result. Preview labels registry declarations as untrusted; install validates the downloaded manifest rather than trusting registry metadata.
+
+### Fixed
+
+- Remote-source plugin roots were never seeded into the dependency map during install, causing silent no-op success for registry/direct installs.
+- Plugin settings are now rolled back when plugin materialization fails mid-closure, so a failed install leaves no enabled-but-missing entries.
 
 ## 0.8.99 - 2026-12-19
 
