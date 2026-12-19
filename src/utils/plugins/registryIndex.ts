@@ -26,15 +26,7 @@ export const RegistryEntrySchema = z.object({
 	category: z
 		.enum(["official", "community", "integration", "model", "other"])
 		.optional(),
-	source: z
-		.object({
-			type: z.enum(["git", "github", "archive", "directory"]),
-			url: z.string().optional(),
-			repo: z.string().optional(),
-			ref: z.string().optional(),
-			path: z.string().optional(),
-		})
-		.passthrough(),
+	source: z.unknown(),
 	sha256: z.string().optional(),
 	builtin: z.boolean().optional(),
 });
@@ -105,7 +97,7 @@ export function defaultRegistryUrl(): string {
 	}
 	return (
 		override ??
-		"https://raw.githubusercontent.com/dahai80/fusion-plugins-official/main/registry.json"
+		"https://raw.githubusercontent.com/dahai80/fusion-plugins-ecosystem/main/registry/registry.json"
 	);
 }
 

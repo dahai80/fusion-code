@@ -11,7 +11,9 @@ describe("defaultRegistryUrl (P0-3 supply-chain)", () => {
 	it("returns the official https registry when no override", () => {
 		delete process.env.FUSION_CODE_PLUGIN_REGISTRY_URL;
 		const url = defaultRegistryUrl();
-		expect(url.startsWith("https://")).toBe(true);
+		expect(url).toBe(
+			"https://raw.githubusercontent.com/dahai80/fusion-plugins-ecosystem/main/registry/registry.json",
+		);
 	});
 
 	it("accepts an https override", () => {
