@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.98
+version: 0.8.99
 updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,18 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.99 - 2026-12-19
+
+### Added
+
+- Standing quality-bar setup (#550): a SHA256-pinned 35-task coding subset, exact evaluator commands, independent result schema, fail-closed collection and same-ruler comparisons with paired intervals.
+- Quality-bar contract tests run in CI; synthetic tests do not claim a live model-quality baseline.
+
+### Fixed
+
+- TB2 and harness-gain evidence now records process exits, exact stream model identity, execution outcomes and isolated source/output identity. Contradictory, stale, partial or malformed evidence fails closed (#550).
+- Engine-recovery and branch retries preserve initial artifacts and aggregate their wall time, tokens and retry provenance (#550).
 
 ## 0.8.98 - 2026-12-19
 
