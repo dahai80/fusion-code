@@ -634,9 +634,7 @@ export async function marketplaceUpdateHandler(
 }
 
 // plugin discover (explicit registry access for scripts)
-export async function pluginDiscoverHandler(
-	query = "",
-): Promise<void> {
+export async function pluginDiscoverHandler(query = ""): Promise<void> {
 	try {
 		const { discoverPlugins } = await import(
 			"../../commands/plugins/discover.js"

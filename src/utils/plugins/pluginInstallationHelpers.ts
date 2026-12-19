@@ -475,8 +475,8 @@ export async function installResolvedPlugin({
 			// Root wasn't pre-seeded (caller didn't pass marketplaceInstallLocation
 			// for a non-local source). Fetch now; it's needed for the cache write.
 			if (!info && id === pluginId) {
-				const mktLocation =
-					(await getPluginById(id))?.marketplaceInstallLocation;
+				const mktLocation = (await getPluginById(id))
+					?.marketplaceInstallLocation;
 				if (mktLocation)
 					info = { entry, marketplaceInstallLocation: mktLocation };
 			}
@@ -505,9 +505,10 @@ export async function installResolvedPlugin({
 		// then rethrow so callers never report success. The settings merge
 		// treats an explicit undefined value as deletion; entries absent from
 		// both maps would otherwise survive the merge.
-		const rollbackEnabled: Record<string, boolean | undefined> = {
-			...previousEnabled,
-		};
+		const rollbackEnabled = { ...previousEnabled } as Record<
+			string,
+			boolean | undefined
+		>;
 		for (const id of resolution.closure) {
 			if (!(id in previousEnabled)) rollbackEnabled[id] = undefined;
 		}

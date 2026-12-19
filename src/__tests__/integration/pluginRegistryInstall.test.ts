@@ -68,8 +68,7 @@ function serveRegistry(entries: unknown[]): void {
 		port: 0,
 		fetch: () => Response.json({ schemaVersion: 0, plugins: entries }),
 	});
-	process.env.FUSION_CODE_PLUGIN_REGISTRY_URL =
-		`http://127.0.0.1:${server.port}/registry.json`;
+	process.env.FUSION_CODE_PLUGIN_REGISTRY_URL = `http://127.0.0.1:${server.port}/registry.json`;
 }
 
 const pinnedArchiveEntry = (sha256: string) => ({
@@ -119,9 +118,9 @@ afterEach(async () => {
 	await rm(pluginCacheDir, { recursive: true, force: true });
 });
 
-const {
-	installRegistryPlugin,
-} = await import("../../commands/plugins/registry.js");
+const { installRegistryPlugin } = await import(
+	"../../commands/plugins/registry.js"
+);
 const { loadInstalledPluginsV2, clearInstalledPluginsCache } = await import(
 	"../../utils/plugins/installedPluginsManager.js"
 );
