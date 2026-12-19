@@ -72,6 +72,9 @@ jobs:
                     src/types/sessionBookmark.ts \
                     src/tools/ScheduleWakeupTool/
 
+            - name: Quality-bar contract tests
+              run: python3 -I -m unittest discover -s benchmarks/quality-bar/tests -v
+
             - name: Build
               run: bun run build
 

@@ -97,6 +97,9 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_MODEL": os.environ.get(
                 "FUSION_CODE_TB2_MODEL", "Qwen3.8-27B-4bit-mtp"
             ),
+            "FUSION_MLX_MODEL": os.environ.get(
+                "FUSION_CODE_TB2_MODEL", "Qwen3.8-27B-4bit-mtp"
+            ),
             "FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
             "TMPDIR": str(shell_dir),
@@ -176,6 +179,11 @@ class FusionCodeExternal(BaseAgent):
     async def run(
         self, instruction: str, environment: BaseEnvironment, context: AgentContext
     ) -> None:
+        context.metadata = {
+            **(context.metadata or {}),
+            "model": self.model_name,
+            "source_revision": os.environ.get("FUSION_CODE_TB2_SOURCE_REVISION", ""),
+        }
         cid = await self._resolve_container(environment)
         shell_dir = Path(
             os.environ.get("FUSION_CODE_TB2_SHELL_DIR", "/tmp/tb2-shell")
@@ -216,6 +224,8 @@ class FusionCodeExternal(BaseAgent):
                 # TB2 tasks are throwaway containers with no network egress
                 # from the agent; same rationale as harness-gain run.ts:451.
                 "--dangerously-skip-permissions",
+                "--max-turns",
+                os.environ.get("FUSION_CODE_TB2_MAX_TURNS", "12"),
                 "-p",
                 cwd=str(mirror),
                 env=env,
@@ -269,6 +279,11 @@ class FusionCodeExternal(BaseAgent):
             logger.error(
                 "fusion-code exited with code %s; see %s", proc.returncode, log_path
             )
+        context.metadata = {
+            **(context.metadata or {}),
+            "timed_out": elapsed >= own_timeout,
+            "process_exit_code": proc.returncode,
+        }
         if aborted_early:
             context.metadata = {
                 **(context.metadata or {}),
@@ -397,6 +412,7 @@ class FusionCodeExternal(BaseAgent):
                 duration_ms = event.get("duration_ms")
                 if num_turns and duration_ms:
                     context.metadata = {
+                        **(context.metadata or {}),
                         "num_turns": num_turns,
                         "duration_s": round(duration_ms / 1000, 1),
                         "seconds_per_turn": round(

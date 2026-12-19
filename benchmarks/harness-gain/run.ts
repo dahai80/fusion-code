@@ -30,7 +30,6 @@ import { verify } from "./verify.js";
 
 export { verify };
 
-
 const execFileAsync = promisify(execFile);
 
 const logger = {
@@ -225,8 +224,10 @@ const FIXTURES: Record<string, () => Fixture> = {
 				"def fetch_data(url):\n    return {'url': url, 'ok': True}\n",
 			"utils/net.py":
 				"# legacy module kept for backwards compatibility\nfrom utils.http import fetch_data\n",
-			"client.py": "from utils.net import fetch_data\n\ndef run():\n    return fetch_data('http://example.com')\n",
-			"worker.py": "from utils.net import fetch_data\n\ndef work():\n    return fetch_data('http://worker.local')\n",
+			"client.py":
+				"from utils.net import fetch_data\n\ndef run():\n    return fetch_data('http://example.com')\n",
+			"worker.py":
+				"from utils.net import fetch_data\n\ndef work():\n    return fetch_data('http://worker.local')\n",
 			"tests/test_http.py":
 				"from utils.http import fetch_data\nfrom client import run\nfrom worker import work\n\ndef test_fetch():\n    assert fetch_data('u')['ok'] is True\n\ndef test_client():\n    assert run()['url'] == 'http://example.com'\n\ndef test_worker():\n    assert work()['url'] == 'http://worker.local'\n",
 		},
@@ -280,12 +281,37 @@ interface HarnessRun {
 	// anchoring: quality must be reported with cost, SWE-Lancer style)
 	tokensIn: number;
 	tokensOut: number;
+	modelUsage: Record<string, unknown>;
+	executionOutcome?: { isError: boolean; subtype: string };
 }
 
 // matches `Name({file_path: ...})` python-call style, `call_<id>{json}`,
 // and the `<tools>{...}</tools>` wrapper format
 const TOOL_TEXT_RE =
 	/(^|\n)\s*[A-Z][A-Za-z_]*\(\{[^{]*\}\)|call_[0-9a-f]{6,}\{|<tools>\{/g;
+
+function streamExecutionEvidence(output: string): {
+	modelUsage: Record<string, unknown>;
+	executionOutcome?: { isError: boolean; subtype: string };
+} {
+	for (const line of output.split("\n").reverse()) {
+		if (!line) continue;
+		try {
+			const event = JSON.parse(line);
+			if (event.type !== "result" || typeof event.is_error !== "boolean") {
+				continue;
+			}
+			return {
+				modelUsage: event.modelUsage ?? {},
+				executionOutcome: {
+					isError: event.is_error,
+					subtype: event.subtype ?? "unknown",
+				},
+			};
+		} catch {}
+	}
+	return { modelUsage: {} };
+}
 
 function countToolShapedText(stdout: string): number {
 	const hits = stdout.match(TOOL_TEXT_RE);
@@ -370,38 +396,38 @@ function countToolShapedTextFromTranscript(path: string): number {
 // snapshot logs a warning and never fails the run. Module-level: called
 // from both runHarness (DRA) and the main loop (timeout snapshots).
 function snapshotWorkdir(cwd: string, outPath: string): void {
-    try {
-        Bun.spawnSync(["tar", "-cf", outPath, "-C", cwd, "."]);
-    } catch (e) {
-        console.log(`[WARN] workdir snapshot failed: ${e}`);
-    }
+	try {
+		Bun.spawnSync(["tar", "-cf", outPath, "-C", cwd, "."]);
+	} catch (e) {
+		console.log(`[WARN] workdir snapshot failed: ${e}`);
+	}
 }
 
 // Sum input/output tokens from the session transcript's assistant usage
 // blocks. Best-effort: unreadable or missing usage fields count as zero.
 function sumTokensFromTranscript(path: string): {
-    tokensIn: number;
-    tokensOut: number;
+	tokensIn: number;
+	tokensOut: number;
 } {
-    try {
-        let tokensIn = 0;
-        let tokensOut = 0;
-        for (const line of readFileSync(path, "utf8").split("\n")) {
-            if (!line) continue;
-            const entry = JSON.parse(line) as {
-                type?: string;
-                message?: { usage?: { input_tokens?: number; output_tokens?: number } };
-            };
-            if (entry.type !== "assistant") continue;
-            const u = entry.message?.usage;
-            if (!u) continue;
-            tokensIn += u.input_tokens ?? 0;
-            tokensOut += u.output_tokens ?? 0;
-        }
-        return { tokensIn, tokensOut };
-    } catch {
-        return { tokensIn: 0, tokensOut: 0 };
-    }
+	try {
+		let tokensIn = 0;
+		let tokensOut = 0;
+		for (const line of readFileSync(path, "utf8").split("\n")) {
+			if (!line) continue;
+			const entry = JSON.parse(line) as {
+				type?: string;
+				message?: { usage?: { input_tokens?: number; output_tokens?: number } };
+			};
+			if (entry.type !== "assistant") continue;
+			const u = entry.message?.usage;
+			if (!u) continue;
+			tokensIn += u.input_tokens ?? 0;
+			tokensOut += u.output_tokens ?? 0;
+		}
+		return { tokensIn, tokensOut };
+	} catch {
+		return { tokensIn: 0, tokensOut: 0 };
+	}
 }
 
 // Poll the local engine health endpoint until it reports ready or the wait
@@ -429,7 +455,7 @@ async function waitForEngineHealthy(
 	return false;
 }
 
-async function runHarness(
+export async function runHarness(
 	harness: string,
 	prompt: string,
 	cwd: string,
@@ -458,6 +484,9 @@ async function runHarness(
 			prompt,
 			"--max-turns",
 			"12",
+			...(argValue("--output-format")
+				? ["--output-format", argValue("--output-format")!, "--verbose"]
+				: []),
 			"--dangerously-skip-permissions",
 			// always-on: the session debug file is the only place the adapter
 			// logs silent-stream retries; the runner counts them per task
@@ -506,13 +535,15 @@ async function runHarness(
 	// else a timed-out task records 0/0 tokens (observed on T17 twice,
 	// 2026-11-27).
 	let exitFinalized: Promise<void> = Promise.resolve();
+	let exitCode: number | null = null;
 	const timedOut = await new Promise<boolean>((resolveTimeout) => {
 		const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
 		const timer = setTimeout(() => {
 			child.kill(9);
 			resolveTimeout(true);
 		}, timeoutS * 1000);
-		exitFinalized = child.exited.then(async () => {
+		exitFinalized = child.exited.then(async (status) => {
+			exitCode = status;
 			clearTimeout(timer);
 			try {
 				const out = await new Response(child.stdout).text();
@@ -532,14 +563,17 @@ async function runHarness(
 	// can attribute each edit unit. Runs for every task — resolved filtering
 	// happens in the replay. Best-effort: a failed snapshot never fails the run.
 	if (process.env.BENCH_DRA === "1") {
-		const taskId = logPath.replace(/\.log$/, "").split("/").pop()!;
+		const taskId = logPath
+			.replace(/\.log$/, "")
+			.split("/")
+			.pop()!;
 		snapshotWorkdir(cwd, join(dirname(logPath), `${taskId}.final.tar`));
 	}
 	const tokens = transcriptPath
 		? sumTokensFromTranscript(transcriptPath)
 		: { tokensIn: 0, tokensOut: 0 };
 	return {
-		exitCode: 0,
+		exitCode: exitCode ?? 1,
 		timedOut,
 		seconds: (Date.now() - started) / 1000,
 		textEmissions: transcriptPath
@@ -548,6 +582,7 @@ async function runHarness(
 		silentRetries: countSilentStreamRetries(configDir),
 		tokensIn: tokens.tokensIn,
 		tokensOut: tokens.tokensOut,
+		...streamExecutionEvidence(outText),
 	};
 }
 
@@ -574,7 +609,6 @@ function countSilentStreamRetries(configDir: string | undefined): number {
 }
 
 // ── verification ──────────────────────────────────────────────
-
 
 // ── main ──────────────────────────────────────────────────────
 
@@ -622,7 +656,9 @@ async function main(): Promise<void> {
 				if (rec.task_id && rec.avoid) branchNotes[rec.task_id] = rec.avoid;
 			}
 		} catch (e) {
-			logger.warn(`branch notes unreadable (${e}); retrying without annotations`);
+			logger.warn(
+				`branch notes unreadable (${e}); retrying without annotations`,
+			);
 		}
 	}
 	const outDir =
@@ -651,9 +687,7 @@ async function main(): Promise<void> {
 			const resuming = Boolean(resumeTar && existsSync(resumeTar));
 			if (resuming && resumeTar) {
 				Bun.spawnSync(["tar", "-xf", resumeTar, "-C", workdir]);
-				logger.info(
-					`${task.id} resuming from timeout snapshot ${resumeTar}`,
-				);
+				logger.info(`${task.id} resuming from timeout snapshot ${resumeTar}`);
 			} else {
 				await git(workdir, ["init", "-q"]);
 				buildFixtureRepo(task.id, workdir);
@@ -683,6 +717,7 @@ async function main(): Promise<void> {
 				taskTimeoutS,
 				logPath,
 			);
+			let initialAttempt: HarnessRun | undefined;
 			// Engine-restart resilience (fusion-supervisor#153): supervisor
 			// auto-recovery occasionally SIGTERMs the engine mid-run; sessions
 			// launched during the downtime window die instantly with
@@ -698,6 +733,14 @@ async function main(): Promise<void> {
 					`${task.id} engine unavailable, waiting for recovery (max 180s) then retrying once`,
 				);
 				if (await waitForEngineHealthy(engineUrl, 180)) {
+					initialAttempt = run;
+					copyFileSync(logPath, join(outDir, `${task.id}.initial.log`));
+					if (existsSync(join(outDir, `${task.id}.transcript.jsonl`))) {
+						copyFileSync(
+							join(outDir, `${task.id}.transcript.jsonl`),
+							join(outDir, `${task.id}.initial.transcript.jsonl`),
+						);
+					}
 					run = await runHarness(
 						harness,
 						prompt,
@@ -724,6 +767,7 @@ async function main(): Promise<void> {
 			// this task already resumed (it is itself a retry).
 			let branchRetried = false;
 			if (branchRetryEnabled && !v.resolved && !resuming) {
+				initialAttempt = run;
 				snapshotWorkdir(workdir, join(outDir, `${task.id}.branch-fail.tar`));
 				const avoid = branchNotes[task.id];
 				const retryPrompt = `${task.prompt}\n\nThis is a branch retry: a previous attempt on this task failed verification.${avoid ? ` The failed approach, which you must not repeat: ${avoid}` : " Inspect the current state to see where it stopped."} The failed attempt's work is present in the working tree. Either repair it or take a different approach.`;
@@ -742,6 +786,7 @@ async function main(): Promise<void> {
 			}
 			const row = {
 				id: task.id,
+				exitCode: run.exitCode,
 				difficulty: task.difficulty,
 				kind: task.kind,
 				resolved: v.resolved,
@@ -754,6 +799,19 @@ async function main(): Promise<void> {
 				silentRetries: run.silentRetries,
 				tokensIn: run.tokensIn,
 				tokensOut: run.tokensOut,
+				modelUsage: run.modelUsage,
+				executionOutcome: run.executionOutcome,
+				initialAttempt: initialAttempt
+					? {
+							wallSeconds: Math.round(initialAttempt.seconds * 10) / 10,
+							tokensIn: initialAttempt.tokensIn,
+							tokensOut: initialAttempt.tokensOut,
+							timedOut: initialAttempt.timedOut,
+							exitCode: initialAttempt.exitCode,
+							modelUsage: initialAttempt.modelUsage,
+							executionOutcome: initialAttempt.executionOutcome,
+						}
+					: undefined,
 				heldout: Boolean(task.heldout),
 			};
 			rows.push(row);
