@@ -1,10 +1,35 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { RegistryIndexSchema } from "../../utils/plugins/registryIndex.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
     registryPluginId,
     resolveRegistryEntry,
+    resolveRegistryPlugin,
     toRegistryMarketplaceEntry,
 } from "../../utils/plugins/registryInstall.js";
+
+const ORIGINAL_REGISTRY = process.env.FUSION_CODE_PLUGIN_REGISTRY_URL;
+const ORIGINAL_CACHE = process.env.FUSION_CODE_REGISTRY_CACHE_DIR;
+const ORIGINAL_OFFLINE = process.env.FUSION_OFFLINE;
+let cacheDir: string;
+
+beforeEach(() => {
+    cacheDir = mkdtempSync(join(tmpdir(), "registry-install-test-"));
+    process.env.FUSION_CODE_REGISTRY_CACHE_DIR = cacheDir;
+    delete process.env.FUSION_OFFLINE;
+});
+
+afterEach(() => {
+    if (ORIGINAL_REGISTRY === undefined) delete process.env.FUSION_CODE_PLUGIN_REGISTRY_URL;
+    else process.env.FUSION_CODE_PLUGIN_REGISTRY_URL = ORIGINAL_REGISTRY;
+    if (ORIGINAL_CACHE === undefined) delete process.env.FUSION_CODE_REGISTRY_CACHE_DIR;
+    else process.env.FUSION_CODE_REGISTRY_CACHE_DIR = ORIGINAL_CACHE;
+    if (ORIGINAL_OFFLINE === undefined) delete process.env.FUSION_OFFLINE;
+    else process.env.FUSION_OFFLINE = ORIGINAL_OFFLINE;
+    rmSync(cacheDir, { recursive: true, force: true });
+});
 
 const GIT_SHA = "0123456789abcdef0123456789abcdef01234567";
 const ARCHIVE_SHA = "a".repeat(64);
@@ -187,6 +212,41 @@ describe("registry install source validation", () => {
             ).toThrow(message);
         });
     }
+
+    it("resolves canonical metadata without installing a payload", async () => {
+        const server = Bun.serve({
+            port: 0,
+            fetch: () =>
+                Response.json({
+                    schemaVersion: 0,
+                    plugins: [
+                        {
+                            name: "resolved-plugin",
+                            source: {
+                                type: "github",
+                                repo: "dahai80/resolved-plugin",
+                                sha: GIT_SHA,
+                            },
+                        },
+                    ],
+                }),
+        });
+        process.env.FUSION_CODE_PLUGIN_REGISTRY_URL =
+            `http://127.0.0.1:${server.port}/registry.json`;
+        try {
+            const resolved = await resolveRegistryPlugin("resolved-plugin");
+            expect(resolved.pluginId).toBe(
+                "resolved-plugin@fusion-plugins-ecosystem",
+            );
+            expect(resolved.entry.source).toEqual({
+                source: "github",
+                repo: "dahai80/resolved-plugin",
+                sha: GIT_SHA,
+            });
+        } finally {
+            server.stop(true);
+        }
+    });
 
     it("rejects unknown names and ambiguous duplicates", () => {
         const entry = {

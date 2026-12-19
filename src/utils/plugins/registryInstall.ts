@@ -1,5 +1,6 @@
 import { logForDebugging } from "../debug.js";
 import type { RegistryEntry, RegistryIndex } from "./registryIndex.js";
+import { fetchRegistryIndexForInstall } from "./registryIndex.js";
 import {
     PluginMarketplaceEntrySchema,
     type PluginMarketplaceEntry,
@@ -28,6 +29,18 @@ export function resolveRegistryEntry(
 
 export function registryPluginId(entry: RegistryEntry): string {
     return `${entry.name}@${REGISTRY_MARKETPLACE_NAME}`;
+}
+
+export async function resolveRegistryPlugin(name: string): Promise<{
+    entry: PluginMarketplaceEntry;
+    pluginId: string;
+}> {
+    const index = await fetchRegistryIndexForInstall();
+    const registryEntry = resolveRegistryEntry(index, name);
+    return {
+        entry: toRegistryMarketplaceEntry(registryEntry),
+        pluginId: registryPluginId(registryEntry),
+    };
 }
 
 export function toRegistryMarketplaceEntry(
