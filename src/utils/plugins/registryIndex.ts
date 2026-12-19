@@ -29,6 +29,11 @@ export const RegistryEntrySchema = z.object({
 	source: z.unknown(),
 	sha256: z.string().optional(),
 	builtin: z.boolean().optional(),
+	// Declared surface — preview-only (registry declarations are untrusted;
+	// install verifies the downloaded manifest instead of trusting these).
+	commands: z.array(z.string()).optional(),
+	agents: z.array(z.string()).optional(),
+	mcpServers: z.array(z.string()).optional(),
 });
 
 export const RegistryIndexSchema = z.object({

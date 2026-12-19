@@ -34,12 +34,14 @@ export function registryPluginId(entry: RegistryEntry): string {
 export async function resolveRegistryPlugin(name: string): Promise<{
 	entry: PluginMarketplaceEntry;
 	pluginId: string;
+	registryEntry: RegistryEntry;
 }> {
 	const index = await fetchRegistryIndexForInstall();
 	const registryEntry = resolveRegistryEntry(index, name);
 	return {
 		entry: toRegistryMarketplaceEntry(registryEntry),
 		pluginId: registryPluginId(registryEntry),
+		registryEntry,
 	};
 }
 

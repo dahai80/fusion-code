@@ -99,7 +99,7 @@ describe("registry preview and installation", () => {
 			expect(result.value).toContain("registry-smoke@fusion-plugins-ecosystem");
 			expect(result.value).toContain(GIT_SHA);
 			expect(result.value).toContain("untrusted");
-			expect(result.value).toContain("commands");
+			expect(result.value).toContain("./commands/registry-smoke.md");
 			expect(installCalls).toHaveLength(0);
 		} finally {
 			server.stop(true);

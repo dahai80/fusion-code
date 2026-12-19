@@ -36,19 +36,22 @@ export function parseRegistryInstallArgs(args: string): {
 export async function previewRegistryPlugin(
 	name: string,
 ): Promise<{ type: "text"; value: string }> {
-	const { entry, pluginId } = await resolveRegistryPlugin(name);
+	const { entry, pluginId, registryEntry } = await resolveRegistryPlugin(name);
 	const source =
 		typeof entry.source === "string"
 			? entry.source
 			: JSON.stringify(entry.source);
+	// Declared surface comes from the raw registry entry: the marketplace
+	// entry carries only install metadata, and registry declarations are
+	// preview-only (install validates the downloaded manifest instead).
 	const lines = [
 		chalk.bold.cyan(pluginId),
 		`  ${chalk.bold("Version:")} ${entry.version ?? "unspecified"}`,
 		`  ${chalk.bold("Description:")} ${entry.description ?? "none"}`,
 		`  ${chalk.bold("Source:")} ${source}`,
-		`  ${chalk.bold("Declared commands:")} ${formatList(entry.commands)}`,
-		`  ${chalk.bold("Declared agents:")} ${formatList(entry.agents)}`,
-		`  ${chalk.bold("Declared MCP servers:")} ${formatList(entry.mcpServers)}`,
+		`  ${chalk.bold("Declared commands:")} ${formatList(registryEntry.commands)}`,
+		`  ${chalk.bold("Declared agents:")} ${formatList(registryEntry.agents)}`,
+		`  ${chalk.bold("Declared MCP servers:")} ${formatList(registryEntry.mcpServers)}`,
 		chalk.yellow(
 			"  Registry declarations are untrusted. The downloaded manifest is validated when loaded in a fresh process.",
 		),
