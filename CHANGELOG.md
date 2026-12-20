@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.103
-updated: 2026-12-19
+version: 0.8.104
+updated: 2026-12-20
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,16 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.104 - 2026-12-20
+
+### Added
+
+- Batch-parallel workbench in the web module (epic #531 P2-2): fan a task list out to isolated-worktree sessions with a concurrency cap (max parallel 1-8, default 3), per-task live state, session links, and cancel. New `#/batches` page + `GET/POST /api/batches`, `GET /api/batches/:id`, `POST /api/batches/:id/cancel` (PR #565)
+
+### Fixed
+
+- Web lint debt cleared so `bun run lint` is green: `delete process.env` -> `Reflect.deleteProperty` in tests, format/import fixes, documented intentional dependency in Composer auto-grow (PR #565)
 
 ## 0.8.103 - 2026-12-20
 
