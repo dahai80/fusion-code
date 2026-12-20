@@ -133,6 +133,27 @@ describe("registry install source validation", () => {
 			url: "https://example.com/archive-fixture.zip",
 			sha256: ARCHIVE_SHA,
 		});
+
+		const safeRootDir = resolveRegistryEntry(
+			indexWith([
+				{
+					name: "archive-fixture",
+					source: {
+						type: "archive",
+						url: "https://example.com/archive-fixture.zip",
+						sha256: ARCHIVE_SHA,
+						rootDir: "sub/dir",
+					},
+				},
+			]),
+			"archive-fixture",
+		);
+		expect(toRegistryMarketplaceEntry(safeRootDir).source).toEqual({
+			source: "archive",
+			url: "https://example.com/archive-fixture.zip",
+			sha256: ARCHIVE_SHA,
+			rootDir: "sub/dir",
+		});
 	});
 
 	const invalidEntries: Array<{
@@ -211,6 +232,45 @@ describe("registry install source validation", () => {
 				},
 			},
 			message: /bad-plugin.*sha256|sha256.*bad-plugin/i,
+		},
+		{
+			label: "traversing archive rootDir",
+			entry: {
+				name: "bad-plugin",
+				source: {
+					type: "archive",
+					url: "https://example.com/bad-plugin.zip",
+					sha256: ARCHIVE_SHA,
+					rootDir: "../escape",
+				},
+			},
+			message: /bad-plugin.*rootDir|rootDir.*bad-plugin/i,
+		},
+		{
+			label: "absolute archive rootDir",
+			entry: {
+				name: "bad-plugin",
+				source: {
+					type: "archive",
+					url: "https://example.com/bad-plugin.zip",
+					sha256: ARCHIVE_SHA,
+					rootDir: "/etc",
+				},
+			},
+			message: /bad-plugin.*rootDir|rootDir.*bad-plugin/i,
+		},
+		{
+			label: "control-character archive rootDir",
+			entry: {
+				name: "bad-plugin",
+				source: {
+					type: "archive",
+					url: "https://example.com/bad-plugin.zip",
+					sha256: ARCHIVE_SHA,
+					rootDir: "sub\n/dir",
+				},
+			},
+			message: /bad-plugin.*rootDir|rootDir.*bad-plugin/i,
 		},
 		{
 			label: "top-level-only archive SHA",

@@ -35,13 +35,15 @@ export async function resolveRegistryPlugin(name: string): Promise<{
 	entry: PluginMarketplaceEntry;
 	pluginId: string;
 	registryEntry: RegistryEntry;
+	fromCache: boolean;
 }> {
-	const index = await fetchRegistryIndexForInstall();
+	const { index, fromCache } = await fetchRegistryIndexForInstall();
 	const registryEntry = resolveRegistryEntry(index, name);
 	return {
 		entry: toRegistryMarketplaceEntry(registryEntry),
 		pluginId: registryPluginId(registryEntry),
 		registryEntry,
+		fromCache,
 	};
 }
 
@@ -119,11 +121,33 @@ function validatedSource(entry: RegistryEntry): PluginSource {
 				"source.sha256 to be a 64-character lowercase hexadecimal archive SHA-256; top-level sha256 is not accepted",
 			);
 		}
+		const rootDir = source.rootDir;
+		if (rootDir !== undefined) {
+			// rootDir comes from untrusted registry JSON and ends up in path
+			// joins inside the extractor; require a clean relative path.
+			const hasControlChar =
+				typeof rootDir === "string" &&
+				[...rootDir].some(
+					(ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127,
+				);
+			if (
+				typeof rootDir !== "string" ||
+				rootDir.length === 0 ||
+				rootDir.startsWith("/") ||
+				hasControlChar ||
+				rootDir.split("/").includes("..")
+			) {
+				throw validationError(
+					entry.name,
+					"source.rootDir to be a safe relative path (no absolute, traversal, or control characters)",
+				);
+			}
+		}
 		return {
 			source: "archive",
 			url: source.url as string,
 			sha256: source.sha256,
-			rootDir: source.rootDir as string | undefined,
+			rootDir: rootDir as string | undefined,
 		};
 	}
 

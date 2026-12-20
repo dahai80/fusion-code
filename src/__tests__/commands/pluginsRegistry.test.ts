@@ -81,6 +81,26 @@ describe("registry command parsing", () => {
 	});
 });
 
+describe("registry install provenance disclosure", () => {
+	it("discloses stale-cache fallback in the install result", async () => {
+		const entry = {
+			name: "registry-smoke",
+			version: "1.0.0",
+			source: { type: "github", repo: "dahai80/registry-smoke", sha: GIT_SHA },
+		};
+		const { writeFile } = await import("node:fs/promises");
+		await writeFile(
+			join(cacheDir, "registry.json"),
+			JSON.stringify({ schemaVersion: 0, plugins: [entry] }),
+		);
+		process.env.FUSION_OFFLINE = "1";
+		process.env.FUSION_CODE_PLUGIN_REGISTRY_URL =
+			"http://127.0.0.1:1/registry.json";
+		const result = await installRegistryPlugin("registry-smoke", "user");
+		expect(result.value).toContain("local cache");
+	});
+});
+
 describe("registry preview and installation", () => {
 	it("shows declared metadata, canonical pin, and trust warning without installing", async () => {
 		const server = serveEntry({

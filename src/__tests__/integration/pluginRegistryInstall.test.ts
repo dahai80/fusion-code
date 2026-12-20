@@ -37,6 +37,9 @@ const GOOD_ZIP = buildZip("echo registry-smoke-ok");
 const OTHER_ZIP = buildZip("echo different-bytes");
 
 let servedZip = GOOD_ZIP;
+// Optional side-effect hook fired when the archive download is requested;
+// lets a test run code between the enable settings write and the rollback.
+let onArchiveFetch: (() => void) | null = null;
 
 mock.module("axios", () => ({
 	default: {
@@ -47,6 +50,7 @@ mock.module("axios", () => ({
 				const response = await fetch(url);
 				return { data: await response.json() };
 			}
+			onArchiveFetch?.();
 			return { data: Readable.from(servedZip) };
 		}),
 	},
@@ -187,5 +191,30 @@ describe("registry plugin installation end to end", () => {
 			"utf8",
 		);
 		expect(settingsFile).not.toContain(REGISTRY_ID);
+	});
+
+	it("surfaces a rollback settings-write failure instead of failing silently", async () => {
+		serveRegistry([pinnedArchiveEntry(GOOD_SHA)]);
+		servedZip = OTHER_ZIP;
+		// Fail only the rollback write: the enable write happens before
+		// materialization, so lock the settings file and its directory from
+		// inside the archive-download mock (which runs between the two
+		// settings writes). Both locks are needed: a read-only dir alone is
+		// bypassed by the non-atomic fallback write to the existing file.
+		const { chmodSync } = await import("node:fs");
+		const settingsPath = join(configDir, "settings.json");
+		onArchiveFetch = () => {
+			chmodSync(settingsPath, 0o444);
+			chmodSync(configDir, 0o555);
+		};
+		try {
+			await expect(
+				installRegistryPlugin("registry-smoke", "user"),
+			).rejects.toThrow(/rollback|restore|could not restore/i);
+		} finally {
+			onArchiveFetch = null;
+			chmodSync(configDir, 0o755);
+			chmodSync(settingsPath, 0o644);
+		}
 	});
 });

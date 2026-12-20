@@ -708,6 +708,10 @@ export async function pluginInstallHandler(
 		} catch (error) {
 			handleMarketplaceError(error, `install registry plugin ${plugin}`);
 		}
+		// cliOk exits the process today; the return keeps a successful registry
+		// install from ever falling through to the legacy marketplace installer
+		// if cliOk is ever made non-exiting.
+		return;
 	}
 
 	await installPlugin(plugin, scope as "user" | "project" | "local");
