@@ -42,6 +42,9 @@ type TaskRecord = {
 	startedAt: string;
 	finishedAt: string | null;
 	result: TaskResult | null;
+	// Present only for remote-dispatched tasks (#531 P2-3): the task ran on a
+	// remote host over ssh; logs stream to the local task log file.
+	remote?: { host: string; cwd: string };
 };
 
 type TaskResult = {
@@ -55,8 +58,15 @@ type TaskResult = {
 	error: string | null;
 };
 
-const TASKS_DIR = join(getConfigDir(), "tasks");
-const WORKTREES_DIR = join(getConfigDir(), "worktrees");
+// Resolved lazily (not at import time) so FUSION_CODE_CONFIG_DIR set inside
+// a test or subprocess is honored.
+function tasksDir(): string {
+	return join(getConfigDir(), "tasks");
+}
+
+function worktreesDir(): string {
+	return join(getConfigDir(), "worktrees");
+}
 
 function getConfigDir(): string {
 	return process.env.FUSION_CODE_CONFIG_DIR ?? join(homedir(), ".fusion-code");
@@ -103,11 +113,11 @@ function isProcessAlive(pid: number | null): boolean {
 }
 
 function recordPath(id: string): string {
-	return join(TASKS_DIR, `${id}.json`);
+	return join(tasksDir(), `${id}.json`);
 }
 
 function logPath(id: string): string {
-	return join(TASKS_DIR, `${id}.log`);
+	return join(tasksDir(), `${id}.log`);
 }
 
 function readRecord(id: string): TaskRecord | null {
@@ -123,19 +133,177 @@ function writeRecord(record: TaskRecord): void {
 }
 
 function listRecordIds(): string[] {
-	if (!existsSync(TASKS_DIR)) return [];
-	return readdirSync(TASKS_DIR)
+	if (!existsSync(tasksDir())) return [];
+	return readdirSync(tasksDir())
 		.filter((f) => f.endsWith(".json"))
 		.map((f) => f.slice(0, -5));
 }
 
 // ── start ────────────────────────────────────────────────────────────────
 
+export function parseTaskStartArgs(args: string[]): {
+	remote?: string;
+	cd?: string;
+	prompt: string;
+} {
+	const remote: string[] = [];
+	const cd: string[] = [];
+	const rest: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		if (args[i] === "--remote" && args[i + 1]) {
+			remote.push(args[++i]);
+		} else if (args[i] === "--cd" && args[i + 1]) {
+			cd.push(args[++i]);
+		} else {
+			rest.push(args[i]);
+		}
+	}
+	return {
+		remote: remote[0],
+		cd: cd[0],
+		prompt: rest.join(" ").trim(),
+	};
+}
+
+function sshBin(): string {
+	return process.env.FUSION_CODE_TASK_SSH_BIN ?? "ssh";
+}
+
+function remoteFusionBin(): string {
+	return process.env.FUSION_CODE_TASK_REMOTE_BIN ?? "fusion-code";
+}
+
+// Parse a remote task log for the result event + exit marker written by the
+// ssh command (parseRemoteResultFromLog). Used to finalize the local record
+// once the ssh process dies — the remote side has no local worker process.
+export function parseRemoteResultFromLog(logText: string): {
+	exitCode: number | null;
+	result: TaskResult | null;
+} {
+	let resultEvent: Record<string, unknown> | null = null;
+	let exitCode: number | null = null;
+	for (const line of logText.split("\n")) {
+		const marker = line.trim().match(/^__FUSION_TASK_EXIT:(\d+)__$/);
+		if (marker) {
+			exitCode = Number(marker[1]);
+			continue;
+		}
+		if (!line.trim().startsWith("{")) continue;
+		try {
+			const parsed = JSON.parse(line) as Record<string, unknown>;
+			if (parsed.type === "result") resultEvent = parsed;
+		} catch {
+			// non-JSON noise in the stream — skip
+		}
+	}
+	if (exitCode === null && resultEvent === null) {
+		return { exitCode: null, result: null };
+	}
+	const usage = (resultEvent?.usage ?? {}) as Record<string, number>;
+	const totalTokens =
+		(typeof usage.input_tokens === "number" ? usage.input_tokens : 0) +
+		(typeof usage.output_tokens === "number" ? usage.output_tokens : 0);
+	const isError = exitCode !== 0 || resultEvent === null ||
+		resultEvent.is_error === true;
+	return {
+		exitCode,
+		result: {
+			turns:
+				typeof resultEvent?.num_turns === "number" ? resultEvent.num_turns : null,
+			tokens: totalTokens > 0 ? totalTokens : null,
+			costUsd:
+				typeof resultEvent?.total_cost_usd === "number"
+					? resultEvent.total_cost_usd
+					: null,
+			isError,
+			resultText:
+				typeof resultEvent?.result === "string" ? resultEvent.result : "",
+			files: [],
+			prUrl: null,
+			error: isError
+				? `remote run exited ${exitCode}${resultEvent ? " with is_error" : " without a result event"}`
+				: null,
+		},
+	};
+}
+
+// Finalize a remote task whose ssh process has died: parse the streamed log,
+// write the structured result, and transition running → completed/failed.
+function reconcileRemoteTask(record: TaskRecord): void {
+	if (!record.remote || record.status !== "running") return;
+	if (isProcessAlive(record.pid)) return;
+	const file = logPath(record.id);
+	const logText = existsSync(file) ? readFileSync(file, "utf8") : "";
+	const { result } = parseRemoteResultFromLog(logText);
+	record.status = result && !result.isError ? "completed" : "failed";
+	record.result = result ?? {
+		turns: null,
+		tokens: null,
+		costUsd: null,
+		isError: true,
+		resultText: "",
+		files: [],
+		prUrl: null,
+		error: "remote task ended without a result event or exit marker",
+	};
+	record.finishedAt = new Date().toISOString();
+	writeRecord(record);
+	logInfo(`task ${record.id} ${record.status} (remote ${record.remote.host})`);
+}
+
+function cmdStartRemote(
+	id: string,
+	prompt: string,
+	host: string,
+	remoteCwd: string,
+): number {
+	mkdirSync(tasksDir(), { recursive: true });
+	const record: TaskRecord = {
+		id,
+		prompt,
+		cwd: remoteCwd,
+		worktree: "",
+		branch: "",
+		pid: null,
+		status: "running",
+		startedAt: new Date().toISOString(),
+		finishedAt: null,
+		result: null,
+		remote: { host, cwd: remoteCwd },
+	};
+	writeRecord(record);
+	// Remote dispatch: ssh runs the headless fusion-code binary on the host;
+	// the stream lands in the local task log and the ssh process death marks
+	// completion (reconcileRemoteTask parses the result event + exit marker).
+	const remoteCmd = [
+		`cd ${remoteCwd}`,
+		`${remoteFusionBin()} -p ${JSON.stringify(prompt)} --output-format stream-json --verbose`,
+		"echo __FUSION_TASK_EXIT:$?__",
+	].join(" && ");
+	const logFd = openSync(logPath(id), "a");
+	const child = spawn(sshBin(), [host, remoteCmd], {
+		detached: true,
+		stdio: ["ignore", logFd, logFd],
+	});
+	child.unref();
+	record.pid = child.pid;
+	writeRecord(record);
+	logInfo(`task ${id} started on ${host}:${remoteCwd} (pid ${child.pid})`);
+	logInfo(`log:      fusion-code task logs ${id}`);
+	logInfo(`attach:   fusion-code task attach ${id}`);
+	return 0;
+}
+
 function cmdStart(promptParts: string[]): number {
-	const prompt = promptParts.join(" ").trim();
+	const parsed = parseTaskStartArgs(promptParts);
+	const prompt = parsed.prompt;
 	if (!prompt) {
-		logError("usage: fusion-code task start <prompt>");
+		logError("usage: fusion-code task start [--remote <host>] [--cd <dir>] <prompt>");
 		return 1;
+	}
+	if (parsed.remote) {
+		const id = randomUUID().slice(0, 8);
+		return cmdStartRemote(id, prompt, parsed.remote, parsed.cd ?? ".");
 	}
 	const cwd = process.cwd();
 	if (!git(cwd, ["rev-parse", "--git-dir"]).ok) {
@@ -143,10 +311,10 @@ function cmdStart(promptParts: string[]): number {
 		return 1;
 	}
 	const id = randomUUID().slice(0, 8);
-	const worktree = join(WORKTREES_DIR, id);
+	const worktree = join(worktreesDir(), id);
 	const branch = `fusion-task/${id}`;
-	mkdirSync(WORKTREES_DIR, { recursive: true });
-	mkdirSync(TASKS_DIR, { recursive: true });
+	mkdirSync(worktreesDir(), { recursive: true });
+	mkdirSync(tasksDir(), { recursive: true });
 	const add = git(cwd, ["worktree", "add", worktree, "-b", branch]);
 	if (!add.ok) {
 		logError(`worktree add failed: ${add.out.trim()}`);
@@ -354,6 +522,9 @@ function cmdList(): number {
 	for (const id of ids) {
 		const record = readRecord(id);
 		if (!record) continue;
+		// Remote tasks have no local worker to write the final record — the
+		// ssh process death is the completion signal; parse the streamed log.
+		reconcileRemoteTask(record);
 		let status: string = record.status;
 		if (status === "running" && !isProcessAlive(record.pid)) {
 			status = "lost";
@@ -392,6 +563,7 @@ async function cmdAttach(id: string): Promise<number> {
 			logError(`task ${id} not found`);
 			return 1;
 		}
+		reconcileRemoteTask(record);
 		const size = existsSync(file) ? readFileSync(file).byteLength : 0;
 		if (size > offset) {
 			const buf = Buffer.alloc(size - offset);
@@ -427,12 +599,15 @@ function cmdCancel(id: string): number {
 	} else {
 		logInfo(`task ${id} already ${record.status}`);
 	}
-	// Clean worktree removal + branch delete.
-	const remove = git(record.cwd, ["worktree", "remove", "--force", record.worktree]);
-	if (!remove.ok) {
-		rmSync(record.worktree, { recursive: true, force: true });
+	// Clean worktree removal + branch delete (local tasks only — remote tasks
+	// have no local worktree; the remote process dies with the ssh session).
+	if (record.worktree) {
+		const remove = git(record.cwd, ["worktree", "remove", "--force", record.worktree]);
+		if (!remove.ok) {
+			rmSync(record.worktree, { recursive: true, force: true });
+		}
+		git(record.cwd, ["branch", "-D", record.branch]);
 	}
-	git(record.cwd, ["branch", "-D", record.branch]);
 	record.status = "cancelled";
 	record.finishedAt = new Date().toISOString();
 	writeRecord(record);
@@ -469,7 +644,7 @@ export async function taskMain(args: string[]): Promise<void> {
 		return;
 	}
 	logError(
-		"usage: fusion-code task start <prompt> | list | logs <id> | attach <id> | cancel <id>",
+		"usage: fusion-code task start [--remote <host>] [--cd <dir>] <prompt> | list | logs <id> | attach <id> | cancel <id>",
 	);
 	process.exitCode = 1;
 }
