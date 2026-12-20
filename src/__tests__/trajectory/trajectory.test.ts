@@ -188,9 +188,9 @@ describe("collectTrajectories", () => {
 			destDir,
 			format: "grpo",
 		});
-		const grpoLine = (
-			await fs.readFile(grpo.destFile, "utf8")
-		).trim().split("\n")[0];
+		const grpoLine = (await fs.readFile(grpo.destFile, "utf8"))
+			.trim()
+			.split("\n")[0];
 		expect(JSON.parse(grpoLine).reward).toBe(1);
 	});
 
@@ -436,6 +436,34 @@ describe("exporter unit transforms", () => {
 		expect(s).not.toBeNull();
 		expect(s?.messages[1].content).toBe("what is 1+1");
 		expect(s?.messages[2].content).toBe("2");
+	});
+
+	it("SFT and GRPO preserve tool results between actions", () => {
+		const traj = mkTraj("positive", [
+			{ role: "user", text: "check the workspace" },
+			{
+				role: "assistant",
+				text: "Inspecting",
+				toolCalls: [{ id: "call-1", name: "Bash", input: { command: "pwd" } }],
+			},
+			{
+				role: "user",
+				text: "",
+				toolResults: [
+					{ toolUseId: "call-1", isError: false, content: "/workspace" },
+				],
+			},
+			{ role: "assistant", text: "Workspace verified" },
+		]);
+		const sft = toSFTSample(traj)?.messages[2].content;
+		const grpo = toGRPOSample(traj)?.completion;
+		for (const output of [sft, grpo]) {
+			expect(output).toContain('<tool_call name="Bash">');
+			expect(output).toContain('<tool_result error="false">/workspace');
+			expect(output?.indexOf("/workspace")).toBeLessThan(
+				output?.indexOf("Workspace verified") ?? -1,
+			);
+		}
 	});
 
 	it("toGRPOSample reward matches label", () => {
