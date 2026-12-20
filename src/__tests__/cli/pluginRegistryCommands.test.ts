@@ -121,6 +121,9 @@ describe("registry plugin CLI", () => {
 		expect(installPlugin).toHaveBeenCalledWith("legacy@marketplace", "user");
 		expect(installRegistryPlugin).toHaveBeenCalledTimes(1);
 		expect(exit).toHaveBeenNthCalledWith(1, 0);
+		// A successful registry install must not fall through to the legacy
+		// marketplace installer (guards against a future non-exiting cliOk).
+		expect(installPlugin).toHaveBeenCalledTimes(1);
 	});
 
 	it("rejects invalid scopes and unsupported cowork mode nonzero", async () => {
