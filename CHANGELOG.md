@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.102
+version: 0.8.103
 updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
@@ -20,6 +20,11 @@ All notable changes to fusion-code are documented here.
 
 ## Unreleased
 
+## 0.8.103 - 2026-12-20
+
+### Added
+
+- Delivery gate phase 2 (#543, #562): with `delivery_gate.mode = tests+autotest`, UI-facing changes are verified headlessly via the `fusion-autotest verify` CLI after the tests leg passes; failures block the turn with failing checks + screenshot evidence, missing CLI fails visibly.
 ## 0.8.102 - 2026-12-20
 
 ### Fixed
