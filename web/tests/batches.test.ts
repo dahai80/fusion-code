@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cancelBatch, createBatch, getBatch, listBatches } from '../server/batches';
@@ -19,21 +19,29 @@ beforeEach(() => {
 afterEach(() => {
     Reflect.deleteProperty(process.env, 'FUSION_CODE_CONFIG_DIR');
     Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 function harness(
     overrides: {
-        startRun?: (input: { sessionId: string; message: string }) => Promise<{ ok: boolean; error?: string }>;
+        startRun?: (input: { sessionId: string; message: string }) => Promise<{
+            ok: boolean;
+            error?: string;
+        }>;
         subscribe?: (sessionId: string, fn: (event: { kind: string; text?: string }) => void) => () => void;
     } = {}
 ) {
     const created: string[] = [];
     const started: Array<{ sessionId: string; message: string }> = [];
+    const cancelled: string[] = [];
+    const buffered = new Map<string, Array<{ kind: string; text?: string }>>();
     const listeners = new Map<string, (event: { kind: string; text?: string }) => void>();
     let seq = 0;
     return {
         created,
         started,
+        cancelled,
+        buffered,
         listeners,
         createSession: (_input: { title: string }) => {
             const id = `sess-${++seq}`;
@@ -48,6 +56,11 @@ function harness(
             listeners.set(sessionId, fn);
             return overrides.subscribe ? overrides.subscribe(sessionId, fn) : () => listeners.delete(sessionId);
         },
+        bufferedEvents: (sessionId: string) => buffered.get(sessionId) ?? [],
+        cancelRun: (sessionId: string) => {
+            cancelled.push(sessionId);
+            return { ok: true };
+        },
     };
 }
 
@@ -58,7 +71,12 @@ async function settle(ms = 100): Promise<void> {
 describe('createBatch', () => {
     test('validates repo and task list', () => {
         const h = harness();
-        const noRepo = createBatch({ repoId: '', title: 'x', tasks: [{ title: 'a', message: 'm' }], ...h } as never);
+        const noRepo = createBatch({
+            repoId: '',
+            title: 'x',
+            tasks: [{ title: 'a', message: 'm' }],
+            ...h,
+        } as never);
         expect(noRepo.ok).toBe(false);
         const noRepo2 = createBatch({
             repoId: 'missing',
@@ -149,7 +167,10 @@ describe('scheduler', () => {
             ...h,
         });
         await settle(100);
-        h.listeners.get(h.created[0])?.({ kind: 'turn_error', text: 'kernel exploded' });
+        h.listeners.get(h.created[0])?.({
+            kind: 'turn_error',
+            text: 'kernel exploded',
+        });
         await settle(100);
         const fresh = result.ok ? getBatch(result.batch.id) : null;
         expect(fresh?.tasks[0].state).toBe('failed');
@@ -159,7 +180,9 @@ describe('scheduler', () => {
     test('startRun failure marks the task failed without a session event', async () => {
         const { addRepo } = await import('../server/store');
         const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
-        const h = harness({ startRun: async () => ({ ok: false, error: 'spawn failed' }) });
+        const h = harness({
+            startRun: async () => ({ ok: false, error: 'spawn failed' }),
+        });
         const result = createBatch({
             repoId: repo.id,
             title: 'b',
@@ -170,6 +193,110 @@ describe('scheduler', () => {
         const fresh = result.ok ? getBatch(result.batch.id) : null;
         expect(fresh?.tasks[0].state).toBe('failed');
         expect(fresh?.tasks[0].error).toBe('spawn failed');
+    });
+
+    test('ignores terminal events buffered before the current run', async () => {
+        const { addRepo } = await import('../server/store');
+        const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
+        const h = harness({
+            startRun: async (input) => {
+                h.buffered.set(input.sessionId, [
+                    { kind: 'turn_started', text: 'manual turn' },
+                    { kind: 'turn_completed' },
+                    { kind: 'turn_started', text: input.message },
+                ]);
+                return { ok: true };
+            },
+        });
+        const result = createBatch({
+            repoId: repo.id,
+            title: 'b',
+            tasks: [{ title: 'one', message: 'only' }],
+            ...h,
+        });
+        await settle(100);
+        const fresh = result.ok ? getBatch(result.batch.id) : null;
+        expect(fresh?.tasks[0].state).toBe('running');
+        h.listeners.get(h.created[0])?.({ kind: 'turn_completed' });
+        await settle(100);
+        expect(getBatch(result.ok ? result.batch.id : '')?.tasks[0].state).toBe('done');
+    });
+
+    test('preserves a cancelled batch after a pending start rejects', async () => {
+        const { addRepo } = await import('../server/store');
+        const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
+        let rejectStart!: (error: Error) => void;
+        const startGate = new Promise<void>((_resolve, reject) => {
+            rejectStart = reject;
+        });
+        const h = harness({
+            startRun: async () => {
+                await startGate;
+                return { ok: true };
+            },
+        });
+        const result = createBatch({
+            repoId: repo.id,
+            title: 'b',
+            tasks: [{ title: 'one', message: 'a' }],
+            ...h,
+        });
+        await settle(50);
+        expect(cancelBatch(result.ok ? result.batch.id : '').ok).toBe(true);
+        rejectStart(new Error('spawn failed after cancel'));
+        await settle(100);
+        const fresh = result.ok ? getBatch(result.batch.id) : null;
+        expect(fresh?.tasks[0].state).toBe('cancelled');
+        expect(h.cancelled).toEqual([h.created[0]]);
+    });
+
+    test('does not recreate a deleted batch after a pending start settles', async () => {
+        const { addRepo } = await import('../server/store');
+        const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
+        let resolveStart!: () => void;
+        const startGate = new Promise<void>((resolve) => {
+            resolveStart = resolve;
+        });
+        const h = harness({
+            startRun: async () => {
+                await startGate;
+                return { ok: true };
+            },
+        });
+        const result = createBatch({
+            repoId: repo.id,
+            title: 'b',
+            tasks: [{ title: 'one', message: 'a' }],
+            ...h,
+        });
+        await settle(50);
+        rmSync(join(process.env.FUSION_CODE_CONFIG_DIR!, 'batches', `${result.ok ? result.batch.id : ''}.json`));
+        resolveStart();
+        await settle(100);
+        expect(getBatch(result.ok ? result.batch.id : '')).toBeNull();
+    });
+
+    test('uses a terminal event buffered before subscription', async () => {
+        const { addRepo } = await import('../server/store');
+        const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
+        const h = harness({
+            startRun: async (input) => {
+                h.buffered.set(input.sessionId, [
+                    { kind: 'turn_started', text: input.message },
+                    { kind: 'turn_completed' },
+                ]);
+                return { ok: true };
+            },
+        });
+        const result = createBatch({
+            repoId: repo.id,
+            title: 'b',
+            tasks: [{ title: 'one', message: 'only' }],
+            ...h,
+        });
+        await settle(100);
+        const fresh = result.ok ? getBatch(result.batch.id) : null;
+        expect(fresh?.tasks[0].state).toBe('done');
     });
 });
 
@@ -194,6 +321,40 @@ describe('cancel + list', () => {
         const listed = listBatches();
         expect(listed.length).toBe(1);
         expect(listed[0].counts.cancelled).toBeGreaterThanOrEqual(1);
+        expect(h.cancelled).toEqual([h.created[0]]);
         expect(cancelBatch('nope').ok).toBe(false);
+    });
+
+    test('cancels a run that starts after the batch was cancelled', async () => {
+        const { addRepo } = await import('../server/store');
+        const repo = addRepo({ name: 'r', path: '/tmp/does-not-matter' });
+        let releaseStart!: () => void;
+        const startGate = new Promise<void>((resolve) => {
+            releaseStart = resolve;
+        });
+        const h = harness({
+            startRun: async () => {
+                await startGate;
+                return { ok: true };
+            },
+        });
+        const result = createBatch({
+            repoId: repo.id,
+            title: 'b',
+            tasks: [
+                { title: 'one', message: 'a' },
+                { title: 'two', message: 'c' },
+            ],
+            maxParallel: 1,
+            ...h,
+        });
+        await settle(50);
+        expect(cancelBatch(result.ok ? result.batch.id : '').ok).toBe(true);
+        releaseStart();
+        await settle(100);
+        expect(h.cancelled).toEqual([h.created[0], h.created[0]]);
+        expect(h.started.length).toBe(1);
+        const fresh = result.ok ? getBatch(result.batch.id) : null;
+        expect(fresh?.tasks.every((task) => task.state === 'cancelled')).toBe(true);
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, writeFileSync, chmodSync, mkdirSync, rmSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, chmodSync, existsSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -139,5 +139,22 @@ exec bash -c "$*"
 		expect(record.result.resultText).toBe("remote done");
 		expect(record.result.tokens).toBe(15);
 		rmSync(repoDir, { recursive: true, force: true });
+	});
+
+	test("prompt shell substitutions remain literal on the remote host", async () => {
+		const { taskMain } = await import("../../cli/handlers/task.js");
+		const sentinel = join(configDir, "prompt-command-executed");
+		process.exitCode = 0;
+		await taskMain([
+			"start",
+			"--remote",
+			"fakehost",
+			"--cd",
+			configDir,
+			`$(touch ${sentinel})`,
+		]);
+		expect(process.exitCode).toBe(0);
+		await Bun.sleep(1500);
+		expect(existsSync(sentinel)).toBe(false);
 	});
 });

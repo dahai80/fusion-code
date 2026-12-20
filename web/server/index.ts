@@ -249,6 +249,8 @@ async function handleApi(req: Request, url: URL): Promise<Response | null> {
                 }),
             startRun,
             subscribe,
+            bufferedEvents,
+            cancelRun,
         });
         return result.ok ? json({ batch: result.batch }) : json({ error: result.error }, 400);
     }
