@@ -512,10 +512,23 @@ export async function installResolvedPlugin({
 		for (const id of resolution.closure) {
 			if (!(id in previousEnabled)) rollbackEnabled[id] = undefined;
 		}
-		updateSettingsForSource(settingSource, {
+		const rollback = updateSettingsForSource(settingSource, {
 			enabledPlugins: rollbackEnabled,
 		});
 		clearAllCaches();
+		if (rollback.error) {
+			// The restore write itself failed (unreadable/invalid settings file);
+			// the enabled-but-unmaterialized entry may persist. Fail loudly so
+			// the user can repair the settings file manually.
+			logError(
+				new Error(
+					`[plugins] install rollback for ${pluginId}: settings restore failed: ${errorMessage(rollback.error)}`,
+				),
+			);
+			throw new Error(
+				`${errorMessage(err)} (plugin install rollback could not restore ${settingSource} enabledPlugins: ${errorMessage(rollback.error)})`,
+			);
+		}
 		logForDebugging(
 			`[plugins] install rollback for ${pluginId}: settings restored after materialization failure: ${errorMessage(err)}`,
 		);
