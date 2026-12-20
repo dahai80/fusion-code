@@ -76,9 +76,7 @@ export async function installRegistryPlugin(
 	// The registry index can come from the stale local cache when the remote
 	// fetch fails; the user must see that provenance, since a re-pinned newer
 	// SHA may have been skipped.
-	const cacheNote = fromCache
-		? " (registry index from local cache)"
-		: "";
+	const cacheNote = fromCache ? " (registry index from local cache)" : "";
 	return {
 		type: "text",
 		value: `Installed ${pluginId} at ${scope} scope${cacheNote}. Reload plugins or start a new process before use.`,

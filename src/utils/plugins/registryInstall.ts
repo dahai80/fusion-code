@@ -125,11 +125,14 @@ function validatedSource(entry: RegistryEntry): PluginSource {
 		if (rootDir !== undefined) {
 			// rootDir comes from untrusted registry JSON and ends up in path
 			// joins inside the extractor; require a clean relative path.
+			const hasControlChar = [...rootDir].some(
+				(ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127,
+			);
 			if (
 				typeof rootDir !== "string" ||
 				rootDir.length === 0 ||
 				rootDir.startsWith("/") ||
-				/[\0-\x1f\x7f]/.test(rootDir) ||
+				hasControlChar ||
 				rootDir.split("/").includes("..")
 			) {
 				throw validationError(

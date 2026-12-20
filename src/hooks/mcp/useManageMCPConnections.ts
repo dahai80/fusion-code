@@ -43,8 +43,6 @@ import {
 	logEvent,
 } from "src/services/analytics/index.js";
 import {
-	doesEnterpriseMcpConfigExist,
-	filterMcpServersByPolicy,
 	getFusionCodeMcpConfigs,
 	isMcpServerDisabled,
 	setMcpServerEnabled,
