@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.101
+version: 0.8.102
 updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,12 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.102 - 2026-12-20
+
+### Fixed
+
+- Resolve plugins from installed metadata when no marketplace checkout exists (#554, #560): registry-installed plugins record their original immutable source in `installed_plugins.json` at install time, and the plugin loader falls back to that record when neither the marketplace catalog nor the cached lookup resolves the plugin. Enterprise-policy guard still runs first; unverifiable sources stay fail-closed.
 
 ## 0.8.101 - 2026-12-20
 
