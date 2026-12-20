@@ -1,6 +1,7 @@
-import { BarChart3, Code2, FolderGit2, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
+import { BarChart3, Code2, FolderGit2, Layers, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from './i18n';
+import { BatchesPage } from './pages/BatchesPage';
 import { ReposPage } from './pages/ReposPage';
 import { ReviewsPage } from './pages/ReviewsPage';
 import { SessionPage } from './pages/SessionPage';
@@ -12,7 +13,9 @@ import { isEmbedded } from './theme';
 // Hash router (no router dep): #/sessions (default), #/session/:id,
 // #/repos, #/reviews, #/usage, #/settings. Standalone shows its own top nav;
 // embedded (?embedded=1 or iframe) the shell owns the chrome so own nav hides.
-type Route = { name: 'sessions' | 'repos' | 'settings' | 'usage' | 'reviews' } | { name: 'session'; id: string };
+type Route =
+    | { name: 'sessions' | 'repos' | 'settings' | 'usage' | 'reviews' | 'batches' }
+    | { name: 'session'; id: string };
 
 function parseHash(): Route {
     const hash = location.hash.replace(/^#\/?/, '');
@@ -20,6 +23,7 @@ function parseHash(): Route {
     if (parts[0] === 'session' && parts[1]) return { name: 'session', id: decodeURIComponent(parts[1]) };
     if (parts[0] === 'repos') return { name: 'repos' };
     if (parts[0] === 'reviews') return { name: 'reviews' };
+    if (parts[0] === 'batches') return { name: 'batches' };
     if (parts[0] === 'usage') return { name: 'usage' };
     if (parts[0] === 'settings') return { name: 'settings' };
     return { name: 'sessions' };
@@ -49,6 +53,7 @@ export function App() {
         },
         { path: '#/repos', label: t('仓库', 'Repos'), icon: FolderGit2, active: route.name === 'repos' },
         { path: '#/reviews', label: t('评审', 'Reviews'), icon: ShieldCheck, active: route.name === 'reviews' },
+        { path: '#/batches', label: t('批量', 'Batches'), icon: Layers, active: route.name === 'batches' },
         { path: '#/usage', label: t('用量', 'Usage'), icon: BarChart3, active: route.name === 'usage' },
         {
             path: '#/settings',
@@ -92,6 +97,7 @@ export function App() {
                 {route.name === 'sessions' && <SessionsPage />}
                 {route.name === 'repos' && <ReposPage />}
                 {route.name === 'reviews' && <ReviewsPage />}
+                {route.name === 'batches' && <BatchesPage />}
                 {route.name === 'usage' && <UsagePage />}
                 {route.name === 'settings' && <SettingsPage />}
                 {route.name === 'session' && <SessionPage sessionId={route.id} />}

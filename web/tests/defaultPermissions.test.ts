@@ -26,7 +26,7 @@ beforeEach(() => {
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
 });
 
 describe('default permissions', () => {

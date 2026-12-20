@@ -45,11 +45,11 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_KERNEL_BIN;
-    delete process.env.FUSION_CODE_WEB_ENV_FILE;
-    delete process.env.FUSION_AUTH_TOKEN;
-    delete process.env.FUSION_BASE_URL;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_KERNEL_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_ENV_FILE');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -77,7 +77,7 @@ describe('cancelRun (FCS-1 stop control, #228)', () => {
             expect(errors.length).toBe(1);
             expect(errors[0]!.text).toBe('run cancelled by user');
         } finally {
-            delete process.env.MOCK_DELAY_MS;
+            Reflect.deleteProperty(process.env, 'MOCK_DELAY_MS');
         }
     }, 20000);
 

@@ -24,11 +24,11 @@ beforeEach(() => {
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_KERNEL_BIN;
-    delete process.env.FUSION_BASE_URL;
-    delete process.env.FUSION_AUTH_TOKEN;
-    delete process.env.FUSION_CODE_WEB_ENV_FILE;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_KERNEL_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_ENV_FILE');
 });
 
 function makeSession(repoPath: string): string {
@@ -69,9 +69,9 @@ describe('spawn precheck (#234 P1)', () => {
         tempDirs.push(worktree);
         mkdirSync(worktree, { recursive: true });
         const sessionId = makeSession(worktree);
-        delete process.env.FUSION_BASE_URL;
-        delete process.env.FUSION_AUTH_TOKEN;
-        delete process.env.FUSION_CLIENT_KEY;
+        Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+        Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
+        Reflect.deleteProperty(process.env, 'FUSION_CLIENT_KEY');
 
         const result = await startRun({ sessionId, message: 'x' });
         expect(result.ok).toBe(false);

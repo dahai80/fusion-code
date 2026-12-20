@@ -26,12 +26,12 @@ beforeEach(() => {
     tempDirs.push(dataDir);
     process.env.FUSION_CODE_WEB_DATA_DIR = dataDir;
     process.env.FUSION_CODE_WEB_ENV_FILE = join(dataDir, 'no-such-env-file');
-    delete process.env.FUSION_CODE_WEB_MODEL_OVERRIDE;
-    delete process.env.FUSION_CODE_WEB_PRIVACY_MODE;
-    delete process.env.FUSION_CODE_WEB_MODEL_ALLOWLIST;
-    delete process.env.FUSION_CODE_WEB_LOCAL_MODELS;
-    delete process.env.FUSION_SHELL_GATEWAY_URL;
-    delete process.env.FUSION_MODEL;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_MODEL_OVERRIDE');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_PRIVACY_MODE');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_MODEL_ALLOWLIST');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_LOCAL_MODELS');
+    Reflect.deleteProperty(process.env, 'FUSION_SHELL_GATEWAY_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_MODEL');
     __resetModelPolicyCacheForTest();
 });
 

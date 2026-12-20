@@ -176,11 +176,46 @@ export const api = {
     listReviews: () => get<{ runs: ReviewRun[] }>('/api/reviews'),
     setFindingState: (id: string, index: number, state: FindingState) =>
         post<{ ok: boolean }>(`/api/reviews/${id}/findings/state`, { index, state }),
-    getFindingDiff: (id: string, index: number) =>
-        get<{ diff: string }>(`/api/reviews/${id}/diff?index=${index}`),
+    getFindingDiff: (id: string, index: number) => get<{ diff: string }>(`/api/reviews/${id}/diff?index=${index}`),
     exportReview: (id: string, prNumber?: number) =>
         post<{ ok: boolean; url?: string }>(`/api/reviews/${id}/export`, { prNumber }),
+
+    // P2-2 (epic #531): batch-parallel workbench.
+    listBatches: () => get<{ batches: BatchSummary[] }>('/api/batches'),
+    getBatch: (id: string) => get<{ batch: Batch }>(`/api/batches/${id}`),
+    createBatch: (input: {
+        repoId: string;
+        title: string;
+        tasks: Array<{ title: string; message: string }>;
+        maxParallel?: number;
+    }) => post<{ batch: Batch }>('/api/batches', input),
+    cancelBatch: (id: string) => post<{ ok: boolean }>(`/api/batches/${id}/cancel`),
 };
+
+// P2-2 (epic #531): batch-parallel workbench types (server/web/server/batches.ts shapes).
+export type BatchTaskState = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export type BatchTask = {
+    id: string;
+    sessionId: string;
+    title: string;
+    message: string;
+    state: BatchTaskState;
+    error?: string;
+    // Populated by GET /api/batches/:id from the session's live status.
+    sessionStatus?: string;
+};
+
+export type BatchSummary = {
+    id: string;
+    repoId: string;
+    title: string;
+    createdAt: string;
+    maxParallel: number;
+    counts: Record<BatchTaskState, number>;
+};
+
+export type Batch = Omit<BatchSummary, 'counts'> & { tasks: BatchTask[] };
 
 // Session WS: live event stream with automatic reconnect + backlog replay.
 export function connectSessionWs(

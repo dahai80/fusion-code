@@ -65,11 +65,11 @@ beforeAll(() => {
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_KERNEL_BIN;
-    delete process.env.FUSION_CODE_WEB_GH_BIN;
-    delete process.env.FUSION_BASE_URL;
-    delete process.env.FUSION_AUTH_TOKEN;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_KERNEL_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_GH_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
 });
 
 describe('fileDiff (#229)', () => {
@@ -158,7 +158,7 @@ describe('checkpoint + usage capture from kernel stream (#229/#230)', () => {
             expect(last).toContain('--rewind-files');
             expect(last).toContain('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
         } finally {
-            delete process.env.MOCK_ARGS_FILE;
+            Reflect.deleteProperty(process.env, 'MOCK_ARGS_FILE');
         }
     }, 20_000);
 
@@ -264,7 +264,7 @@ describe('createPullRequest (#229)', () => {
             ]);
             expect(String(remoteBranch.stdout)).toContain('refs/heads/fusion-code/web-test1');
         } finally {
-            delete process.env.FUSION_CODE_WEB_GH_BIN;
+            Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_GH_BIN');
         }
     });
 

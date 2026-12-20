@@ -347,4 +347,65 @@ describe('http + ws stack', () => {
         const { session: pickSession } = (await pickRes.json()) as { session: { id: string; modelOverride?: string } };
         expect(pickSession.modelOverride).toBe('claude-3-5-haiku');
     }, 20_000);
+
+    test('batch routes: validation, create, detail, cancel (epic #531 P2-2)', async () => {
+        // Unknown repo → 400 with the server-side error message.
+        const badRes = await fetch(`http://127.0.0.1:${PORT}/api/batches`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ repoId: 'no-such-repo', title: 'x', tasks: [{ message: 'm' }] }),
+        });
+        expect(badRes.status).toBe(400);
+        const badBody = (await badRes.json()) as { error: string };
+        expect(badBody.error).toContain('repoId does not exist');
+
+        // Connect the repo, then create a 2-task batch capped at 1.
+        const repoRes = await fetch(`http://127.0.0.1:${PORT}/api/repos`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ path: tempDirs[0], name: 'batch-demo' }),
+        });
+        const { repo } = (await repoRes.json()) as { repo: { id: string } };
+
+        const createRes = await fetch(`http://127.0.0.1:${PORT}/api/batches`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+                repoId: repo.id,
+                title: 'http batch',
+                tasks: [{ title: 'one', message: 'first' }, { message: 'second' }],
+                maxParallel: 1,
+            }),
+        });
+        expect(createRes.status).toBe(200);
+        const { batch } = (await createRes.json()) as {
+            batch: { id: string; maxParallel: number; tasks: Array<{ id: string; sessionId: string; title: string }> };
+        };
+        expect(batch.maxParallel).toBe(1);
+        expect(batch.tasks.length).toBe(2);
+        expect(batch.tasks[1].title).toBe('task 2');
+
+        // Detail route enriches each task with its session's live status.
+        const detailRes = await fetch(`http://127.0.0.1:${PORT}/api/batches/${batch.id}`);
+        expect(detailRes.status).toBe(200);
+        const { batch: detail } = (await detailRes.json()) as {
+            batch: { tasks: Array<{ sessionStatus: string }> };
+        };
+        expect(detail.tasks.length).toBe(2);
+        expect(typeof detail.tasks[0].sessionStatus).toBe('string');
+
+        // Cancel marks pending/running tasks cancelled.
+        const cancelRes = await fetch(`http://127.0.0.1:${PORT}/api/batches/${batch.id}/cancel`, { method: 'POST' });
+        expect(cancelRes.status).toBe(200);
+        const listRes = await fetch(`http://127.0.0.1:${PORT}/api/batches`);
+        const { batches } = (await listRes.json()) as {
+            batches: Array<{ id: string; counts: Record<string, number> }>;
+        };
+        const listed = batches.find((b) => b.id === batch.id);
+        expect(listed?.counts.cancelled).toBeGreaterThan(0);
+
+        // Unknown batch id → 404 on detail.
+        const missingRes = await fetch(`http://127.0.0.1:${PORT}/api/batches/nope`);
+        expect(missingRes.status).toBe(404);
+    }, 20_000);
 });

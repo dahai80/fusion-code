@@ -84,7 +84,13 @@ describe('workflow command registry (#241)', () => {
         const res = await fetch(`http://127.0.0.1:${PORT}/api/commands`);
         expect(res.status).toBe(200);
         const { commands } = (await res.json()) as {
-            commands: { name: string; category: string; prompt: string; descriptionEn: string; descriptionZh: string }[];
+            commands: {
+                name: string;
+                category: string;
+                prompt: string;
+                descriptionEn: string;
+                descriptionZh: string;
+            }[];
         };
         expect(commands.length).toBeGreaterThanOrEqual(10);
         const names = new Set(commands.map((c) => c.name));
@@ -155,7 +161,7 @@ describe('session transcript export (#241)', () => {
                 message: { role: 'assistant', content: [{ type: 'text', text: 'Plan: fix then test.' }] },
             }),
         ];
-        writeFileSync(join(projectDir, `${kernelSessionId}.jsonl`), transcript.join('\n') + '\n');
+        writeFileSync(join(projectDir, `${kernelSessionId}.jsonl`), `${transcript.join('\n')}\n`);
 
         const res = await fetch(`http://127.0.0.1:${PORT}/api/sessions/${sessionId}/export`);
         expect(res.status).toBe(200);

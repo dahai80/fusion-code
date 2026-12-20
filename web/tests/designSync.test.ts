@@ -17,15 +17,15 @@ beforeEach(() => {
     tempDirs.push(webDir, designDir);
     process.env.FUSION_CODE_WEB_DATA_DIR = webDir;
     process.env.FUSION_DESIGN_DATA_DIR = designDir;
-    delete process.env.FUSION_CODE_WEB_DESIGN_REPO_ID;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DESIGN_REPO_ID');
     __resetStoreForTest();
 });
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_DESIGN_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_DESIGN_REPO_ID;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_DESIGN_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DESIGN_REPO_ID');
 });
 
 function ensureDesignDir(): string {

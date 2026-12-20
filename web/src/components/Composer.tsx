@@ -1,5 +1,5 @@
 import { ArrowUp, Paperclip, Settings2, Square } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 
 // FCS-1 five-zone session composer (fusion-composer-standard-1101 §1-§5):
@@ -27,6 +27,9 @@ export function Composer(props: {
     const [paramsOpen, setParamsOpen] = useState(false);
 
     // Zone ③: auto-grow 1→8 lines (~176px), overflow scrolls beyond that.
+    // props.value is not read in the body but drives the resize: the effect
+    // must re-run whenever the committed text changes.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: resize is triggered by value changes, not read here
     useEffect(() => {
         const ta = taRef.current;
         if (!ta) return;
