@@ -158,12 +158,20 @@ describe("registry plugin installation end to end", () => {
 		const commandBody = await readFile(commandPath, "utf8");
 		expect(commandBody).toContain("registry-smoke-ok");
 
-		// Fresh-process command loading (loadAllPlugins) resolves plugins
-		// through marketplaceManager, whose catalog lookup is currently a
-		// stub (getPluginByIdCacheOnly returns null) — a pre-existing platform
-		// gap affecting every marketplace-format plugin, not just registry
-		// installs. Asserted at the artifact level here: settings + metadata +
-		// on-disk command are exactly what a working loader consumes.
+		// Fresh-process command loading (loadAllPlugins) must resolve the
+		// installed plugin from its recorded installed_plugins.json metadata
+		// when no marketplace checkout exists (#554) — the marketplace catalog
+		// lookup is a stub, so the installed record is the only source of truth.
+		const { loadAllPlugins } = await import(
+			"../../utils/plugins/pluginLoader.js"
+		);
+		const loaded = await loadAllPlugins();
+		const smoke = [...loaded.enabled, ...loaded.disabled].find(
+			(p) => p.name === "registry-smoke",
+		);
+		expect(smoke).toBeDefined();
+		expect(smoke?.enabled).toBe(true);
+		expect(smoke?.commandsPath?.includes("registry-smoke")).toBe(true);
 	});
 
 	it("refuses archive bytes that do not match source.sha256 without metadata or success", async () => {

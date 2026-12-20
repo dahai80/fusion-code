@@ -2082,6 +2082,13 @@ async function loadPluginsFromMarketplaces({
 				return null;
 			}
 
+			// installed_plugins.json records what's actually cached on disk
+			// (version for the full loader's first-pass probe, installPath for
+			// the cache-only loader's direct read). Also consumed by the #554
+			// fallback below — resolved from the record when no marketplace
+			// checkout exists.
+			const installEntry = installedPluginsData.plugins[pluginId]?.[0];
+
 			// Look up plugin entry from pre-loaded marketplace catalog (no per-plugin I/O).
 			// Fall back to getPluginByIdCacheOnly if the catalog couldn't be pre-loaded.
 			let result: Awaited<ReturnType<typeof getPluginByIdCacheOnly>> = null;
@@ -2101,6 +2108,32 @@ async function loadPluginsFromMarketplaces({
 			}
 
 			if (!result) {
+				// #554: no marketplace checkout resolves this plugin (the catalog
+				// path missed and the marketplaceManager lookup is a stub). Fall
+				// back to the plugin's own installed_plugins.json record — it
+				// carries the original immutable source + installPath, which is
+				// exactly what the loaders consume for external sources. The
+				// enterprise-policy guard above has already run, so an
+				// unverifiable source never reaches this point with a policy active.
+				if (installEntry?.source && installEntry.installPath) {
+					result = {
+						id: pluginId,
+						name: pluginName ?? pluginId,
+						entry: {
+							name: pluginName ?? pluginId,
+							version: installEntry.version,
+							source: installEntry.source,
+							strict: true,
+						},
+						marketplaceInstallLocation: "",
+					};
+					logForDebugging(
+						`[plugins] ${pluginId} resolved from installed metadata (no marketplace checkout)`,
+					);
+				}
+			}
+
+			if (!result) {
 				errors.push({
 					type: "plugin-not-found",
 					source: pluginId,
@@ -2110,10 +2143,6 @@ async function loadPluginsFromMarketplaces({
 				return null;
 			}
 
-			// installed_plugins.json records what's actually cached on disk
-			// (version for the full loader's first-pass probe, installPath for
-			// the cache-only loader's direct read).
-			const installEntry = installedPluginsData.plugins[pluginId]?.[0];
 			return cacheOnly
 				? loadPluginFromMarketplaceEntryCacheOnly(
 						result.entry,
