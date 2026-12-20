@@ -82,7 +82,7 @@ function extractFinalAnswer(traj: CollectedTrajectory): string {
 function renderAssistantTurn(traj: CollectedTrajectory): string {
 	const parts: string[] = [];
 	for (const s of traj.steps) {
-		if (s.role !== "assistant") continue;
+		if (s.role !== "assistant" && !s.toolResults?.length) continue;
 		const t = stepToText(s);
 		if (t) parts.push(t);
 	}
