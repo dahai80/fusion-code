@@ -62,8 +62,8 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-    delete process.env.FUSION_CODE_CONFIG_DIR;
-    delete process.env.FUSION_CODE_WEB_GH_BIN;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_CONFIG_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_GH_BIN');
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 });
 

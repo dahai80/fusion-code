@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FileChange, UsageRepoRow, UsageSessionRow, UsageSummary } from '../shared/types';
+import { cancelBatch, createBatch, getBatch, listBatches } from './batches';
 import { listCommands } from './commandRegistry';
 import { bindHost, log, logWarn, webPort } from './config';
 import { startDesignSync, stopDesignSync } from './designSync';
@@ -16,6 +17,7 @@ import {
     runVerifyCommand,
 } from './gitRepo';
 import { modelInfo, resolveSessionModel } from './modelPolicy';
+import { exportReviewToPr, getFindingDiff, listReviewRuns, setFindingState } from './reviews';
 import {
     bufferedEvents,
     cancelRun,
@@ -30,12 +32,6 @@ import {
 } from './runner';
 import { serveStatic } from './static';
 import * as store from './store';
-import {
-    exportReviewToPr,
-    getFindingDiff,
-    listReviewRuns,
-    setFindingState,
-} from './reviews';
 
 function json(data: unknown, status = 200): Response {
     return new Response(JSON.stringify(data), {
@@ -219,10 +215,65 @@ async function handleApi(req: Request, url: URL): Promise<Response | null> {
         const prNumber = body.prNumber === undefined ? undefined : Number(body.prNumber);
         const res = exportReviewToPr(
             reviewExportMatch[1]!,
-            prNumber !== undefined && Number.isInteger(prNumber) ? prNumber : undefined,
+            prNumber !== undefined && Number.isInteger(prNumber) ? prNumber : undefined
         );
         return res.ok ? json({ ok: true, url: res.url }) : json({ error: res.error }, 400);
     }
+    // ---- batches (epic #531 P2-2: batch-parallel workbench) ----
+    if (pathname === '/api/batches' && method === 'GET') {
+        return json({ batches: listBatches() });
+    }
+    if (pathname === '/api/batches' && method === 'POST') {
+        const body = await readBody(req);
+        const rawTasks = Array.isArray(body.tasks) ? body.tasks : [];
+        const result = createBatch({
+            repoId: String(body.repoId ?? ''),
+            title: String(body.title ?? ''),
+            tasks: rawTasks.map((t) => {
+                const task = t as Record<string, unknown>;
+                return {
+                    title: String(task.title ?? ''),
+                    message: String(task.message ?? ''),
+                };
+            }),
+            model: body.model ? String(body.model) : undefined,
+            maxParallel: body.maxParallel ? Number(body.maxParallel) : undefined,
+            createSession: (input) =>
+                store.createSession({
+                    title: input.title,
+                    repoId: input.repoId,
+                    branch: 'main',
+                    environment: 'default',
+                    isolateWorktree: input.isolateWorktree,
+                    model: input.model,
+                }),
+            startRun,
+            subscribe,
+        });
+        return result.ok ? json({ batch: result.batch }) : json({ error: result.error }, 400);
+    }
+    const batchMatch = pathname.match(/^\/api\/batches\/([^/]+)(?:\/(.*))?$/);
+    if (batchMatch) {
+        const id = batchMatch[1];
+        const sub = batchMatch[2] ?? '';
+        if (sub === '' && method === 'GET') {
+            const batch = getBatch(id);
+            if (!batch) return json({ error: 'batch not found' }, 404);
+            const tasks = batch.tasks.map((t) => {
+                const session = store.getSession(t.sessionId);
+                return {
+                    ...t,
+                    sessionStatus: session?.status ?? 'unknown',
+                };
+            });
+            return json({ batch: { ...batch, tasks } });
+        }
+        if (sub === 'cancel' && method === 'POST') {
+            const result = cancelBatch(id);
+            return result.ok ? json({ ok: true }) : json({ error: result.error }, 404);
+        }
+    }
+
     if (pathname === '/api/sessions' && method === 'POST') {
         const body = await readBody(req);
         const repoId = String(body.repoId ?? '');

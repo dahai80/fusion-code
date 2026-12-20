@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { log, logWarn } from './config';
@@ -78,11 +78,7 @@ export function listReviewRuns(): ReviewRun[] {
     return runs;
 }
 
-export function setFindingState(
-    id: string,
-    index: number,
-    state: FindingState,
-): { ok: boolean; error?: string } {
+export function setFindingState(id: string, index: number, state: FindingState): { ok: boolean; error?: string } {
     const path = runPath(id);
     if (!existsSync(path)) return { ok: false, error: `review run ${id} not found` };
     let run: (StoredRun & { states?: Record<string, FindingState> }) | null = null;
@@ -118,10 +114,7 @@ export function getFindingDiff(id: string, index: number): { ok: boolean; diff?:
 
 // Export the findings back into the PR as a markdown comment. PR resolution:
 // explicit prNumber, else `gh pr view` in the review repo (best-effort).
-export function exportReviewToPr(
-    id: string,
-    prNumber?: number,
-): { ok: boolean; url?: string; error?: string } {
+export function exportReviewToPr(id: string, prNumber?: number): { ok: boolean; url?: string; error?: string } {
     const run = readRun(id);
     if (!run) return { ok: false, error: `review run ${id} not found` };
     const ghBin = process.env.FUSION_CODE_WEB_GH_BIN ?? 'gh';
@@ -157,10 +150,23 @@ export function exportReviewToPr(
         cwd: run.cwd,
         encoding: 'utf8',
     });
-    const url = String(proc.stdout ?? '').trim().split('\n').pop() ?? '';
+    const url =
+        String(proc.stdout ?? '')
+            .trim()
+            .split('\n')
+            .pop() ?? '';
     if (proc.status !== 0 || !url.startsWith('http')) {
-        logWarn(`export review: gh pr comment failed: ${String(proc.stderr ?? '').trim().slice(0, 300)}`);
-        return { ok: false, error: `gh pr comment failed: ${String(proc.stderr ?? '').trim().slice(0, 300)}` };
+        logWarn(
+            `export review: gh pr comment failed: ${String(proc.stderr ?? '')
+                .trim()
+                .slice(0, 300)}`
+        );
+        return {
+            ok: false,
+            error: `gh pr comment failed: ${String(proc.stderr ?? '')
+                .trim()
+                .slice(0, 300)}`,
+        };
     }
     log(`export review: ${url}`);
     return { ok: true, url };

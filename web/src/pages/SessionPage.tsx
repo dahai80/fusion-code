@@ -98,8 +98,12 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
             }
             // FCS-1: composer context chips + ⚙ params need the repo record
             // (name/environment/setup) and the model capability surface.
-            api.getRepo(detail.session.repoId).then((r) => setRepo(r.repo)).catch(() => {});
-            api.modelInfo().then((m) => setModelDefault(m.defaultModel)).catch(() => {});
+            api.getRepo(detail.session.repoId)
+                .then((r) => setRepo(r.repo))
+                .catch(() => {});
+            api.modelInfo()
+                .then((m) => setModelDefault(m.defaultModel))
+                .catch(() => {});
             setError('');
         } catch (err) {
             setError(String(err));

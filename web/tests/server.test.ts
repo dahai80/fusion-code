@@ -45,10 +45,10 @@ beforeAll(() => {
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_KERNEL_BIN;
-    delete process.env.FUSION_BASE_URL;
-    delete process.env.FUSION_AUTH_TOKEN;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_KERNEL_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
 });
 
 describe('gitRepo helpers', () => {

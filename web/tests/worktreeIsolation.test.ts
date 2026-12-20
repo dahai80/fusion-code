@@ -64,12 +64,12 @@ beforeEach(() => {
 
 afterAll(() => {
     for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
-    delete process.env.FUSION_CODE_WEB_DATA_DIR;
-    delete process.env.FUSION_CODE_WEB_KERNEL_BIN;
-    delete process.env.FUSION_BASE_URL;
-    delete process.env.FUSION_AUTH_TOKEN;
-    delete process.env.FUSION_CODE_WEB_ENV_FILE;
-    delete process.env.FUSION_CODE_CONFIG_DIR;
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_DATA_DIR');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_KERNEL_BIN');
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_ENV_FILE');
+    Reflect.deleteProperty(process.env, 'FUSION_CODE_CONFIG_DIR');
 });
 
 describe('worktree isolation (#237)', () => {
