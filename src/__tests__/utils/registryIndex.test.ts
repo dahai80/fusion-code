@@ -137,7 +137,8 @@ describe("install-safe registry acquisition", () => {
 		}
 		process.env.FUSION_OFFLINE = "1";
 		const cached = await fetchRegistryIndexForInstall(url);
-		expect(cached.plugins[0].name).toBe("cached-plugin");
+		expect(cached.index.plugins[0].name).toBe("cached-plugin");
+		expect(cached.fromCache).toBe(true);
 	});
 
 	it("keeps discovery best-effort with stale cache and empty fallback", async () => {
