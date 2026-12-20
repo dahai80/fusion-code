@@ -651,6 +651,47 @@ export function editsAfterLastTest(messages: readonly unknown[]): boolean {
 }
 
 /**
+ * File paths edited after the most recent test/build Bash command — companion
+ * to editsAfterLastTest (#543 phase 2). The delivery gate's autotest leg uses
+ * these as the changed-files input, so only paths touched since the last
+ * green test run are verified. Order follows first-edit order; duplicates are
+ * removed. Non-string or missing file_path inputs are ignored.
+ */
+export function editedFilesAfterLastTest(
+	messages: readonly unknown[],
+): string[] {
+	let lastTest = -1;
+	let seq = 0;
+	const lastEditSeq = new Map<string, number>();
+	for (const m of messages) {
+		const content = (
+			m as { message?: { content?: unknown } } | undefined
+		)?.message?.content;
+		if (!Array.isArray(content)) continue;
+		for (const block of content) {
+			if (!block || block.type !== "tool_use") continue;
+			seq++;
+			if (block.name === "Bash") {
+				const cmd =
+					typeof block.input?.command === "string" ? block.input.command : "";
+				if (TEST_COMMAND_PATTERN.test(cmd)) {
+					lastTest = seq;
+				}
+			} else if (FILE_EDIT_TOOL_NAMES.has(block.name)) {
+				const filePath = block.input?.file_path;
+				if (typeof filePath !== "string" || filePath.length === 0) continue;
+				// Last edit wins: a file re-edited after the last test run still
+				// counts as pending verification.
+				lastEditSeq.set(filePath, seq);
+			}
+		}
+	}
+	return [...lastEditSeq.entries()]
+		.filter(([, editSeq]) => editSeq > lastTest)
+		.map(([path]) => path);
+}
+
+/**
  * True when the most recent test/build Bash command in the session failed
  * (its tool_result reports a nonzero exit code) — i.e. the model saw the
  * verification fail but may still report the task as complete. The Bash

@@ -959,7 +959,7 @@ export const SettingsSchema = lazySchema(() =>
 						.enum(["off", "tests", "tests+autotest"])
 						.optional()
 						.describe(
-							"Post-edit verification gate. 'off' disables it, 'tests' runs the repo test command after edits, 'tests+autotest' additionally routes UI-facing changes through fusion-autotest (pending headless CLI support). Default: 'tests'.",
+							"Post-edit verification gate. 'off' disables it, 'tests' runs the repo test command after edits, 'tests+autotest' additionally routes UI-facing changes through the fusion-autotest verify CLI (dahai80/fusion-autotest#66). Default: 'tests'.",
 						),
 					timeoutSeconds: z
 						.number()

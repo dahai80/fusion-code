@@ -40,7 +40,7 @@ import {
 	createUserInterruptionMessage,
 	createUserMessage,
 } from "../utils/messages.js";
-import { editsAfterLastTest } from "../utils/queryHelpers.js";
+import { editsAfterLastTest, editedFilesAfterLastTest } from "../utils/queryHelpers.js";
 import type { SystemPrompt } from "../utils/systemPromptType.js";
 import { getTaskListId, listTasks } from "../utils/tasks.js";
 import { getAgentName, getTeamName, isTeammate } from "../utils/teammate.js";
@@ -501,6 +501,10 @@ export async function* handleStopHooks(
 				const gateDecision = await maybeRunDeliveryGate({
 					projectDir: getCwd(),
 					editsPendingVerification: editsAfterLastTest([
+						...messagesForQuery,
+						...assistantMessages,
+					]),
+					changedFiles: editedFilesAfterLastTest([
 						...messagesForQuery,
 						...assistantMessages,
 					]),
