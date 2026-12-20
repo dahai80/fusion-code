@@ -1545,6 +1545,11 @@ export const InstalledPluginSchema = lazySchema(() =>
 			.string()
 			.optional()
 			.describe("Git commit SHA for git-based plugins (for version tracking)"),
+		source: PluginSourceSchema()
+			.optional()
+			.describe(
+				"Original immutable install source — lets the loader resolve the plugin without a marketplace checkout (#554)",
+			),
 	}),
 );
 
@@ -1625,6 +1630,11 @@ export const PluginInstallationEntrySchema = lazySchema(() =>
 			.string()
 			.optional()
 			.describe("Git commit SHA for git-based plugins"),
+		source: PluginSourceSchema()
+			.optional()
+			.describe(
+				"Original immutable install source — lets the loader resolve the plugin without a marketplace checkout (#554)",
+			),
 	}),
 );
 

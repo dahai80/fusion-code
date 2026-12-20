@@ -887,6 +887,7 @@ export function addInstalledPlugin(
 		installedAt: metadata.installedAt,
 		lastUpdated: metadata.lastUpdated,
 		gitCommitSha: metadata.gitCommitSha,
+		...(metadata.source !== undefined && { source: metadata.source }),
 		...(projectPath && { projectPath }),
 	};
 

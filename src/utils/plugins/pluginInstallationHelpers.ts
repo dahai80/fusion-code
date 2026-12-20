@@ -221,6 +221,9 @@ export async function cacheAndRegisterPlugin(
 			lastUpdated: now,
 			installPath: finalPath,
 			gitCommitSha,
+			// Recorded so a fresh process can resolve the plugin without a
+			// marketplace checkout (#554).
+			source,
 		},
 		scope,
 		projectPath,
