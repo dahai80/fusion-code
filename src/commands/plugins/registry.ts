@@ -64,7 +64,7 @@ export async function installRegistryPlugin(
 	name: string,
 	scope: RegistryInstallScope,
 ): Promise<{ type: "text"; value: string }> {
-	const { entry, pluginId } = await resolveRegistryPlugin(name);
+	const { entry, pluginId, fromCache } = await resolveRegistryPlugin(name);
 	const result = await installResolvedPlugin({ pluginId, entry, scope });
 	if (result.ok !== true) {
 		const failure = result as { reason: string; message?: string };
@@ -73,9 +73,15 @@ export async function installRegistryPlugin(
 		);
 	}
 	logForDebugging(`[registry] installed ${pluginId} at ${scope} scope`);
+	// The registry index can come from the stale local cache when the remote
+	// fetch fails; the user must see that provenance, since a re-pinned newer
+	// SHA may have been skipped.
+	const cacheNote = fromCache
+		? " (registry index from local cache)"
+		: "";
 	return {
 		type: "text",
-		value: `Installed ${pluginId} at ${scope} scope. Reload plugins or start a new process before use.`,
+		value: `Installed ${pluginId} at ${scope} scope${cacheNote}. Reload plugins or start a new process before use.`,
 	};
 }
 

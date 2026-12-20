@@ -35,13 +35,15 @@ export async function resolveRegistryPlugin(name: string): Promise<{
 	entry: PluginMarketplaceEntry;
 	pluginId: string;
 	registryEntry: RegistryEntry;
+	fromCache: boolean;
 }> {
-	const index = await fetchRegistryIndexForInstall();
+	const { index, fromCache } = await fetchRegistryIndexForInstall();
 	const registryEntry = resolveRegistryEntry(index, name);
 	return {
 		entry: toRegistryMarketplaceEntry(registryEntry),
 		pluginId: registryPluginId(registryEntry),
 		registryEntry,
+		fromCache,
 	};
 }
 

@@ -150,10 +150,10 @@ async function writeCache(index: RegistryIndex): Promise<void> {
 
 export async function fetchRegistryIndexForInstall(
 	url: string = defaultRegistryUrl(),
-): Promise<RegistryIndex> {
+): Promise<{ index: RegistryIndex; fromCache: boolean }> {
 	const cached = await readCache();
 	if (isOffline()) {
-		if (cached) return cached;
+		if (cached) return { index: cached, fromCache: true };
 		throw new Error(
 			"Registry installation is unavailable offline without a valid cached registry",
 		);
@@ -174,7 +174,7 @@ export async function fetchRegistryIndexForInstall(
 		logForDebugging(
 			`[registry] install fetched ${parsed.data.plugins.length} entries from ${url}`,
 		);
-		return parsed.data;
+		return { index: parsed.data, fromCache: false };
 	} catch (err) {
 		remoteError = err as Error;
 		logForDebugging(`[registry] install fetch failed: ${remoteError.message}`);
@@ -183,7 +183,7 @@ export async function fetchRegistryIndexForInstall(
 		logForDebugging(
 			"[registry] install using valid cached index after fetch failure",
 		);
-		return cached;
+		return { index: cached, fromCache: true };
 	}
 	throw new Error(
 		`Unable to load registry for installation: ${remoteError.message}`,
