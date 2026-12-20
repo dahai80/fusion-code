@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.100
+version: 0.8.101
 updated: 2026-12-19
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,13 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.101 - 2026-12-20
+
+### Fixed
+
+- Deferred-minors cleanup from the registry-install review (#555/#531): a successful `plugin install --registry` can no longer fall through to the legacy marketplace installer; installing from the stale cached registry index now discloses "(registry index from local cache)" in the result; a failed rollback settings write is surfaced in the install error instead of failing silently; archive `source.rootDir` from untrusted registry JSON must be a safe relative path (no absolute, traversal, or control characters).
+- Removed two dead MCP-service imports flagged by the lint gate (`useManageMCPConnections`).
 
 ## 0.8.100 - 2026-12-19
 
