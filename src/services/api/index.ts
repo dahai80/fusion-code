@@ -5,6 +5,7 @@
 // NOT re-exported — they are private api internals.
 export * from "./messages.js";
 export * from "./client.js";
+export * from "./clientTransport.js";
 export * from "./dumpPrompts.js";
 export * from "./errors.js";
 export * from "./errorUtils.js";
