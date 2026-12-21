@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.104
-updated: 2026-12-20
+version: 0.8.105
+updated: 2026-12-21
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,19 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.105 - 2026-12-21
+
+### Fixed
+
+- Remote task dispatch now POSIX single-quote escapes remote paths, executable, and prompts so `$(...)` and other shell content in a prompt stays literal on the remote host (PR #567)
+- Batch workbench: terminal run events buffered before subscription now complete the task (older manual-run events are ignored via turn_started matching); subscriptions are removed when tasks finish or batches are cancelled (PR #567)
+- Cancelling a batch now cancels active model runs through the real runner cancellation interface, including runs whose `startRun()` resolves after cancellation, without overwriting persisted cancelled state (PR #567)
+- Registry CLI tests mock only a handler adapter (`cli/handlers/pluginRegistry.ts`), preventing Bun process-global module mocks from replacing the real shared registry service in later test files (PR #567)
+
+### Tests
+
+- 92 web tests, 1,404 root tests (`src/__tests__/ --isolate`), real-runner cancel integration test proves `cancelBatch()` terminates the mock kernel process
 
 ## 0.8.104 - 2026-12-20
 
