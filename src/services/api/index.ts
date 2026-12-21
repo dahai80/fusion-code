@@ -3,7 +3,7 @@
 // `bun run lint:layers:reverse`). Internal-only files (adminRequests /
 // emptyUsage / fusion-mlx-tool-validator / ultrareviewQuota) deliberately
 // NOT re-exported — they are private api internals.
-export * from "./messages.js";
+
 export * from "./client.js";
 export * from "./clientTransport.js";
 export * from "./dumpPrompts.js";
@@ -13,6 +13,7 @@ export * from "./fusion-mlx-adapter.js";
 export * from "./fusion-mlx-stream.js";
 export * from "./fusion-mlx-types.js";
 export * from "./logging.js";
+export * from "./messages.js";
 export * from "./promptCacheBreakDetection.js";
 export * from "./usage.js";
 export * from "./withRetry.js";

@@ -49,7 +49,7 @@ function stubFetch(handler: (url: string) => Promise<Response>): void {
 			signal.addEventListener(
 				"abort",
 				() => reject(new Error("The operation timed out.")),
-				{ once: true }
+				{ once: true },
 			);
 		});
 		return Promise.race([handler(String(input)), aborted]);
@@ -88,7 +88,7 @@ describe("checkFusionMlxHealth (#569)", () => {
 		const { checkFusionMlxHealth } = await importAdapter();
 		process.env.FUSION_MLX_HEALTH_TIMEOUT_MS = "200";
 		stubFetch(
-			() => new Promise<Response>(() => {}) // hangs beyond the 200ms budget
+			() => new Promise<Response>(() => {}), // hangs beyond the 200ms budget
 		);
 		const status = await checkFusionMlxHealth();
 		expect(status.available).toBe(false);
@@ -108,7 +108,9 @@ describe("checkFusionMlxHealth (#569)", () => {
 	it("clamps invalid FUSION_MLX_HEALTH_TIMEOUT_MS values to the bounded range", async () => {
 		const { checkFusionMlxHealth } = await importAdapter();
 		process.env.FUSION_MLX_HEALTH_TIMEOUT_MS = "not-a-number";
-		stubFetch(async () => new Response(JSON.stringify(okModelsBody), { status: 200 }));
+		stubFetch(
+			async () => new Response(JSON.stringify(okModelsBody), { status: 200 }),
+		);
 		const status = await checkFusionMlxHealth();
 		// Invalid config must not disable the probe or set an absurd budget —
 		// the request still completes and reports availability.
@@ -118,10 +120,17 @@ describe("checkFusionMlxHealth (#569)", () => {
 
 describe("formatMlxUnavailable (#569)", () => {
 	it("appends probe diagnostics to the user-facing error", async () => {
-		const { formatMlxUnavailable } = await import("../../../services/api/index.js");
+		const { formatMlxUnavailable } = await import(
+			"../../../services/api/index.js"
+		);
 		const message = formatMlxUnavailable(
 			{ url: "http://127.0.0.1:11432", source: "FUSION_MLX_BASE_URL" },
-			{ available: false, models: [], httpStatus: 503, error: "HTTP 503 Service Unavailable" }
+			{
+				available: false,
+				models: [],
+				httpStatus: 503,
+				error: "HTTP 503 Service Unavailable",
+			},
 		);
 		expect(message).toContain("Local inference service unavailable");
 		expect(message).toContain("503");
@@ -129,10 +138,12 @@ describe("formatMlxUnavailable (#569)", () => {
 	});
 
 	it("keeps the actionable endpoint guidance when no probe error exists", async () => {
-		const { formatMlxUnavailable } = await import("../../../services/api/index.js");
+		const { formatMlxUnavailable } = await import(
+			"../../../services/api/index.js"
+		);
 		const message = formatMlxUnavailable(
 			{ url: "http://127.0.0.1:11432", source: "default" },
-			{ available: false, models: [] }
+			{ available: false, models: [] },
 		);
 		expect(message).toContain("FUSION_MLX_BASE_URL / FUSION_GATEWAY_URL");
 	});
