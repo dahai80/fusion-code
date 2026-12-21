@@ -31,6 +31,7 @@ start_watcher() {
         tail -n 0 -F "$LOGFILE" 2>/dev/null \
             | grep --line-buffered -E "OpenAI /chat: model=" \
             | grep --line-buffered -vE "model=(Qwen3.8-27B-4bit-mtp|mlx-community--Qwen3.5-4B-MLX-4bit|Qwen3.5-4B)" \
+            | grep --line-buffered -v -F -e "$WATCH_EXCLUDE_PATTERN" \
             | while read -r line; do
                 printf '%s\n' "$line" >> "$WATCH_FLAG"
             done
@@ -62,6 +63,8 @@ print(key)
 PY
 )
 MODEL=${MODEL:-Qwen3.8-27B-4bit-mtp}
+WATCH_EXCLUDE_PATTERN="model=$MODEL"
+HOST_BINARY="$REPO/dist/fusion-code"
 A20_OUTPUT=${A20_OUTPUT:-$REPO/benchmarks/tb2/jobs}
 MIRROR_ROOT=${TB2_MIRROR_ROOT:-/tmp/tb2-a20}
 TB2_SOURCE_PATH=${TB2_SOURCE_PATH:-/tmp/tb2-inspect}
@@ -73,15 +76,14 @@ TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-documen
 
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
-mkdir -p "$HOME/.local/bin" && rm -f "$HOME/.local/bin/fusion-code" && cp ./dist/fusion-code "$HOME/.local/bin/fusion-code"
 # macOS ad-hoc signature race: exec right after copy can hit SIGKILL while the
 # kernel verifies a half-flushed signature (also seen when a concurrent build
 # rewrites the binary between trials). Force re-sign + settle before exec.
 if command -v codesign >/dev/null 2>&1; then
-    codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1 || true
+    codesign --force --sign - "$HOST_BINARY" >/dev/null 2>&1 || true
 fi
 sleep 2
-"$HOME/.local/bin/fusion-code" --version
+"$HOST_BINARY" --version
 
 if [ ! -d "$TB2_SOURCE_PATH/.git" ]; then
     git clone --filter=blob:none \
@@ -164,7 +166,7 @@ PY
     if [ -n "${FUSION_CODE_TB2_ADAPTER:-}" ]; then
         export FUSION_CODE_TB2_ADAPTER
     fi
-    export FUSION_CODE_TB2_HOST_BINARY="$HOME/.local/bin/fusion-code"
+    export FUSION_CODE_TB2_HOST_BINARY="$HOST_BINARY"
     export PYTHONPATH="$REPO/benchmarks/tb2"
     MOUNTS=$(python3 -c "
 import json, os
@@ -181,7 +183,7 @@ print(json.dumps([
     # Crash reports 2026-12-03 12:22/13:42: harbor-spawned fusion-code dies with
     # CODESIGNING "Taskgated Invalid Signature" when a concurrent build rewrites
     # the binary between trials. Re-sign before every trial launch.
-    codesign --force --sign - "$HOME/.local/bin/fusion-code" >/dev/null 2>&1
+    codesign --force --sign - "$HOST_BINARY" >/dev/null 2>&1
     if harbor run -p "$TASKDIR" \
         --agent fusion_code_agent_external:FusionCodeExternal \
         --mounts "$MOUNTS" --n-concurrent 1 \
