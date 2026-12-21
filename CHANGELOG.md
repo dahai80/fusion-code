@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.106
+version: 0.8.107
 updated: 2026-12-21
 owner: "@dahai"
 source_of_truth:
@@ -20,6 +20,14 @@ All notable changes to fusion-code are documented here.
 
 ## Unreleased
 
+## 0.8.107 - 2026-12-21
+
+### Fixed
+
+- Local MLX streaming request paths (`streamFusionMlx` and the `/v1/messages` interception path) now set `stream_options: { include_usage: true }`, so successful agent tasks report real terminal `output_tokens` instead of `0` (PR #574, closes #572)
+- No token estimation or synthesis was added: missing terminal usage remains distinguishable from real usage (PR #574)
+- Trajectory exports (SFT/GRPO/DPO) preserve user-role `tool_result` observations between actions instead of silently dropping them (PR #573)
+- TB2 A20 runner no longer replaces the operator-managed `~/.local/bin/fusion-code` binary — it uses a worktree-local `dist/fusion-code` — and the engine foreign-traffic watcher excludes the selected model (PR #573)
 ## 0.8.106 - 2026-12-21
 
 ### Fixed
