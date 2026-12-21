@@ -7,7 +7,7 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.105
+version: 0.8.106
 updated: 2026-12-21
 owner: "@dahai"
 source_of_truth:
@@ -19,6 +19,13 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.106 - 2026-12-21
+
+### Fixed
+
+- MLX health probe budget is now `FUSION_MLX_HEALTH_TIMEOUT_MS` (clamped 1000-120000ms, default raised 3000 -> 10000): a healthy local gateway whose `/v1/models` catalog answers in ~3s no longer blocks every local-model request (PR #570, closes #569)
+- Preflight failures surface their cause in the thrown error — HTTP status for non-2xx catalog responses, original fetch error for timeouts — instead of only an opt-in debug log (PR #570)
 
 ## 0.8.105 - 2026-12-21
 
