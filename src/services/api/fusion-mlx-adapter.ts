@@ -1463,6 +1463,7 @@ export async function* streamFusionMlx(
 			? { enable_thinking: inferenceParams.enable_thinking }
 			: {}),
 		stream: true,
+		stream_options: { include_usage: true },
 		...(mlxTools && mlxTools.length > 0 ? { tools: mlxTools } : {}),
 		...(options.response_format
 			? { response_format: options.response_format }
@@ -1843,6 +1844,9 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 					? { repetition_penalty: inferenceParams.repetition_penalty }
 					: {}),
 				stream: body.stream === true,
+				...(body.stream === true
+					? { stream_options: { include_usage: true } }
+					: {}),
 				...(toolsForMlx ? { tools: toolsForMlx } : {}),
 				...convertToolChoice(body.tool_choice),
 				// Qwen3 thinking mode: prefer the request's thinking parameter (/think toggle), otherwise fall back to the model heuristic (27B+ auto-enabled)

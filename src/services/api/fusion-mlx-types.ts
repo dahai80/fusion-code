@@ -65,6 +65,7 @@ export interface MLXChatCompletionRequest {
 	frequency_penalty?: number;
 	presence_penalty?: number;
 	stream?: boolean;
+	stream_options?: { include_usage: boolean };
 	tools?: MLXToolDefinition[];
 	tool_choice?:
 		| "auto"

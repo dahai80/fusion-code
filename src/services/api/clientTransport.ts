@@ -34,7 +34,7 @@ import type { FusionMlxStatus } from "./fusion-mlx-adapter.js";
 // opt-in debug log; the reason now appears directly in the thrown error.
 export function formatMlxUnavailable(
 	ep: { url: string; source: string },
-	status: Partial<FusionMlxStatus>
+	status: Partial<FusionMlxStatus>,
 ): string {
 	let message =
 		`Local inference service unavailable (endpoint: ${ep.url}, source: ${ep.source})\n` +
