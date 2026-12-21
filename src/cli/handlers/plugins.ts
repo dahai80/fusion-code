@@ -648,11 +648,9 @@ export async function pluginDiscoverHandler(query = ""): Promise<void> {
 
 // plugin preview (registry metadata only, no payload installation)
 export async function pluginPreviewHandler(plugin: string): Promise<void> {
+	const { previewPlugin } = await import("./pluginRegistry.js");
 	try {
-		const { previewRegistryPlugin } = await import(
-			"../../commands/plugins/registry.js"
-		);
-		const result = await previewRegistryPlugin(plugin);
+		const result = await previewPlugin(plugin);
 		cliOk(result.value);
 	} catch (error) {
 		handleMarketplaceError(error, `preview plugin ${plugin}`);
@@ -696,11 +694,9 @@ export async function pluginInstallHandler(
 	});
 
 	if (options.registry) {
+		const { installPluginFromRegistry } = await import("./pluginRegistry.js");
 		try {
-			const { installRegistryPlugin } = await import(
-				"../../commands/plugins/registry.js"
-			);
-			const result = await installRegistryPlugin(
+			const result = await installPluginFromRegistry(
 				plugin,
 				scope as "user" | "project" | "local",
 			);

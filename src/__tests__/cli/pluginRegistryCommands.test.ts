@@ -12,9 +12,9 @@ const installRegistryPlugin = mock(async (_name: string, _scope: string) => ({
 	value: "fixture installed",
 }));
 const installPlugin = mock(async (_name: string, _scope: string) => undefined);
-mock.module("../../commands/plugins/registry.js", () => ({
-	previewRegistryPlugin,
-	installRegistryPlugin,
+mock.module("../../cli/handlers/pluginRegistry.js", () => ({
+	previewPlugin: previewRegistryPlugin,
+	installPluginFromRegistry: installRegistryPlugin,
 }));
 mock.module("../../services/plugins/index.js", () => ({
 	installPlugin,
