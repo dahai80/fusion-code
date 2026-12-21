@@ -27,6 +27,26 @@ import { logForDebugging } from "../../utils/debug.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { createSeamClient, type LlmClient } from "../llm/client.js";
 import { CLIENT_REQUEST_ID_HEADER } from "./client.js";
+import type { FusionMlxStatus } from "./fusion-mlx-adapter.js";
+
+// #569: preflight failure message with endpoint guidance + probe diagnostics.
+// The old message hid the real cause (HTTP status / fetch error) behind an
+// opt-in debug log; the reason now appears directly in the thrown error.
+export function formatMlxUnavailable(
+	ep: { url: string; source: string },
+	status: Partial<FusionMlxStatus>
+): string {
+	let message =
+		`Local inference service unavailable (endpoint: ${ep.url}, source: ${ep.source})\n` +
+		"Precedence: FUSION_GATEWAY_URL > FUSION_MLX_BASE_URL > MLX_BASE_URL > default http://127.0.0.1:11432.\n" +
+		"Set FUSION_MLX_BASE_URL / FUSION_GATEWAY_URL to override, or unset\n" +
+		"FUSION_MLX_ENABLED and use FUSION_BASE_URL + FUSION_CLIENT_KEY to connect\n" +
+		"to a cloud endpoint instead.";
+	if (status.error) {
+		message += `\nHealth probe failed: ${status.error}`;
+	}
+	return message;
+}
 
 /**
  * Environment variables for different client types:
@@ -117,13 +137,7 @@ export async function createAnthropicClient({
 			// FUSION_GATEWAY_URL silently shadows FUSION_MLX_BASE_URL, and the old
 			// message always claimed 11432 regardless of configuration.
 			const ep = getMlxEndpointDebug();
-			throw new Error(
-				`Local inference service unavailable (endpoint: ${ep.url}, source: ${ep.source})\n` +
-					"Precedence: FUSION_GATEWAY_URL > FUSION_MLX_BASE_URL > MLX_BASE_URL > default http://127.0.0.1:11432.\n" +
-					"Set FUSION_MLX_BASE_URL / FUSION_GATEWAY_URL to override, or unset\n" +
-					"FUSION_MLX_ENABLED and use FUSION_BASE_URL + FUSION_CLIENT_KEY to connect\n" +
-					"to a cloud endpoint instead.",
-			);
+			throw new Error(formatMlxUnavailable(ep, status));
 		}
 
 		const fusionMlxModel =

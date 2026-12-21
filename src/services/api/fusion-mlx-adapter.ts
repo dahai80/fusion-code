@@ -719,6 +719,25 @@ export interface FusionMlxStatus {
 	version?: string;
 	models: string[];
 	uptime_seconds?: number;
+	// #569: diagnostics surfaced to the caller (clientTransport) so a failed
+	// preflight shows WHY it failed — HTTP status for non-2xx, or the original
+	// fetch error (timeout/DNS/refused) — not only an opt-in debug log.
+	httpStatus?: number;
+	error?: string;
+}
+
+// #569: preflight health probe budget. The old hard-coded 3000ms rejected
+// healthy gateways whose model catalog consistently answers in ~3.004s.
+// Default raised to 10000ms; FUSION_MLX_HEALTH_TIMEOUT_MS overrides, clamped
+// to [1000, 120000] so invalid or absurd values can't disable the gate.
+const DEFAULT_HEALTH_TIMEOUT_MS = 10000;
+const MIN_HEALTH_TIMEOUT_MS = 1000;
+const MAX_HEALTH_TIMEOUT_MS = 120000;
+
+export function getMlxHealthTimeoutMs(): number {
+	const raw = Number(process.env.FUSION_MLX_HEALTH_TIMEOUT_MS);
+	if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_HEALTH_TIMEOUT_MS;
+	return Math.min(MAX_HEALTH_TIMEOUT_MS, Math.max(MIN_HEALTH_TIMEOUT_MS, raw));
 }
 
 /**
@@ -730,7 +749,7 @@ export async function checkFusionMlxHealth(): Promise<FusionMlxStatus> {
 		const response = await getOriginalFetch()(getMlxApiUrl("/v1/models"), {
 			method: "GET",
 			headers: { ...getMlxAuthHeaders() },
-			signal: AbortSignal.timeout(3000),
+			signal: AbortSignal.timeout(getMlxHealthTimeoutMs()),
 		});
 
 		if (!response.ok) {
@@ -765,7 +784,12 @@ export async function checkFusionMlxHealth(): Promise<FusionMlxStatus> {
 					uptime_seconds: 0,
 				};
 			}
-			return { available: false, models: [] };
+			return {
+				available: false,
+				models: [],
+				httpStatus: response.status,
+				error: `HTTP ${response.status} ${response.statusText || "request failed"}`,
+			};
 		}
 
 		const data = (await response.json()) as MLXModelListResponse;
@@ -777,10 +801,9 @@ export async function checkFusionMlxHealth(): Promise<FusionMlxStatus> {
 			uptime_seconds: 0,
 		};
 	} catch (error) {
-		logForDebugging(
-			`[Fusion-MLX] Health check failed: ${(error as Error).message}`,
-		);
-		return { available: false, models: [] };
+		const message = (error as Error).message;
+		logForDebugging(`[Fusion-MLX] Health check failed: ${message}`);
+		return { available: false, models: [], error: message };
 	}
 }
 
