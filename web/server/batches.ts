@@ -94,23 +94,46 @@ export function getBatch(id: string): Batch | null {
 
 // In-memory schedulers, one per active batch. Keyed by batch id; the
 // pump() loop launches pending tasks while running < maxParallel.
-const schedulers = new Map<string, { active: number }>();
-
-export function createBatch(input: {
-    repoId: string;
-    title: string;
-    tasks: Array<{ title: string; message: string }>;
-    model?: string;
-    maxParallel?: number;
-    createSession: (input: { title: string; repoId: string; isolateWorktree: boolean; model?: string }) => {
-        id: string;
-    };
-    startRun: (input: { sessionId: string; message: string; model?: string }) => Promise<{
+type BatchRunner = {
+    startRun: (input: {
+        sessionId: string;
+        message: string;
+        model?: string;
+    }) => Promise<{
         ok: boolean;
         error?: string;
     }>;
     subscribe: (sessionId: string, fn: (event: { kind: string; text?: string }) => void) => () => void;
-}): { ok: true; batch: Batch } | { ok: false; error: string } {
+    bufferedEvents: (sessionId: string) => Array<{ kind: string; text?: string }>;
+    cancelRun: (sessionId: string) => { ok: boolean; error?: string };
+};
+
+type BatchScheduler = {
+    active: number;
+    cancelled: boolean;
+    runner: BatchRunner;
+    unsubscribers: Map<string, () => void>;
+};
+
+const schedulers = new Map<string, BatchScheduler>();
+
+export function createBatch(
+    input: {
+        repoId: string;
+        title: string;
+        tasks: Array<{ title: string; message: string }>;
+        model?: string;
+        maxParallel?: number;
+        createSession: (input: {
+            title: string;
+            repoId: string;
+            isolateWorktree: boolean;
+            model?: string;
+        }) => {
+            id: string;
+        };
+    } & BatchRunner
+): { ok: true; batch: Batch } | { ok: false; error: string } {
     if (!input.repoId) return { ok: false, error: 'repoId required' };
     if (!getRepo(input.repoId)) return { ok: false, error: `repoId does not exist: ${input.repoId}` };
     const tasks = (input.tasks ?? []).filter((t) => String(t.message ?? '').trim().length > 0);
@@ -142,22 +165,30 @@ export function createBatch(input: {
         tasks: batchTasks,
     };
     writeBatch(batch);
-    schedulers.set(id, { active: 0 });
+    schedulers.set(id, {
+        active: 0,
+        cancelled: false,
+        runner: {
+            startRun: input.startRun,
+            subscribe: input.subscribe,
+            bufferedEvents: input.bufferedEvents,
+            cancelRun: input.cancelRun,
+        },
+        unsubscribers: new Map(),
+    });
     // Async pump — createBatch returns immediately with the batch record.
-    void pump(id, input.startRun, input.subscribe);
+    void pump(id);
     return { ok: true, batch };
 }
 
-function pump(
-    batchId: string,
-    startRun: (input: { sessionId: string; message: string; model?: string }) => Promise<{
-        ok: boolean;
-        error?: string;
-    }>,
-    subscribe: (sessionId: string, fn: (event: { kind: string; text?: string }) => void) => () => void
-): Promise<void> {
+function pump(batchId: string): Promise<void> {
     return new Promise((resolve) => {
         const step = (): void => {
+            const sched = schedulers.get(batchId);
+            if (!sched || sched.cancelled) {
+                resolve();
+                return;
+            }
             const batch = readBatch(batchId);
             if (!batch) {
                 schedulers.delete(batchId);
@@ -172,7 +203,7 @@ function pump(
                 return;
             }
             if (!next || running >= batch.maxParallel) return;
-            launchTask(batch, next, startRun, subscribe, step);
+            launchTask(batch, next, step);
             // Re-check after launching (synchronous state update lets the next
             // step slot more tasks in without waiting for a completion).
             setTimeout(step, 0);
@@ -181,47 +212,69 @@ function pump(
     });
 }
 
-function launchTask(
-    batch: Batch,
-    task: BatchTask,
-    startRun: (input: { sessionId: string; message: string; model?: string }) => Promise<{
-        ok: boolean;
-        error?: string;
-    }>,
-    subscribe: (sessionId: string, fn: (event: { kind: string; text?: string }) => void) => () => void,
-    onSlot: () => void
-): void {
+function launchTask(batch: Batch, task: BatchTask, onSlot: () => void): void {
     task.state = 'running';
     writeBatch(batch);
     const sched = schedulers.get(batch.id);
-    if (sched) sched.active++;
+    if (!sched) return;
+    sched.active++;
+    let finished = false;
     const finish = (state: 'done' | 'failed', error?: string): void => {
+        if (finished) return;
+        finished = true;
+        sched.unsubscribers.get(task.sessionId)?.();
+        sched.unsubscribers.delete(task.sessionId);
         const fresh = readBatch(batch.id);
         if (fresh) {
-            const t = fresh.tasks.find((x) => x.id === task.id);
-            if (t && t.state === 'running') {
-                t.state = state;
-                if (error) t.error = error;
+            const current = fresh.tasks.find((candidate) => candidate.id === task.id);
+            if (current?.state === 'running') {
+                current.state = state;
+                if (error) current.error = error;
                 writeBatch(fresh);
             }
         }
-        if (sched) sched.active--;
+        sched.active--;
         onSlot();
     };
-    void startRun({ sessionId: task.sessionId, message: task.message, model: undefined })
+    void sched.runner
+        .startRun({
+            sessionId: task.sessionId,
+            message: task.message,
+            model: undefined,
+        })
         .then((result) => {
-            if (result.ok) {
-                const unsubscribe = subscribe(task.sessionId, (event) => {
-                    if (event.kind === 'turn_completed') {
-                        unsubscribe();
-                        finish('done');
-                    } else if (event.kind === 'turn_error') {
-                        unsubscribe();
-                        finish('failed', event.text);
-                    }
-                });
-            } else {
+            if (!result.ok) {
                 finish('failed', result.error);
+                return;
+            }
+            const fresh = readBatch(batch.id);
+            const current = fresh?.tasks.find((candidate) => candidate.id === task.id);
+            if (sched.cancelled || current?.state === 'cancelled') {
+                const cancelResult = sched.runner.cancelRun(task.sessionId);
+                if (!cancelResult.ok) logWarn(`batch ${batch.id} late cancel failed: ${cancelResult.error}`);
+                finish('failed', 'run cancelled by user');
+                return;
+            }
+            if (current?.state !== 'running') return;
+            const unsubscribe = sched.runner.subscribe(task.sessionId, (event) => {
+                if (event.kind === 'turn_completed') finish('done');
+                else if (event.kind === 'turn_error') finish('failed', event.text);
+            });
+            sched.unsubscribers.set(task.sessionId, unsubscribe);
+            const buffered = sched.runner.bufferedEvents(task.sessionId);
+            let currentRunStart = -1;
+            for (let i = 0; i < buffered.length; i++) {
+                if (buffered[i].kind === 'turn_started' && buffered[i].text === task.message) currentRunStart = i;
+            }
+            for (const event of buffered.slice(currentRunStart + 1)) {
+                if (event.kind === 'turn_completed') {
+                    finish('done');
+                    break;
+                }
+                if (event.kind === 'turn_error') {
+                    finish('failed', event.text);
+                    break;
+                }
             }
         })
         .catch((err) => {
@@ -233,14 +286,20 @@ function launchTask(
 export function cancelBatch(id: string): { ok: boolean; error?: string } {
     const batch = readBatch(id);
     if (!batch) return { ok: false, error: 'batch not found' };
-    let changed = false;
+    const sched = schedulers.get(id);
+    if (sched) sched.cancelled = true;
+    const running: string[] = [];
     for (const task of batch.tasks) {
-        if (task.state === 'pending' || task.state === 'running') {
-            task.state = 'cancelled';
-            changed = true;
-        }
+        if (task.state === 'running') running.push(task.sessionId);
+        if (task.state === 'pending' || task.state === 'running') task.state = 'cancelled';
     }
-    if (changed) writeBatch(batch);
+    writeBatch(batch);
+    for (const unsubscribe of sched?.unsubscribers.values() ?? []) unsubscribe();
+    sched?.unsubscribers.clear();
+    for (const sessionId of running) {
+        const result = sched?.runner.cancelRun(sessionId);
+        if (result && !result.ok) logWarn(`batch ${id} cancel failed for ${sessionId}: ${result.error}`);
+    }
     schedulers.delete(id);
     return { ok: true };
 }

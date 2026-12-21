@@ -173,6 +173,10 @@ function remoteFusionBin(): string {
 	return process.env.FUSION_CODE_TASK_REMOTE_BIN ?? "fusion-code";
 }
 
+function quoteRemoteShell(value: string): string {
+	return `'${value.replaceAll("'", `'"'"'`)}'`;
+}
+
 // Parse a remote task log for the result event + exit marker written by the
 // ssh command (parseRemoteResultFromLog). Used to finalize the local record
 // once the ssh process dies — the remote side has no local worker process.
@@ -276,8 +280,8 @@ function cmdStartRemote(
 	// the stream lands in the local task log and the ssh process death marks
 	// completion (reconcileRemoteTask parses the result event + exit marker).
 	const remoteCmd = [
-		`cd ${remoteCwd}`,
-		`${remoteFusionBin()} -p ${JSON.stringify(prompt)} --output-format stream-json --verbose`,
+		`cd ${quoteRemoteShell(remoteCwd)}`,
+		`${quoteRemoteShell(remoteFusionBin())} -p ${quoteRemoteShell(prompt)} --output-format stream-json --verbose`,
 		"echo __FUSION_TASK_EXIT:$?__",
 	].join(" && ");
 	const logFd = openSync(logPath(id), "a");
