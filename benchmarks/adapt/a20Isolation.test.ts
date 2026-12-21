@@ -23,4 +23,8 @@ describe("A20 isolated host execution", () => {
 		);
 		expect(runner).toContain('WATCH_EXCLUDE_PATTERN="model=$MODEL"');
 	});
+
+	test("exports TB2_SOURCE_PATH for python heredocs", () => {
+		expect(runner).toContain("export TB2_SOURCE_PATH=");
+	});
 });
