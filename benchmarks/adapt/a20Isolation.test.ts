@@ -18,7 +18,9 @@ describe("A20 isolated host execution", () => {
 
 	test("derives foreign-traffic exclusions from the selected model", () => {
 		expect(runner).toContain("WATCH_EXCLUDE_PATTERN");
-		expect(runner).toContain('grep --line-buffered -v -F -e "$WATCH_EXCLUDE_PATTERN"');
+		expect(runner).toContain(
+			'grep --line-buffered -v -F -e "$WATCH_EXCLUDE_PATTERN"',
+		);
 		expect(runner).toContain('WATCH_EXCLUDE_PATTERN="model=$MODEL"');
 	});
 });
