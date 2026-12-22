@@ -58,8 +58,16 @@ import { profileReport } from "./startupProfiler.js";
  * 3. Failing to disable leaves the terminal in a broken state
  */
 /* eslint-disable custom-rules/no-sync-fs -- must be sync to flush before process.exit */
+export function hasRealOutputTty(
+	stdout: NodeJS.WriteStream & { _originalIsTTY?: boolean } = process.stdout,
+): boolean {
+	return "_originalIsTTY" in stdout
+		? Boolean(stdout._originalIsTTY)
+		: Boolean(stdout.isTTY);
+}
+
 function cleanupTerminalModes(): void {
-	if (!process.stdout.isTTY) {
+	if (!hasRealOutputTty()) {
 		return;
 	}
 

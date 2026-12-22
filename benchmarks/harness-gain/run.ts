@@ -541,10 +541,14 @@ export async function runHarness(
 	let exitCode: number | null = null;
 	const timedOut = await new Promise<boolean>((resolveTimeout) => {
 		const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
+		const cliDurationS = Number(process.env.BENCH_MAX_DURATION_S);
+		const watchdogS = Number.isFinite(cliDurationS) && cliDurationS > 0
+			? Math.max(timeoutS, cliDurationS + 30)
+			: timeoutS;
 		const timer = setTimeout(() => {
 			child.kill(9);
 			resolveTimeout(true);
-		}, timeoutS * 1000);
+		}, watchdogS * 1000);
 		exitFinalized = child.exited.then(async (status) => {
 			exitCode = status;
 			clearTimeout(timer);

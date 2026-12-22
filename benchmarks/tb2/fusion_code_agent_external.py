@@ -77,14 +77,68 @@ class FusionCodeExternal(BaseAgent):
         # "docker exec -i <cid> bash" would collapse into one broken word.
         # A single-file wrapper keeps the prefix a single word.
         wrapper = shell_dir / "fc-exec"
+        (shell_dir / "exec-processes").unlink(missing_ok=True)
+        registry = shlex.quote(str(shell_dir / "exec-processes"))
+        identity_script = (
+            "stat=$(cat /proc/$$/stat) || exit 1; "
+            "rest=${stat##*) }; "
+            "read -ra fields <<< \"$rest\"; "
+            "printf '%s:%s\\n' $$ \"${fields[19]}\" || exit 1; "
+            "exec bash \"$@\""
+        )
         wrapper.write_text(
-            "#!/bin/sh\n"
-            "exec docker exec -i "
-            f"{shlex.quote(cid)} bash \"$@\"\n"
+            "#!/bin/bash\n"
+            "set -o pipefail\n"
+            "docker exec -i "
+            f"{shlex.quote(cid)} bash -c {shlex.quote(identity_script)} "
+            "fc-exec \"$@\" | {\n"
+            "    IFS= read -r identity || exit 1\n"
+            f"    printf '%s\\n' \"$identity\" >> {registry} || exit 1\n"
+            "    cat\n"
+            "}\n"
         )
         wrapper.chmod(0o755)
         logger.info("exec wrapper written: %s", wrapper)
         return wrapper
+
+    async def _cleanup_exec_processes(self, cid: str, shell_dir: Path) -> None:
+        registry = shell_dir / "exec-processes"
+        if not registry.exists():
+            return
+        records = []
+        for line in registry.read_text().splitlines():
+            fields = line.strip().split(":")
+            if len(fields) == 2 and all(field.isdigit() for field in fields):
+                records.append(f"{fields[0]}:{fields[1]}")
+        registry.unlink(missing_ok=True)
+        if not records:
+            return
+        logger.info("cleaning %d recorded container shell(s)", len(records))
+        for record in records:
+            pid, start_ticks = record.split(":")
+            # A host tree kill cannot address a container process. Validate
+            # both PID and boot-relative start time before killing its group;
+            # a zombie is already dead and must not be mistaken for a live job.
+            script = (
+                f"read pid comm state rest < /proc/{pid}/stat 2>/dev/null || exit 0; "
+                f"[ \"$state\" != Z ] || exit 0; "
+                f"set -- $rest; [ \"${{19}}\" = {start_ticks} ] || exit 0; "
+                f"kill -KILL -{pid} 2>/dev/null || kill -KILL {pid} 2>/dev/null || true"
+            )
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "docker", "exec", cid, "sh", "-c", script,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                _, stderr = await asyncio.wait_for(proc.communicate(), timeout=10)
+                if proc.returncode:
+                    logger.warning(
+                        "container shell cleanup failed for pid %s: %s",
+                        pid, stderr.decode(errors="replace").strip(),
+                    )
+            except (OSError, asyncio.TimeoutError) as error:
+                logger.warning("container shell cleanup failed for pid %s: %s", pid, error)
 
     def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
         # The fusion-code process runs on the HOST, so it reaches the engine
@@ -235,12 +289,17 @@ class FusionCodeExternal(BaseAgent):
                 stdout=log_file,
                 stderr=asyncio.subprocess.STDOUT,
             )
-            # Own timeout slightly below harbor's agent cap: kill the
-            # subprocess ourselves so run() returns, usage gets parsed, and
-            # the verifier still runs — instead of harbor cancelling run()
-            # with AgentTimeoutError and losing the metrics.
-            own_timeout = float(
-                os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "870")
+            # Own timeout must leave time for CLI startup and for an in-flight
+            # tool to close after --max-duration fires. Harbor's task cap is
+            # 900s, so the default watchdog stays below it at 899s. An explicit
+            # timeout is a lower bound here: the configured generation deadline
+            # still gets time to deliver its terminal result.
+            max_duration = float(
+                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869")
+            )
+            own_timeout = max(
+                float(os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "899")),
+                max_duration + 30,
             )
             # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
             # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
@@ -277,10 +336,11 @@ class FusionCodeExternal(BaseAgent):
                     pass
             else:
                 await comm_task
-        if proc.returncode not in (0, None) and not aborted_early:
+        if proc.returncode != 0 or aborted_early:
             logger.error(
                 "fusion-code exited with code %s; see %s", proc.returncode, log_path
             )
+            await self._cleanup_exec_processes(cid, shell_dir)
         context.metadata = {
             **(context.metadata or {}),
             "timed_out": elapsed >= own_timeout,

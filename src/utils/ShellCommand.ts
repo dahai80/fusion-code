@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import treeKill from "tree-kill";
 import { generateTaskId } from "../Task.js";
+import { logForDebugging } from "./debug.js";
 import { formatDuration } from "./format.js";
 import {
 	MAX_TASK_OUTPUT_BYTES,
@@ -355,8 +356,15 @@ class ShellCommandImpl implements ShellCommand {
 
 	#doKill(code?: number): void {
 		this.#status = "killed";
-		if (this.#childProcess.pid) {
-			treeKill(this.#childProcess.pid, "SIGKILL");
+		const pid = this.#childProcess.pid;
+		if (pid) {
+			treeKill(pid, "SIGKILL", (error?: Error) => {
+				if (error) {
+					logForDebugging(`Failed to kill shell process tree ${pid}: ${error}`);
+				}
+				this.#resolveExitCode(code ?? SIGKILL);
+			});
+			return;
 		}
 		this.#resolveExitCode(code ?? SIGKILL);
 	}

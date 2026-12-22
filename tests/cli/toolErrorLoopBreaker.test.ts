@@ -1,6 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -443,6 +450,237 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			execFileSync("docker", ["rm", "-f", containerId], { stdio: "ignore" });
 		}
 	}, 90_000);
+
+	test("--max-duration closes Docker streams and kills host wrappers during a later Bash call", async () => {
+		const containerId = execFileSync(
+			"docker",
+			["run", "-d", "ubuntu:24.04", "sleep", "60"],
+			{ encoding: "utf8", timeout: 60_000 },
+		).trim();
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxdur-repeat-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxdur-repeat-cwd-"));
+		tempDirs.push(configDir, workDir);
+		const wrapper = join(workDir, "fc-exec");
+		const wrapperLog = join(workDir, "wrapper-pids");
+		const streamPath = join(workDir, "stream.jsonl");
+		writeFileSync(wrapperLog, "");
+		writeFileSync(streamPath, "");
+		writeFileSync(
+			wrapper,
+			`#!/bin/sh\nprintf '%s\\n' "$$" >> ${JSON.stringify(wrapperLog)}\nexec docker exec -i ${containerId} bash "$@"\n`,
+			{ mode: 0o755 },
+		);
+		let toolRequests = 0;
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					toolRequests++;
+					return sseResponse("Bash", {
+						command: `exec tail -f /dev/null # ${toolRequests}`,
+						description: `Repeat long-running Docker command ${toolRequests}`,
+						timeout: toolRequests === 1 ? 100 : 60_000,
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			const outputFd = openSync(streamPath, "a");
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Run the requested shell commands.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"stream-json",
+					"--verbose",
+					"--dangerously-skip-permissions",
+					"--max-duration",
+					"4",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						FUSION_CODE_SHELL_PREFIX: `${wrapper} -c`,
+						BASH_DEFAULT_TIMEOUT_MS: "1000",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+						FUSION_CODE_MAX_CONSECUTIVE_TOOL_ERRORS: "999",
+					},
+					stdout: outputFd,
+					stderr: outputFd,
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 15_000);
+			const exitCode = await proc.exited;
+			clearTimeout(killTimer);
+			const stdout = readFileSync(streamPath, "utf8");
+			const lines = stdout.trim().split("\n");
+			const resultLine = lines.find((line) =>
+				line.startsWith('{"type":"result"'),
+			);
+			expect(resultLine, stdout).toBeDefined();
+			const result = JSON.parse(resultLine!);
+			expect(exitCode, stdout).toBe(1);
+			expect(result.subtype, stdout).toBe("error_max_duration");
+			expect(result.usage.input_tokens).toBeGreaterThan(0);
+			expect(result.usage.output_tokens).toBeGreaterThan(0);
+			expect(Object.keys(result.modelUsage)).toContain("test-model");
+			expect(toolRequests, stdout).toBe(2);
+			expect(stdout, "deadline must kill the later in-flight Bash call").toContain(
+				"Exit code 137",
+			);
+			expect(stdout.slice(stdout.indexOf(resultLine!))).not.toContain(
+				'{"type":"system","subtype":"init"',
+			);
+			const hostPids = existsSync(wrapperLog)
+				? readFileSync(wrapperLog, "utf8")
+						.trim()
+						.split("\n")
+						.filter(Boolean)
+						.map(Number)
+				: [];
+			expect(hostPids.length).toBeGreaterThanOrEqual(2);
+			await Bun.sleep(500);
+			for (const pid of hostPids) {
+				const check = spawnSync("kill", ["-0", String(pid)]);
+				expect(check.status, `host Docker process ${pid} survived`).not.toBe(0);
+			}
+			for (const line of lines) {
+				expect(() => JSON.parse(line), line).not.toThrow();
+			}
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+			execFileSync("docker", ["rm", "-f", containerId], { stdio: "ignore" });
+		}
+	}, 60_000);
+
+	test("--max-duration closes the stream after six auto-backgrounded Docker calls and a seventh at the deadline", async () => {
+		const containerId = execFileSync(
+			"docker",
+			["run", "-d", "ubuntu:24.04", "sleep", "60"],
+			{ encoding: "utf8", timeout: 60_000 },
+		).trim();
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxdur-seven-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxdur-seven-cwd-"));
+		tempDirs.push(configDir, workDir);
+		const wrapper = join(workDir, "fc-exec");
+		const wrapperLog = join(workDir, "wrapper-pids");
+		const streamPath = join(workDir, "stream.jsonl");
+		writeFileSync(wrapperLog, "");
+		writeFileSync(streamPath, "");
+		writeFileSync(
+			wrapper,
+			`#!/bin/sh\nprintf '%s\\n' "$$" >> ${JSON.stringify(wrapperLog)}\nif [ "$(wc -l < ${JSON.stringify(wrapperLog)})" -eq 7 ]; then sleep 4; fi\nexec docker exec -i ${containerId} bash "$@"\n`,
+			{ mode: 0o755 },
+		);
+		let toolRequests = 0;
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					toolRequests++;
+					return sseResponse("Bash", {
+						command: `exec tail -f /dev/null # ${toolRequests}`,
+						description: `Repeat Docker auto-background transition ${toolRequests}`,
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			const outputFd = openSync(streamPath, "a");
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Run seven shell commands.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"stream-json",
+					"--verbose",
+					"--dangerously-skip-permissions",
+					"--max-duration",
+					"14",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						FUSION_CODE_SHELL_PREFIX: `${wrapper} -c`,
+						BASH_DEFAULT_TIMEOUT_MS: "1000",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+						FUSION_CODE_MAX_CONSECUTIVE_TOOL_ERRORS: "999",
+					},
+					stdout: outputFd,
+					stderr: outputFd,
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 30_000);
+			const exitCode = await proc.exited;
+			clearTimeout(killTimer);
+			const stdout = readFileSync(streamPath, "utf8");
+			const lines = stdout.trim().split("\n");
+			const resultLine = lines.find((line) =>
+				line.startsWith('{"type":"result"'),
+			);
+			expect(resultLine, stdout).toBeDefined();
+			const result = JSON.parse(resultLine!);
+			expect(exitCode, stdout).toBe(1);
+			expect(result.subtype, stdout).toBe("error_max_duration");
+			expect(result.usage.input_tokens).toBeGreaterThan(0);
+			expect(result.usage.output_tokens).toBeGreaterThan(0);
+			expect(Object.keys(result.modelUsage)).toContain("test-model");
+			expect(toolRequests, stdout).toBe(7);
+			const hostPids = readFileSync(wrapperLog, "utf8")
+				.trim()
+				.split("\n")
+				.filter(Boolean)
+				.map(Number);
+			expect(hostPids.length).toBe(7);
+			await Bun.sleep(500);
+			for (const pid of hostPids) {
+				const check = spawnSync("kill", ["-0", String(pid)]);
+				expect(check.status, `host Docker process ${pid} survived`).not.toBe(0);
+			}
+			for (const line of lines) {
+				expect(() => JSON.parse(line), line).not.toThrow();
+			}
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+			execFileSync("docker", ["rm", "-f", containerId], { stdio: "ignore" });
+		}
+	}, 60_000);
 
 	test("--max-turns cancels background shells and closes a one-shot stream", async () => {
 		const configDir = mkdtempSync(join(tmpdir(), "fc-maxturns-bg-"));

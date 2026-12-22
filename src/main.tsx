@@ -267,6 +267,7 @@ import {
 import {
 	gracefulShutdown,
 	gracefulShutdownSync,
+	hasRealOutputTty,
 } from "src/utils/gracefulShutdown.js";
 import { setAllHookEventsEnabled } from "src/utils/hooks/hookEvents.js";
 import { refreshModelCapabilities } from "src/utils/model/modelCapabilities.js";
@@ -4525,7 +4526,7 @@ function maybeActivateBrief(options: unknown): void {
 function resetCursor() {
 	const terminal = process.stderr.isTTY
 		? process.stderr
-		: process.stdout.isTTY
+		: hasRealOutputTty()
 			? process.stdout
 			: undefined;
 	terminal?.write(SHOW_CURSOR);

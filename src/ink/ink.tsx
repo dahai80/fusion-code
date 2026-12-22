@@ -18,6 +18,7 @@ import { logForDebugging } from "src/utils/debug.js";
 import { logError } from "src/utils/log.js";
 import { format } from "util";
 import { isDevEnv } from "../utils/buildConstants.js";
+import { hasRealOutputTty } from "../utils/gracefulShutdown.js";
 import { colorize } from "./colorize.js";
 import App from "./components/App.js";
 import type {
@@ -1761,7 +1762,7 @@ export default class Ink {
 		// may not work correctly (e.g., in tmux, screen) and these are no-ops on
 		// terminals that don't support them.
 		/* eslint-disable custom-rules/no-sync-fs -- process exiting; async writes would be dropped */
-		if (this.options.stdout.isTTY) {
+		if (hasRealOutputTty(this.options.stdout as NodeJS.WriteStream)) {
 			if (this.altScreenActive) {
 				// <AlternateScreen>'s unmount effect won't run during signal-exit.
 				// Exit alt screen FIRST so other cleanup sequences go to the main screen.

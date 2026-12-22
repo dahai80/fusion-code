@@ -1,11 +1,14 @@
-import importlib.util
 import asyncio
+import importlib.util
 import json
 import os
+import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,7 +16,7 @@ from unittest.mock import patch
 real_exec = asyncio.create_subprocess_exec
 
 ROOT = Path(__file__).resolve().parents[3]
-AGENT_PATH = ROOT / "benchmarks/tb2/fusion_code_agent_external.py"
+AGENT_PATH = Path(os.environ.get("FUSION_CODE_TB2_AGENT_PATH", ROOT / "benchmarks/tb2/fusion_code_agent_external.py"))
 
 
 class FakeContext:
@@ -109,6 +112,103 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertEqual(captured["args"][captured["args"].index("--max-turns") + 1], "12")
         self.assertEqual(context.n_input_tokens, 12)
         self.assertEqual(context.n_output_tokens, 4)
+
+    def test_outer_timeout_allows_terminal_result_after_cli_startup(self):
+        module = self.load_agent_module()
+        captured = {}
+
+        async def fake_exec(binary, *args, **kwargs):
+            captured["args"] = args
+            script = (
+                "import json, sys, time; sys.stdin.buffer.read(); time.sleep(1.5); "
+                "print(json.dumps({'type': 'result', 'subtype': 'error_max_duration', "
+                "'is_error': True, 'num_turns': 1, 'duration_ms': 1000, "
+                "'usage': {'input_tokens': 12, 'output_tokens': 4}}), flush=True); sys.exit(1)"
+            )
+            return await real_exec(
+                sys.executable, "-I", "-c", script,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=kwargs["stdout"],
+                stderr=asyncio.subprocess.STDOUT,
+            )
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "FUSION_CODE_TB2_MAX_DURATION_S": "1",
+                "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "1",
+                "BENCH_STOPLOSS_POLL_S": "0.1",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", new=unittest.mock.AsyncMock()):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                context = FakeContext()
+                asyncio.run(agent.run("instruction", object(), context))
+        self.assertEqual(captured["args"][captured["args"].index("--max-duration") + 1], "1")
+        self.assertEqual(context.metadata["process_exit_code"], 1)
+        self.assertFalse(context.metadata["timed_out"])
+        self.assertEqual(context.n_input_tokens, 12)
+
+    def test_external_agent_cleans_container_shells_only_after_failed_run(self):
+        module = self.load_agent_module()
+
+        async def execute(exit_code, cleanup):
+            script = (
+                "import json, sys; sys.stdin.buffer.read(); "
+                "print(json.dumps({'type': 'result', 'subtype': 'success', "
+                "'is_error': False, 'num_turns': 1, 'duration_ms': 1, "
+                "'usage': {'input_tokens': 12, 'output_tokens': 4}}), flush=True); "
+                f"sys.exit({exit_code})"
+            )
+
+            async def fake_exec(binary, *args, **kwargs):
+                return await real_exec(
+                    sys.executable, "-I", "-c", script,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=kwargs["stdout"],
+                    stderr=asyncio.subprocess.STDOUT,
+                )
+
+            with tempfile.TemporaryDirectory() as temp:
+                temp_path = Path(temp)
+                mirror = temp_path / "mirror"
+                mirror.mkdir()
+                environment = {
+                    "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                    "FUSION_CODE_TB2_SHELL_DIR": str(temp_path / "shell"),
+                    "BENCH_STOPLOSS_POLL_S": "0.1",
+                }
+                with patch.dict(os.environ, environment, clear=True), \
+                        patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                        patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                        patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                        patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                        patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                        patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                        patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", cleanup):
+                    agent = module.FusionCodeExternal()
+                    agent.model_name = "test-model"
+                    agent.logs_dir = temp_path / "logs"
+                    agent.logs_dir.mkdir()
+                    await agent.run("instruction", object(), FakeContext())
+
+        for exit_code, expected_calls in ((0, 0), (1, 1)):
+            with self.subTest(exit_code=exit_code):
+                cleanup = unittest.mock.AsyncMock()
+                asyncio.run(execute(exit_code, cleanup))
+                self.assertEqual(cleanup.await_count, expected_calls)
 
     def test_usage_preserves_execution_identity_and_outcome(self):
         context = FakeContext()
@@ -207,7 +307,7 @@ class Tb2AdapterTest(unittest.TestCase):
             }
             result = subprocess.run(
                 ["bash", str(root / "mounts")], env=environment,
-                capture_output=True, text=True,
+                capture_output=True, text=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             mounts_json = next(line for line in result.stdout.splitlines() if line.startswith("[{"))
@@ -237,6 +337,80 @@ class Tb2AdapterTest(unittest.TestCase):
             _, environment = quality_bar.command_for(subset, "tb2-a20", Path("/tmp/quality-test"), "test-model")
         self.assertEqual(environment["TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR"], mirrors["TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR"])
         self.assertEqual(environment["TB2_VERIFIER_UV_DEFAULT_INDEX"], mirrors["TB2_VERIFIER_UV_DEFAULT_INDEX"])
+    @unittest.skipUnless(shutil.which("docker"), "Docker is unavailable")
+    def test_exec_wrapper_preserves_inner_exit_code_and_forwards_stdout(self):
+        module = self.load_agent_module()
+        with tempfile.TemporaryDirectory() as temp:
+            shell_dir = Path(temp)
+            container = subprocess.run(
+                ["docker", "run", "-d", "ubuntu:24.04", "sleep", "60"],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            if container.returncode != 0:
+                self.skipTest(f"Docker unavailable: {container.stderr.strip()}")
+            cid = container.stdout.strip()
+            try:
+                wrapper = module.FusionCodeExternal()._write_exec_wrapper(cid, shell_dir)
+                result = subprocess.run(
+                    [str(wrapper), "-c", "printf 'inner-output\\n'; exit 23"],
+                    capture_output=True, text=True, timeout=20, check=False,
+                )
+                self.assertEqual(result.returncode, 23, result.stderr)
+                self.assertEqual(result.stdout, "inner-output\n")
+            finally:
+                subprocess.run(
+                    ["docker", "rm", "-f", cid], capture_output=True,
+                    timeout=20, check=False,
+                )
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker is unavailable")
+    def test_exec_wrapper_records_process_and_adapter_kills_it_after_deadline(self):
+        module = self.load_agent_module()
+        with tempfile.TemporaryDirectory() as temp:
+            shell_dir = Path(temp)
+            container = subprocess.run(
+                ["docker", "run", "-d", "ubuntu:24.04", "sleep", "60"],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            if container.returncode != 0:
+                self.skipTest(f"Docker unavailable: {container.stderr.strip()}")
+            cid = container.stdout.strip()
+            try:
+                wrapper = module.FusionCodeExternal()._write_exec_wrapper(cid, shell_dir)
+                registry = shell_dir / "exec-processes"
+                host_process = subprocess.Popen(
+                    [str(wrapper), "-c", "exec tail -f /dev/null"],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    start_new_session=True,
+                )
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    try:
+                        if registry.read_text().strip():
+                            break
+                    except FileNotFoundError:
+                        pass
+                    time.sleep(0.02)
+                try:
+                    os.killpg(host_process.pid, signal.SIGKILL)
+                    _, wrapper_error = host_process.communicate(timeout=5)
+                    self.assertFalse(wrapper_error, wrapper_error)
+                except ProcessLookupError:
+                    pass
+                self.assertTrue(registry.read_text().strip(), "wrapper did not record process")
+                remote_pid = int(registry.read_text().split(":", 1)[0])
+                agent = module.FusionCodeExternal()
+                asyncio.run(agent._cleanup_exec_processes(cid, shell_dir))
+                state = subprocess.run(
+                    ["docker", "exec", cid, "ps", "-o", "stat=", "-p", str(remote_pid)],
+                    capture_output=True, text=True, timeout=10, check=False,
+                ).stdout.strip()
+                self.assertTrue(not state or state.startswith("Z"), f"live remote process: {state}")
+            finally:
+                subprocess.run(
+                    ["docker", "rm", "-f", cid], capture_output=True,
+                    timeout=20, check=False,
+                )
 
 
 if __name__ == "__main__":

@@ -19,11 +19,13 @@ describe("harness engine configuration", () => {
 	let previousHome: string | undefined;
 	let previousKey: string | undefined;
 	let previousPath: string | undefined;
+	let previousMaxDuration: string | undefined;
 
 	beforeEach(() => {
 		previousHome = process.env.HOME;
 		previousKey = process.env.FUSION_ENGINE_KEY;
 		previousPath = process.env.PATH;
+		previousMaxDuration = process.env.BENCH_MAX_DURATION_S;
 		home = mkdtempSync(join(tmpdir(), "harness-engine-settings-"));
 		process.env.HOME = home;
 		delete process.env.FUSION_ENGINE_KEY;
@@ -36,6 +38,8 @@ describe("harness engine configuration", () => {
 		else process.env.FUSION_ENGINE_KEY = previousKey;
 		if (previousPath === undefined) delete process.env.PATH;
 		else process.env.PATH = previousPath;
+		if (previousMaxDuration === undefined) delete process.env.BENCH_MAX_DURATION_S;
+		else process.env.BENCH_MAX_DURATION_S = previousMaxDuration;
 		rmSync(home, { recursive: true, force: true });
 	});
 
@@ -117,6 +121,43 @@ describe("harness engine configuration", () => {
 			expect(run.executionOutcome).toEqual({
 				isError: true,
 				subtype: "error_max_turns",
+			});
+		} finally {
+			rmSync(workdir, { recursive: true, force: true });
+		}
+	});
+
+	it("allows a bounded CLI result to finish after startup and tool shutdown", async () => {
+		const workdir = mkdtempSync(join(tmpdir(), "harness-deadline-grace-"));
+		try {
+			const bin = join(workdir, "bin");
+			mkdirSync(bin);
+			const opencode = join(bin, "opencode");
+			writeFileSync(
+				opencode,
+				"#!/bin/sh\n" +
+					"sleep 1.5\n" +
+					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_duration\",\"is_error\":true,\"usage\":{\"input_tokens\":12,\"output_tokens\":4},\"modelUsage\":{\"test-model\":{\"inputTokens\":12,\"outputTokens\":4}}}'\n" +
+					"exit 1\n",
+			);
+			chmodSync(opencode, 0o755);
+			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
+			process.env.BENCH_MAX_DURATION_S = "1";
+			const run = await runHarness(
+				"opencode",
+				"ignored",
+				workdir,
+				1,
+				join(workdir, "task.log"),
+			);
+			expect(run.timedOut).toBe(false);
+			expect(run.exitCode).toBe(1);
+			const log = readFileSync(join(workdir, "task.log"), "utf8");
+			expect(log).toContain('"input_tokens":12');
+			expect(log).toContain('"output_tokens":4');
+			expect(run.executionOutcome).toEqual({
+				isError: true,
+				subtype: "error_max_duration",
 			});
 		} finally {
 			rmSync(workdir, { recursive: true, force: true });
