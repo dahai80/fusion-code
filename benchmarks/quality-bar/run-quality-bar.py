@@ -566,7 +566,7 @@ def main() -> int:
     parser.add_argument("--collect-tb2", type=Path)
     parser.add_argument("--incumbent-report", type=Path)
     parser.add_argument("--protected-failure-family", action="append", default=[])
-    parser.add_argument("--engine-url", default="", help="override inference base URL (e.g. dedicated baseline engine http://127.0.0.1:11445/v1)")
+    parser.add_argument("--engine-url", default="", help="override inference base URL, no trailing /v1 (fusion-code appends /v1/... itself); e.g. dedicated baseline engine http://127.0.0.1:11445")
     parser.add_argument("--engine-log", default="", help="override the fusion-mlx server log the A20 watcher tails (dedicated-engine isolation)")
     args = parser.parse_args()
     output = args.output.resolve()

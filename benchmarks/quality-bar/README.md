@@ -33,7 +33,7 @@ The second command runs TB2 then harness-gain sequentially, collects independent
 
 ### Dedicated-engine isolation (shared machines)
 
-On a machine where other clients keep using the shared engine, route the run through a dedicated single-model engine instance instead of the gateway: `--engine-url http://127.0.0.1:<port>/v1` re-points both sources, and `--engine-log <path>` re-points the A20 foreign-traffic watcher at the dedicated instance's log. The watcher on the shared engine log would abort the run (exit 9) on unrelated traffic even though the run itself is isolated.
+On a machine where other clients keep using the shared engine, route the run through a dedicated single-model engine instance instead of the gateway: `--engine-url http://127.0.0.1:<port>` re-points both sources, and `--engine-log <path>` re-points the A20 foreign-traffic watcher at the dedicated instance's log. The watcher on the shared engine log would abort the run (exit 9) on unrelated traffic even though the run itself is isolated. Pass the bare engine base URL without a trailing `/v1`: fusion-code appends `/v1/models` and `/v1/chat/completions` itself, so a `/v1`-suffixed base produces `404 /v1/v1/models` and every task fails before inference.
 
 ```bash
 # Dedicated instance (example: free local port, single pinned model, same engine key).
@@ -46,7 +46,7 @@ python3 -I benchmarks/quality-bar/run-quality-bar.py \
     --model qwen3.5-4b-4bit-mtp \
     --commit "$(git rev-parse HEAD)" \
     --output /tmp/fusion-quality-candidate \
-    --engine-url http://127.0.0.1:11445/v1 \
+    --engine-url http://127.0.0.1:11445 \
     --engine-log /tmp/fc-baseline-engine.log
 ```
 
