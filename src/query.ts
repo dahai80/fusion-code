@@ -209,6 +209,25 @@ function isWithheldMaxOutputTokens(
 	);
 }
 
+function* maxDurationTermination(
+	maxDurationMs: number,
+	queryStartTime: number,
+	turnCount: number,
+): Generator<AttachmentMessage, Terminal> {
+	const elapsedMs = Date.now() - queryStartTime;
+	logForDebugging(
+		`[max-duration] task exceeded ${maxDurationMs}ms (elapsed ${elapsedMs}ms)`,
+		{ level: "warn" },
+	);
+	yield createAttachmentMessage({
+		type: "max_duration_reached",
+		maxDurationMs,
+		elapsedMs,
+		turnCount,
+	});
+	return { reason: "max_duration", turnCount };
+}
+
 export type QueryParams = {
 	messages: Message[];
 	systemPrompt: SystemPrompt;
@@ -262,20 +281,44 @@ export async function* query(
 	Terminal
 > {
 	const consumedCommandUuids: string[] = [];
-	const terminal = yield* queryLoop(params, consumedCommandUuids);
-	// Only reached if queryLoop returned normally. Skipped on throw (error
-	// propagates through yield*) and on .return() (Return completion closes
-	// both generators). This gives the same asymmetric started-without-completed
-	// signal as print.ts's drainCommandQueue when the turn fails.
-	for (const uuid of consumedCommandUuids) {
-		notifyCommandLifecycle(uuid, "completed");
+	let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+	let deadlineExpired = false;
+	if (params.maxDurationMs && params.maxDurationMs > 0) {
+		const { abortController } = params.toolUseContext;
+		deadlineTimer = setTimeout(() => {
+			deadlineExpired = true;
+			logForDebugging(
+				`[max-duration] aborting task after ${params.maxDurationMs}ms`,
+				{ level: "warn" },
+			);
+			abortController.abort();
+		}, params.maxDurationMs);
 	}
-	return terminal;
+	try {
+		const terminal = yield* queryLoop(
+			params,
+			consumedCommandUuids,
+			() => deadlineExpired,
+		);
+		// Only reached if queryLoop returned normally. Skipped on throw (error
+		// propagates through yield*) and on .return() (Return completion closes
+		// both generators). This gives the same asymmetric started-without-completed
+		// signal as print.ts's drainCommandQueue when the turn fails.
+		for (const uuid of consumedCommandUuids) {
+			notifyCommandLifecycle(uuid, "completed");
+		}
+		return terminal;
+	} finally {
+		if (deadlineTimer !== undefined) {
+			clearTimeout(deadlineTimer);
+		}
+	}
 }
 
 async function* queryLoop(
 	params: QueryParams,
 	consumedCommandUuids: string[],
+	hasDeadlineExpired: () => boolean,
 ): AsyncGenerator<
 	| StreamEvent
 	| RequestStartEvent
@@ -1257,6 +1300,13 @@ async function* queryLoop(
 				}
 			}
 
+			if (hasDeadlineExpired() && maxDurationMs) {
+				return yield* maxDurationTermination(
+					maxDurationMs,
+					queryStartTime,
+					turnCount,
+				);
+			}
 			// Skip the interruption message for submit-interrupts — the queued
 			// user message that follows provides sufficient context.
 			if (toolUseContext.abortController.signal.reason !== "interrupt") {
@@ -1855,18 +1905,11 @@ async function* queryLoop(
 
 		// #227 wall-clock guard: abort once elapsed time exceeds --max-duration.
 		if (maxDurationMs && Date.now() - queryStartTime > maxDurationMs) {
-			const elapsedMs = Date.now() - queryStartTime;
-			logForDebugging(
-				`[max-duration] aborting after ${elapsedMs}ms (limit ${maxDurationMs}ms)`,
-				{ level: "warn" },
-			);
-			yield createAttachmentMessage({
-				type: "max_duration_reached",
+			return yield* maxDurationTermination(
 				maxDurationMs,
-				elapsedMs,
+				queryStartTime,
 				turnCount,
-			});
-			return { reason: "max_duration", turnCount };
+			);
 		}
 
 		// Generate tool use summary after tool batch completes — passed to next recursive call
@@ -1954,6 +1997,13 @@ async function* queryLoop(
 
 		// We were aborted during tool calls
 		if (toolUseContext.abortController.signal.aborted) {
+			if (hasDeadlineExpired() && maxDurationMs) {
+				return yield* maxDurationTermination(
+					maxDurationMs,
+					queryStartTime,
+					turnCount,
+				);
+			}
 			// chicago MCP: auto-unhide + lock release when aborted mid-tool-call.
 			// This is the most likely Ctrl+C path for CU (e.g. slow screenshot).
 			// Main thread only — see stopHooks.ts for the subagent rationale.

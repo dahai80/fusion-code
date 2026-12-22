@@ -15,7 +15,10 @@ const CLI_ENTRY = join(import.meta.dir, "../../src/entrypoints/cli.tsx");
 
 const MISSING_PATH = "/nonexistent/fusion-code-circuit-breaker-test/file.txt";
 
-function sseResponse(): Response {
+function sseResponse(
+	toolName = "Read",
+	toolInput: Record<string, unknown> = { file_path: MISSING_PATH },
+): Response {
 	const events = [
 		`event: message_start\ndata: ${JSON.stringify({
 			type: "message_start",
@@ -35,7 +38,7 @@ function sseResponse(): Response {
 			content_block: {
 				type: "tool_use",
 				id: "toolu_circuit",
-				name: "Read",
+				name: toolName,
 				input: {},
 			},
 		})}\n\n`,
@@ -44,7 +47,7 @@ function sseResponse(): Response {
 			index: 0,
 			delta: {
 				type: "input_json_delta",
-				partial_json: JSON.stringify({ file_path: MISSING_PATH }),
+				partial_json: JSON.stringify(toolInput),
 			},
 		})}\n\n`,
 		`event: content_block_stop\ndata: ${JSON.stringify({
@@ -215,4 +218,77 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			server.stop(true);
 		}
 	}, 180_000);
+
+	test("--max-duration interrupts a hanging Bash command with terminal usage", async () => {
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					return sseResponse("Bash", {
+						command: "sleep 60",
+						description: "Wait until the query deadline aborts the command",
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxdur-bash-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxdur-bash-cwd-"));
+		tempDirs.push(configDir, workDir);
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Run the requested shell command.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"json",
+					"--dangerously-skip-permissions",
+					"--max-duration",
+					"2",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 20_000);
+			const [exitCode, stdout] = await Promise.all([
+				proc.exited,
+				new Response(proc.stdout).text(),
+			]);
+			const stderrText = await new Response(proc.stderr).text();
+			const jsonStart = stdout.indexOf('{"type":"result"');
+			expect(jsonStart, stdout).toBeGreaterThanOrEqual(0);
+			const result = JSON.parse(stdout.slice(jsonStart).split("\n")[0].trim());
+
+			expect(exitCode, stderrText).toBe(1);
+			expect(result.subtype, stderrText).toBe("error_max_duration");
+			expect(result.usage.input_tokens).toBeGreaterThan(0);
+			expect(result.usage.output_tokens).toBeGreaterThan(0);
+			expect(Object.keys(result.modelUsage)).toContain("test-model");
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+		}
+	}, 30_000);
 });
