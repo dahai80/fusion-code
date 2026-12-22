@@ -31,6 +31,25 @@ python3 -I benchmarks/quality-bar/run-quality-bar.py \
 
 The second command runs TB2 then harness-gain sequentially, collects independent verifier results automatically, validates all 35 rows, and writes `gate-result.json`. Both sources use gateway `http://127.0.0.1:11432/v1`; benchmark subprocesses pin both `FUSION_MODEL` and `FUSION_MLX_MODEL`. Engine credentials are read without printing them.
 
+### Dedicated-engine isolation (shared machines)
+
+On a machine where other clients keep using the shared engine, route the run through a dedicated single-model engine instance instead of the gateway: `--engine-url http://127.0.0.1:<port>/v1` re-points both sources, and `--engine-log <path>` re-points the A20 foreign-traffic watcher at the dedicated instance's log. The watcher on the shared engine log would abort the run (exit 9) on unrelated traffic even though the run itself is isolated.
+
+```bash
+# Dedicated instance (example: free local port, single pinned model, same engine key).
+cd ~/fusion/fusion-mlx && source .venv/bin/activate
+KEY=$(python3 -c "import json; print(json.load(open('$HOME/.fusion-mlx/settings.json'))['api_key'])")
+nohup fusion-mlx serve --model "$HOME/.fusion-mlx/models/<model-id>" \
+    --port 11445 --host 127.0.0.1 --api-key "$KEY" > /tmp/fc-baseline-engine.log 2>&1 &
+
+python3 -I benchmarks/quality-bar/run-quality-bar.py \
+    --model qwen3.5-4b-4bit-mtp \
+    --commit "$(git rev-parse HEAD)" \
+    --output /tmp/fusion-quality-candidate \
+    --engine-url http://127.0.0.1:11445/v1 \
+    --engine-log /tmp/fc-baseline-engine.log
+```
+
 `commands.json` records every exact argument and non-secret environment override. `evidence-contract.json` records the digest, identities, budgets, permissions and schema. `run-state.json` binds collection to the isolated run start, model, commit and digest. TB2 uses its own jobs directory, source checkout and mirror; stale or duplicate trial results are rejected.
 
 Manual collection is only for evidence produced by the matching isolated run:

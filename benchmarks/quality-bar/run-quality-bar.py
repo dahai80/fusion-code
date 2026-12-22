@@ -79,9 +79,9 @@ def selected_ids(subset: dict, source: str) -> list[str]:
     return [task["id"] for task in subset["tasks"] if task["source"] == source]
 
 
-def command_for(subset: dict, source: str, output: Path, model: str) -> tuple[list[str], dict[str, str]]:
+def command_for(subset: dict, source: str, output: Path, model: str, engine_url: str = "", engine_log: str = "") -> tuple[list[str], dict[str, str]]:
     common = {
-        "FUSION_MLX_BASE_URL": "http://127.0.0.1:11432/v1",
+        "FUSION_MLX_BASE_URL": engine_url or os.environ.get("FUSION_MLX_BASE_URL") or "http://127.0.0.1:11432/v1",
         "FUSION_CODE_MAX_OUTPUT_TOKENS": str(BUDGETS["max_output_tokens_per_turn"]),
         "BENCH_BRANCH_RETRY": "0",
     }
@@ -100,6 +100,8 @@ def command_for(subset: dict, source: str, output: Path, model: str) -> tuple[li
             "A20_STRICT": "1",
             "MODEL": model,
             "REPO": str(REPO),
+            "ENGINE_URL": common["FUSION_MLX_BASE_URL"],
+            **({"FUSION_MLX_LOG": engine_log} if engine_log else {}),
             "A20_OUTPUT": str(output),
             "TB2_SOURCE_REVISION": subset["sources"][source]["revision"],
             "TB2_SOURCE_PATH": str(output / "source"),
@@ -564,6 +566,8 @@ def main() -> int:
     parser.add_argument("--collect-tb2", type=Path)
     parser.add_argument("--incumbent-report", type=Path)
     parser.add_argument("--protected-failure-family", action="append", default=[])
+    parser.add_argument("--engine-url", default="", help="override inference base URL (e.g. dedicated baseline engine http://127.0.0.1:11445/v1)")
+    parser.add_argument("--engine-log", default="", help="override the fusion-mlx server log the A20 watcher tails (dedicated-engine isolation)")
     args = parser.parse_args()
     output = args.output.resolve()
     try:
@@ -605,7 +609,7 @@ def main() -> int:
         started_at = datetime.now(timezone.utc).isoformat()
         commands = []
         for source in reversed(list(subset["sources"])):
-            cmd, extra = command_for(subset, source, output / source, args.model)
+            cmd, extra = command_for(subset, source, output / source, args.model, args.engine_url, args.engine_log)
             commands.append({"source": source, "command": cmd, "environment": extra})
         (output / "commands.json").write_text(json.dumps(commands, indent=4) + "\n")
         (output / "evidence-contract.json").write_text(json.dumps({
