@@ -607,6 +607,22 @@ def validate_and_compare(report: dict, subset: dict, digest: str, args: argparse
     return errors, comparison
 
 
+def verify_source_identity(commit: str, stage: str) -> None:
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, check=True,
+        capture_output=True, text=True,
+    ).stdout.strip()
+    if revision != commit:
+        raise ValueError(f"source revision mismatch {stage}: expected {commit}, got {revision}")
+    status = subprocess.run(
+        ["git", "status", "--porcelain=v1", "--untracked-files=no"],
+        cwd=REPO, check=True, capture_output=True, text=True,
+    ).stdout
+    if status:
+        logger.error("tracked source mutation %s:\n%s", stage, status)
+        raise ValueError(f"tracked source files changed {stage}; run evidence is not reproducible")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fail-closed quality-bar subset runner and evidence gate")
     parser.add_argument("--model", default=os.environ.get("BENCH_MODEL", ""))
@@ -681,12 +697,15 @@ def main() -> int:
             return 0
         run_state_path.write_text(json.dumps({"started_at": started_at, "model": args.model, "subset_digest": digest, "commit": args.commit}, indent=4) + "\n")
         for command in commands:
+            verify_source_identity(args.commit, f"before {command['source']}")
             env = os.environ.copy()
             env.update(command["environment"])
             logger.info("running %s", command["source"])
             result = subprocess.run(command["command"], cwd=REPO, env=env)
             if result.returncode:
                 raise RuntimeError(f"{command['source']} failed with exit code {result.returncode}")
+            verify_source_identity(args.commit, f"after {command['source']}")
+        verify_source_identity(args.commit, "before result collection")
         rows = collect_tb2(output / "tb2-a20", subset, args.model, subset["sources"]["tb2-a20"]["revision"], started_at)
         rows.extend(collect_harness(output / "harness-gain", subset, args.model, started_at))
         report = aggregate(subset, digest, args, rows, started_at)

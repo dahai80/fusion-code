@@ -541,9 +541,10 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			expect(result.usage.output_tokens).toBeGreaterThan(0);
 			expect(Object.keys(result.modelUsage)).toContain("test-model");
 			expect(toolRequests, stdout).toBe(2);
-			expect(stdout, "deadline must kill the later in-flight Bash call").toContain(
-				"Exit code 137",
-			);
+			expect(
+				stdout,
+				"deadline must kill the later in-flight Bash call",
+			).toContain("Exit code 137");
 			expect(stdout.slice(stdout.indexOf(resultLine!))).not.toContain(
 				'{"type":"system","subtype":"init"',
 			);

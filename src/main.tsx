@@ -2484,9 +2484,7 @@ async function run(): Promise<CommanderCommand> {
 			//  - explicit model via --model or FUSION_MODEL (both feed alias resolution)
 			//  - no env override (which short-circuits _CACHED_MAY_BE_STALE before disk)
 			//  - flag absent from disk (== null also catches pre-#22279 poisoned null)
-			const explicitModel =
-				options.model ||
-				process.env.FUSION_MODEL;
+			const explicitModel = options.model || process.env.FUSION_MODEL;
 			if (
 				isInternalBuild() &&
 				explicitModel &&

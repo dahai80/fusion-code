@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
@@ -653,6 +654,24 @@ class QualityBarTest(unittest.TestCase):
         gate = json.loads((self.output / "gate-result.json").read_text())
         self.assertFalse(gate["pass"])
         self.assertIn("new empty output directory", gate["failures"][0])
+
+    def test_source_identity_rejects_concurrent_tracked_mutations(self):
+        def run(command, **kwargs):
+            output = "abc123\n" if command[1] == "rev-parse" else " M benchmarks/harness-gain/run.ts\n"
+            return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+
+        with mock.patch.object(quality_bar.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(ValueError, "tracked source files changed"):
+                quality_bar.verify_source_identity("abc123", "before harness-gain")
+
+    def test_source_identity_rejects_revision_drift(self):
+        def run(command, **kwargs):
+            output = "different\n" if command[1] == "rev-parse" else ""
+            return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+
+        with mock.patch.object(quality_bar.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(ValueError, "source revision mismatch"):
+                quality_bar.verify_source_identity("abc123", "before tb2-a20")
 
     def test_report_requires_boolean_generation_failure_and_numeric_wall_time(self):
         report = self.valid_report()

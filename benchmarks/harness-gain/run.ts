@@ -297,10 +297,16 @@ function streamExecutionEvidence(output: string): {
 	const lines = output.split("\n");
 	if (lines.at(-1) === "") lines.pop();
 	let terminal:
-		| { modelUsage?: Record<string, unknown>; type?: string; is_error?: boolean; subtype?: string }
+		| {
+				modelUsage?: Record<string, unknown>;
+				type?: string;
+				is_error?: boolean;
+				subtype?: string;
+		  }
 		| undefined;
 	for (const [index, line] of lines.entries()) {
-		if (!line.trim()) throw new Error(`malformed stream-json line ${index + 1}: blank line`);
+		if (!line.trim())
+			throw new Error(`malformed stream-json line ${index + 1}: blank line`);
 		let event: Record<string, unknown>;
 		try {
 			event = JSON.parse(line);
@@ -550,9 +556,10 @@ export async function runHarness(
 	const timedOut = await new Promise<boolean>((resolveTimeout) => {
 		const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
 		const cliDurationS = Number(process.env.BENCH_MAX_DURATION_S);
-		const watchdogS = Number.isFinite(cliDurationS) && cliDurationS > 0
-			? Math.max(timeoutS, cliDurationS + 30)
-			: timeoutS;
+		const watchdogS =
+			Number.isFinite(cliDurationS) && cliDurationS > 0
+				? Math.max(timeoutS, cliDurationS + 30)
+				: timeoutS;
 		const timer = setTimeout(() => {
 			child.kill(9);
 			resolveTimeout(true);

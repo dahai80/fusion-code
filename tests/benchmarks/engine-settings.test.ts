@@ -38,7 +38,8 @@ describe("harness engine configuration", () => {
 		else process.env.FUSION_ENGINE_KEY = previousKey;
 		if (previousPath === undefined) delete process.env.PATH;
 		else process.env.PATH = previousPath;
-		if (previousMaxDuration === undefined) delete process.env.BENCH_MAX_DURATION_S;
+		if (previousMaxDuration === undefined)
+			delete process.env.BENCH_MAX_DURATION_S;
 		else process.env.BENCH_MAX_DURATION_S = previousMaxDuration;
 		rmSync(home, { recursive: true, force: true });
 	});
@@ -106,7 +107,7 @@ describe("harness engine configuration", () => {
 			writeFileSync(
 				opencode,
 				"#!/bin/sh\n" +
-					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"modelUsage\":{\"other-model\":{\"inputTokens\":100}}}'\n",
+					'printf \'%s\\n\' \'{"type":"result","subtype":"error_max_turns","is_error":true,"modelUsage":{"other-model":{"inputTokens":100}}}\'\n',
 			);
 			chmodSync(opencode, 0o755);
 			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
@@ -136,19 +137,21 @@ describe("harness engine configuration", () => {
 			writeFileSync(
 				opencode,
 				"#!/bin/sh\n" +
-					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"modelUsage\":{\"test-model\":{\"inputTokens\":12}}}'\n" +
+					'printf \'%s\\n\' \'{"type":"result","subtype":"error_max_turns","is_error":true,"modelUsage":{"test-model":{"inputTokens":12}}}\'\n' +
 					"printf '%s\\n' 'SessionEnd hook failed: node: command not found'\n" +
 					"exit 1\n",
 			);
 			chmodSync(opencode, 0o755);
 			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
-			await expect(runHarness(
-				"opencode",
-				"ignored",
-				workdir,
-				2,
-				join(workdir, "task.log"),
-			)).rejects.toThrow("malformed stream-json line 2");
+			await expect(
+				runHarness(
+					"opencode",
+					"ignored",
+					workdir,
+					2,
+					join(workdir, "task.log"),
+				),
+			).rejects.toThrow("malformed stream-json line 2");
 			const log = readFileSync(join(workdir, "task.log"), "utf8");
 			expect(log).toContain("SessionEnd hook failed");
 		} finally {
@@ -166,7 +169,7 @@ describe("harness engine configuration", () => {
 				opencode,
 				"#!/bin/sh\n" +
 					"sleep 1.5\n" +
-					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_duration\",\"is_error\":true,\"usage\":{\"input_tokens\":12,\"output_tokens\":4},\"modelUsage\":{\"test-model\":{\"inputTokens\":12,\"outputTokens\":4}}}'\n" +
+					'printf \'%s\\n\' \'{"type":"result","subtype":"error_max_duration","is_error":true,"usage":{"input_tokens":12,"output_tokens":4},"modelUsage":{"test-model":{"inputTokens":12,"outputTokens":4}}}\'\n' +
 					"exit 1\n",
 			);
 			chmodSync(opencode, 0o755);
