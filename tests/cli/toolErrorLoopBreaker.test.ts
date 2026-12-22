@@ -337,7 +337,7 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 		try {
 			containerId = execFileSync(
 				"docker",
-				["run", "-d", "ubuntu:22.04", "sleep", "60"],
+				["run", "-d", "ubuntu:24.04", "sleep", "60"],
 				{ encoding: "utf8", timeout: 60_000 },
 			).trim();
 		} catch (error) {
@@ -430,6 +430,12 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			expect(result.usage.input_tokens).toBeGreaterThan(0);
 			expect(result.usage.output_tokens).toBeGreaterThan(0);
 			expect(Object.keys(result.modelUsage)).toContain("test-model");
+			expect(toolRequests, stderrText).toBe(2);
+			const resultIndex = stdout.indexOf('{"type":"result"');
+			expect(
+				stdout.slice(resultIndex),
+				"deadline result must be the final query",
+			).not.toContain('{"type":"system","subtype":"init"');
 		} finally {
 			if (killTimer !== undefined) clearTimeout(killTimer);
 			if (proc?.exitCode === null) proc.kill();

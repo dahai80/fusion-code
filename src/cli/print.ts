@@ -1006,6 +1006,7 @@ function runHeadlessStreaming(
 	let inputClosed = false;
 	let shutdownPromptInjected = false;
 	let heldBackResult: StdoutMessage | null = null;
+	let deadlineResultEmitted = false;
 	let abortController: AbortController | undefined;
 	// Same queue sendRequest() enqueues to — one FIFO for everything.
 	const output = structuredIO.outbound;
@@ -1838,7 +1839,7 @@ function runHeadlessStreaming(
 	});
 
 	const run = async () => {
-		if (running) {
+		if (running || deadlineResultEmitted) {
 			return;
 		}
 
@@ -1908,6 +1909,12 @@ function runHeadlessStreaming(
 			// into a single follow-up turn instead of N separate turns.
 			const drainCommandQueue = async () => {
 				while (true) {
+					if (deadlineResultEmitted) {
+						logForDiagnosticsNoPII("info", "headless_deadline_drain_stopped", {
+							queued_command: peek(isMainThread)?.mode,
+						});
+						break;
+					}
 					const nextCommand = dequeue(isMainThread);
 					if (nextCommand === undefined) break;
 					command = nextCommand;
@@ -2188,6 +2195,9 @@ function runHeadlessStreaming(
 							forwardMessagesToBridge();
 
 							if (message.type === "result") {
+								if (message.subtype === "error_max_duration") {
+									deadlineResultEmitted = true;
+								}
 								// Flush pending SDK events so they appear before result on the stream.
 								for (const event of drainSdkEvents()) {
 									output.enqueue(event);
@@ -2349,7 +2359,7 @@ function runHeadlessStreaming(
 						(t) => isBackgroundTask(t) && t.type !== "in_process_teammate",
 					);
 					const hasMainThreadQueued = peek(isMainThread) !== undefined;
-					if (hasRunningBg || hasMainThreadQueued) {
+					if (!deadlineResultEmitted && (hasRunningBg || hasMainThreadQueued)) {
 						waitingForAgents = true;
 						if (!hasMainThreadQueued) {
 							runPhase = "waiting_for_agents";
@@ -2447,7 +2457,7 @@ function runHeadlessStreaming(
 		// undefined and `running = false` above. In that case the caller
 		// saw `running === true` and returned immediately, leaving the
 		// message stranded in the queue with no one to process it.
-		if (peek(isMainThread) !== undefined) {
+		if (!deadlineResultEmitted && peek(isMainThread) !== undefined) {
 			void run();
 			return;
 		}
@@ -2594,6 +2604,10 @@ function runHeadlessStreaming(
 		}
 
 		if (inputClosed) {
+			if (deadlineResultEmitted) {
+				output.done();
+				return;
+			}
 			// Check for active swarm that needs shutdown
 			const hasActiveSwarm = await (async () => {
 				// Wait for any working in-process team members to finish

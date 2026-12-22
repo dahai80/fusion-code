@@ -74,15 +74,26 @@ ENGINE_URL=${ENGINE_URL:-http://localhost:11434}
 # Comma-separated subset override (spike-style single task debugging).
 TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-document-processor,gcode-to-text,kv-store-grpc,merge-diff-arc-agi-task,polyglot-c-py,pytorch-model-cli,raman-fitting,regex-log,reshard-c4-data,sqlite-db-truncate,sqlite-with-gcov,cancel-async-tasks,dna-assembly,llm-inference-batching-scheduler,protein-assembly,torch-pipeline-parallelism,torch-tensor-parallelism}
 VERIFIER_ENV_ARGS=()
+VERIFIER_BASH_ENV=${TB2_VERIFIER_BASH_ENV:-$A20_OUTPUT/verifier-bash-env.sh}
+mkdir -p "$(dirname "$VERIFIER_BASH_ENV")"
+VERIFIER_BASH_ENV_DIR=$(cd "$(dirname "$VERIFIER_BASH_ENV")" && pwd)
+export TB2_VERIFIER_BASH_ENV="$VERIFIER_BASH_ENV_DIR/$(basename "$VERIFIER_BASH_ENV")"
+if [ ! -f "$TB2_VERIFIER_BASH_ENV" ]; then
+    cp "$SCRIPT_DIR/verifier-bash-env.sh" "$TB2_VERIFIER_BASH_ENV"
+fi
+sh -n "$TB2_VERIFIER_BASH_ENV"
+VERIFIER_ENV_ARGS+=(--verifier-env "BASH_ENV=/tmp/fusion-code-verifier-bash-env.sh")
+if [ -n "${TB2_VERIFIER_UBUNTU_MIRROR:-}" ]; then
+    VERIFIER_ENV_ARGS+=(--verifier-env "TB2_VERIFIER_UBUNTU_MIRROR=$TB2_VERIFIER_UBUNTU_MIRROR")
+fi
 for VERIFIER_ENV_NAME in UV_PYTHON_INSTALL_MIRROR UV_DEFAULT_INDEX; do
     VERIFIER_ENV_VALUE=$(printenv "TB2_VERIFIER_${VERIFIER_ENV_NAME}" || true)
     if [ -n "$VERIFIER_ENV_VALUE" ]; then
         VERIFIER_ENV_ARGS+=(--verifier-env "${VERIFIER_ENV_NAME}=${VERIFIER_ENV_VALUE}")
     fi
 done
-if [ "${#VERIFIER_ENV_ARGS[@]}" -gt 0 ]; then
-    echo "[a20] verifier dependency mirrors configured: ${VERIFIER_ENV_ARGS[*]}"
-fi
+echo "[a20] verifier Bash environment: $TB2_VERIFIER_BASH_ENV"
+echo "[a20] verifier dependency mirrors configured: ${VERIFIER_ENV_ARGS[*]}"
 
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
@@ -187,6 +198,7 @@ print(json.dumps([
     {'type': 'bind', 'source': mirror, 'target': mirror},
     {'type': 'bind', 'source': mirror, 'target': repo},
     {'type': 'bind', 'source': shell, 'target': shell},
+    {'type': 'bind', 'source': os.environ['TB2_VERIFIER_BASH_ENV'], 'target': '/tmp/fusion-code-verifier-bash-env.sh', 'read_only': True},
 ]))
 ")
     T0=$(date +%s)

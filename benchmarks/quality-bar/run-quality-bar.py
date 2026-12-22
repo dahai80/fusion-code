@@ -111,12 +111,26 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             "FUSION_CODE_TB2_MAX_DURATION_S": str(BUDGETS["tb2_wall_seconds"] - 1),
             "FUSION_CODE_TB2_ENGINE_URL": common["FUSION_MLX_BASE_URL"],
             "FUSION_CODE_TB2_MAX_TURNS": str(BUDGETS["tb2_max_turns"]),
+            "TB2_VERIFIER_BASH_ENV": str(output / "verifier-bash-env.sh"),
+            "TB2_VERIFIER_UBUNTU_MIRROR": os.environ.get(
+                "TB2_VERIFIER_UBUNTU_MIRROR", "https://mirrors.aliyun.com/ubuntu"
+            ),
             **{key: os.environ[key] for key in (
                 "TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR",
                 "TB2_VERIFIER_UV_DEFAULT_INDEX",
             ) if os.environ.get(key)},
         },
     )
+
+
+def prepare_verifier_environment(output: Path, environment: dict[str, str]) -> str:
+    startup_path = Path(environment["TB2_VERIFIER_BASH_ENV"])
+    startup_path.parent.mkdir(parents=True, exist_ok=True)
+    startup_path.write_bytes((REPO / "benchmarks/tb2/verifier-bash-env.sh").read_bytes())
+    startup_path.chmod(0o644)
+    digest = digest_bytes(startup_path.read_bytes())
+    logger.info("TB2 verifier Bash environment staged: %s (sha256=%s)", startup_path, digest)
+    return digest
 
 
 def valid_number(value: object) -> bool:
@@ -643,6 +657,10 @@ def main() -> int:
         for source in reversed(list(subset["sources"])):
             cmd, extra = command_for(subset, source, output / source, args.model, args.engine_url, args.engine_log)
             commands.append({"source": source, "command": cmd, "environment": extra})
+        tb2_command = next(command for command in commands if command["source"] == "tb2-a20")
+        tb2_command["verifier_startup_sha256"] = prepare_verifier_environment(
+            output / "tb2-a20", tb2_command["environment"]
+        )
         (output / "commands.json").write_text(json.dumps(commands, indent=4) + "\n")
         (output / "evidence-contract.json").write_text(json.dumps({
             "schema_version": 1, "subset_digest": digest, "model": args.model,

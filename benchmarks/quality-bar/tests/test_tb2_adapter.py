@@ -2,6 +2,8 @@ import importlib.util
 import asyncio
 import json
 import os
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -144,6 +146,83 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertEqual(environment["FUSION_CODE_TB2_MAX_DURATION_S"], "869")
         self.assertEqual(environment["FUSION_CODE_TB2_MAX_TURNS"], "12")
         self.assertIn("tb2_max_turns", quality_bar.BUDGETS)
+
+    def test_runner_stages_verifier_apt_bash_environment(self):
+        spec = importlib.util.spec_from_file_location("quality_bar", ROOT / "benchmarks/quality-bar/run-quality-bar.py")
+        quality_bar = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(quality_bar)
+        subset, _ = quality_bar.load_subset()
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "run"
+            with patch.object(sys, "argv", [
+                "run-quality-bar.py", "--model", "test-model", "--commit", "abc123",
+                "--output", str(output), "--dry-run",
+            ]):
+                self.assertEqual(quality_bar.main(), 0)
+            commands = json.loads((output / "commands.json").read_text())
+            tb2 = next(command for command in commands if command["source"] == "tb2-a20")
+            environment = tb2["environment"]
+            startup_path = Path(environment["TB2_VERIFIER_BASH_ENV"])
+            self.assertEqual(environment["TB2_VERIFIER_UBUNTU_MIRROR"], "https://mirrors.aliyun.com/ubuntu")
+            self.assertTrue(startup_path.is_file())
+            startup = startup_path.read_text()
+            self.assertIn('sed -i', startup)
+            self.assertIn('archive.ubuntu.com/ubuntu/', startup)
+            self.assertIn('security.ubuntu.com/ubuntu/', startup)
+        self.assertEqual(environment["FUSION_CODE_TB2_MAX_DURATION_S"], "869")
+    def test_a20_mount_uses_staged_path_in_fresh_output_directory(self):
+        script = ROOT / "benchmarks/tb2/run-a20.sh"
+        lines = script.read_text().splitlines()
+        start = next(index for index, line in enumerate(lines) if line.startswith("VERIFIER_ENV_ARGS="))
+        end = next(index for index, line in enumerate(lines) if line.startswith('echo "[a20] building'))
+        setup = "\n".join([
+            "#!/usr/bin/env bash",
+            "set -euo pipefail",
+            "A20_OUTPUT=${A20_OUTPUT:?}",
+            "SCRIPT_DIR=${SCRIPT_DIR:?}",
+            *lines[start:end],
+        ]) + "\n"
+        mount_start = next(index for index, line in enumerate(lines) if line.lstrip().startswith("MOUNTS=$(python3"))
+        mount_end = next(index for index, line in enumerate(lines) if index > mount_start and line.lstrip().startswith("T0=$(date"))
+        mounts = "\n".join([
+            "set -euo pipefail",
+            'source "$(dirname "$0")/setup"',
+            *lines[mount_start:mount_end],
+            'printf "%s\\n" "$MOUNTS"',
+        ]) + "\n"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / "fresh" / "jobs"
+            for name, body in (("setup", setup), ("mounts", mounts)):
+                path = root / name
+                path.write_text(body)
+                path.chmod(path.stat().st_mode | stat.S_IXUSR)
+            environment = {
+                "PATH": os.environ["PATH"],
+                "A20_OUTPUT": str(output),
+                "SCRIPT_DIR": str(script.parent),
+                "FUSION_CODE_TB2_MIRROR_DIR": str(root / "mirror"),
+                "FUSION_CODE_TB2_SHELL_DIR": str(root / "shell"),
+                "FUSION_CODE_TB2_REPO_PATH": "/app",
+            }
+            result = subprocess.run(
+                ["bash", str(root / "mounts")], env=environment,
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            mounts_json = next(line for line in result.stdout.splitlines() if line.startswith("[{"))
+            mounted = next(mount for mount in json.loads(mounts_json) if mount["target"] == "/tmp/fusion-code-verifier-bash-env.sh")
+            self.assertEqual(mounted["source"], str(output / "verifier-bash-env.sh"))
+            self.assertTrue(Path(mounted["source"]).is_file())
+            self.assertTrue(mounted["read_only"])
+
+    def test_verifier_startup_preserves_slashes_and_supports_ubuntu_ports(self):
+        startup = (ROOT / "benchmarks/tb2/verifier-bash-env.sh").read_text()
+        self.assertIn('TB2_VERIFIER_UBUNTU_MIRROR%/}', startup)
+        self.assertIn("http://ports.ubuntu.com/ubuntu-ports/", startup)
+        self.assertIn("${TB2_VERIFIER_PORTS_MIRROR:-${TB2_VERIFIER_UBUNTU_MIRROR%/}-ports}", startup)
+        self.assertIn("__fusion_ubuntu_mirror=http://${TB2_VERIFIER_UBUNTU_MIRROR#https://}", startup)
+        self.assertIn("__fusion_ports_mirror=http://${__fusion_ports_mirror#https://}", startup)
 
     def test_runner_forwards_optional_verifier_download_mirrors(self):
         spec = importlib.util.spec_from_file_location("quality_bar", ROOT / "benchmarks/quality-bar/run-quality-bar.py")
