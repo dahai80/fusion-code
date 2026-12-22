@@ -226,6 +226,8 @@ class FusionCodeExternal(BaseAgent):
                 "--dangerously-skip-permissions",
                 "--max-turns",
                 os.environ.get("FUSION_CODE_TB2_MAX_TURNS", "12"),
+                "--max-duration",
+                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869"),
                 "-p",
                 cwd=str(mirror),
                 env=env,

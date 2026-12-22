@@ -90,7 +90,8 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             ["bun", "run", "benchmarks/harness-gain/run.ts", "--harness", "fusion-code",
              "--only", ",".join(selected_ids(subset, source)), "--out", str(output),
              "--timeout", str(BUDGETS["harness_gain_wall_seconds"]), "--output-format", "stream-json", "--verbose"],
-            {**common, "BENCH_MODEL": model},
+            {**common, "BENCH_MODEL": model,
+             "BENCH_MAX_DURATION_S": str(BUDGETS["harness_gain_wall_seconds"] - 1)},
         )
     return (
         ["bash", "benchmarks/tb2/run-a20.sh"],
@@ -107,8 +108,13 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             "TB2_SOURCE_PATH": str(output / "source"),
             "TB2_MIRROR_ROOT": str(output / "mirror"),
             "FUSION_CODE_TB2_AGENT_TIMEOUT_S": str(BUDGETS["tb2_wall_seconds"]),
+            "FUSION_CODE_TB2_MAX_DURATION_S": str(BUDGETS["tb2_wall_seconds"] - 1),
             "FUSION_CODE_TB2_ENGINE_URL": common["FUSION_MLX_BASE_URL"],
             "FUSION_CODE_TB2_MAX_TURNS": str(BUDGETS["tb2_max_turns"]),
+            **{key: os.environ[key] for key in (
+                "TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR",
+                "TB2_VERIFIER_UV_DEFAULT_INDEX",
+            ) if os.environ.get(key)},
         },
     )
 
@@ -365,23 +371,30 @@ def collect_harness(source_dir: Path, subset: dict, model: str, started_at: str 
         exit_code = row.get("exitCode")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             raise ValueError(f"{row['id']}: process exit code required")
-        if exit_code != 0 and not timed_out:
+        outcome = row.get("executionOutcome") or {}
+        bounded_outcome = outcome.get("subtype") in ("error_max_turns", "error_max_duration")
+        if outcome.get("isError") is True and bounded_outcome and row.get("resolved") is True:
+            raise ValueError(f"{row['id']}: verifier success contradicts bounded outcome: {outcome['subtype']}")
+        if exit_code != 0 and not timed_out and not bounded_outcome:
             raise ValueError(f"{row['id']}: fusion-code process failed with exit code {exit_code}")
         if initial and initial.get("exitCode") != 0 and initial.get("timedOut") is not True:
             raise ValueError(f"{row['id']}: initial fusion-code process failed with exit code {initial.get('exitCode')}")
         if list((row.get("modelUsage") or {}).keys()) != [model]:
             raise ValueError(f"{row['id']}: stream model identity differs from requested model")
         outcome = row.get("executionOutcome") or {}
-        if not timed_out and (not isinstance(outcome.get("isError"), bool) or outcome["isError"]):
+        if not timed_out and not bounded_outcome and (not isinstance(outcome.get("isError"), bool) or outcome["isError"]):
             raise ValueError(f"{row['id']}: headless execution failed or lacks a valid result: {outcome.get('subtype', 'missing')}")
-        failure = "generation-timeout" if timed_out else "none"
+        if outcome.get("subtype") == "error_max_turns":
+            failure = "turn-budget-exhausted"
+        else:
+            failure = "generation-timeout" if timed_out or outcome.get("subtype") == "error_max_duration" else "none"
         if failure == "none" and row.get("resolved") is not True:
             failure = row.get("verifyDetail") or "verifier-rejected"
         rows.append({
             "id": row["id"],
             "source": "harness-gain",
             "resolved": row["resolved"],
-            "generation_failure": timed_out,
+            "generation_failure": timed_out or outcome.get("subtype") == "error_max_duration",
             "tool_failures": metadata["tool_failures"],
             "retries": int(initial is not None) + int(row.get("silentRetries") or 0) + int(row.get("resumed") is True) + metadata["retries"],
             "attempts": 1 + int(initial is not None),
@@ -437,7 +450,10 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
         exit_code = metadata.get("process_exit_code")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             raise ValueError(f"{task_id}: process exit code required")
-        if exit_code != 0 and not timed_out:
+        bounded_outcome = outcome["subtype"] in ("error_max_turns", "error_max_duration")
+        if outcome["is_error"] and bounded_outcome and row["reward"] == 1.0:
+            raise ValueError(f"{task_id}: headless execution failed: {outcome['subtype']}; verifier success contradicts bounded outcome")
+        if exit_code != 0 and not timed_out and not bounded_outcome:
             raise ValueError(f"{task_id}: fusion-code process failed with exit code {exit_code}")
         if outcome["models"] != [model]:
             raise ValueError(f"{task_id}: stream model identity differs from requested model")
@@ -447,16 +463,21 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
             raise ValueError(f"{task_id}: valid wall time required")
         if not valid_count(row["tokens_in"]) or not valid_count(row["tokens_out"]) or row["tokens_in"] == 0:
             raise ValueError(f"{task_id}: missing generation evidence")
-        if outcome["is_error"] and not timed_out:
+        if outcome["is_error"] and not timed_out and not bounded_outcome:
             raise ValueError(f"{task_id}: headless execution failed: {outcome['subtype']}")
-        provenance = exception or ("generation-timeout" if timed_out else "none")
+        if outcome["subtype"] == "error_max_turns":
+            provenance = "turn-budget-exhausted"
+        elif outcome["subtype"] == "error_max_duration" or timed_out:
+            provenance = "generation-timeout"
+        else:
+            provenance = exception or "none"
         if provenance == "none" and row["reward"] != 1.0:
             provenance = "verifier-rejected"
         rows.append({
             "id": task_id,
             "source": "tb2-a20",
             "resolved": row["reward"] == 1.0,
-            "generation_failure": bool(exception and not timed_out) or timed_out,
+            "generation_failure": timed_out or outcome["subtype"] == "error_max_duration" or bool(exception and not timed_out),
             "tool_failures": execution["tool_failures"],
             "retries": execution["retries"] + int(metadata.get("retries") or 0),
             "attempts": 1,

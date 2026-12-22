@@ -484,6 +484,9 @@ export async function runHarness(
 			prompt,
 			"--max-turns",
 			"12",
+			...(process.env.BENCH_MAX_DURATION_S
+				? ["--max-duration", process.env.BENCH_MAX_DURATION_S]
+				: []),
 			...(argValue("--output-format")
 				? ["--output-format", argValue("--output-format")!, "--verbose"]
 				: []),

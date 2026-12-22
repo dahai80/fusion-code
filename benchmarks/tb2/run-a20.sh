@@ -73,6 +73,16 @@ SHELL_DIR=${TB2_SHELL_DIR:-/tmp/tb2-shell}
 ENGINE_URL=${ENGINE_URL:-http://localhost:11434}
 # Comma-separated subset override (spike-style single task debugging).
 TASKS=${TASKS:-code-from-image,count-dataset-tokens,dna-insert,financial-document-processor,gcode-to-text,kv-store-grpc,merge-diff-arc-agi-task,polyglot-c-py,pytorch-model-cli,raman-fitting,regex-log,reshard-c4-data,sqlite-db-truncate,sqlite-with-gcov,cancel-async-tasks,dna-assembly,llm-inference-batching-scheduler,protein-assembly,torch-pipeline-parallelism,torch-tensor-parallelism}
+VERIFIER_ENV_ARGS=()
+for VERIFIER_ENV_NAME in UV_PYTHON_INSTALL_MIRROR UV_DEFAULT_INDEX; do
+    VERIFIER_ENV_VALUE=$(printenv "TB2_VERIFIER_${VERIFIER_ENV_NAME}" || true)
+    if [ -n "$VERIFIER_ENV_VALUE" ]; then
+        VERIFIER_ENV_ARGS+=(--verifier-env "${VERIFIER_ENV_NAME}=${VERIFIER_ENV_VALUE}")
+    fi
+done
+if [ "${#VERIFIER_ENV_ARGS[@]}" -gt 0 ]; then
+    echo "[a20] verifier dependency mirrors configured: ${VERIFIER_ENV_ARGS[*]}"
+fi
 
 echo "[a20] building host fusion-code binary"
 cd "$REPO" && bun run ./scripts/build.ts --compile
@@ -188,6 +198,7 @@ print(json.dumps([
         --agent fusion_code_agent_external:FusionCodeExternal \
         --mounts "$MOUNTS" --n-concurrent 1 \
         --jobs-dir "$A20_OUTPUT" \
+        "${VERIFIER_ENV_ARGS[@]}" \
         --verifier-timeout-multiplier 2; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else

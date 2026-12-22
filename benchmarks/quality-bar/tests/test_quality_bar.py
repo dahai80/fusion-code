@@ -131,6 +131,8 @@ class QualityBarTest(unittest.TestCase):
         self.assertIn("T01,T02", commands[1]["command"][6])
         self.assertEqual(commands[0]["environment"]["A20_STRICT"], "1")
         self.assertEqual(commands[0]["environment"]["MODEL"], "test-model")
+        self.assertEqual(commands[0]["environment"]["FUSION_CODE_TB2_MAX_DURATION_S"], "869")
+        self.assertEqual(commands[1]["environment"]["BENCH_MAX_DURATION_S"], "899")
         self.assertEqual(commands[0]["environment"]["REPO"], str(ROOT))
         self.assertEqual(commands[0]["environment"]["A20_OUTPUT"], str((self.output / "tb2-a20").resolve()))
         self.assertEqual(commands[1]["environment"]["BENCH_MODEL"], "test-model")
@@ -287,6 +289,54 @@ class QualityBarTest(unittest.TestCase):
         path.write_text(json.dumps({"type": "system", "subtype": "api_retry"}) + "\n")
         self.assertEqual(quality_bar.transcript_metadata(path)["retries"], 1)
 
+    def test_tb2_collector_accepts_bounded_turn_budget_verifier_rejection(self):
+        for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
+            trial = self.output / "job" / f"{task_id}__trial"
+            self.tb2_result(trial, task_id)
+            if task_id == "code-from-image":
+                result_path = trial / "result.json"
+                result = json.loads(result_path.read_text())
+                result["verifier_result"]["rewards"]["reward"] = 0.0
+                result["agent_result"]["metadata"]["process_exit_code"] = 1
+                result_path.write_text(json.dumps(result))
+                (trial / "fusion-code-stream.jsonl").write_text(json.dumps({
+                    "type": "result", "subtype": "error_max_turns", "is_error": True,
+                    "modelUsage": {"test-model": {"inputTokens": 100}},
+                    "num_turns": 13, "usage": {"input_tokens": 77450, "output_tokens": 402},
+                }) + "\n")
+        rows = quality_bar.collect_tb2(
+            self.output, self.subset, "test-model",
+            self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+        )
+        row = next(row for row in rows if row["id"] == "code-from-image")
+        self.assertFalse(row["resolved"])
+        self.assertFalse(row["generation_failure"])
+        self.assertEqual(row["failure_provenance"], "turn-budget-exhausted")
+
+    def test_tb2_collector_accepts_bounded_duration_verifier_rejection(self):
+        for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
+            trial = self.output / "job" / f"{task_id}__trial"
+            self.tb2_result(trial, task_id)
+            if task_id == "code-from-image":
+                result_path = trial / "result.json"
+                result = json.loads(result_path.read_text())
+                result["verifier_result"]["rewards"]["reward"] = 0.0
+                result["agent_result"]["metadata"]["process_exit_code"] = 1
+                result_path.write_text(json.dumps(result))
+                (trial / "fusion-code-stream.jsonl").write_text(json.dumps({
+                    "type": "result", "subtype": "error_max_duration", "is_error": True,
+                    "modelUsage": {"test-model": {"inputTokens": 100}},
+                    "num_turns": 8, "usage": {"input_tokens": 35802, "output_tokens": 302},
+                }) + "\n")
+        rows = quality_bar.collect_tb2(
+            self.output, self.subset, "test-model",
+            self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+        )
+        row = next(row for row in rows if row["id"] == "code-from-image")
+        self.assertFalse(row["resolved"])
+        self.assertTrue(row["generation_failure"])
+        self.assertEqual(row["failure_provenance"], "generation-timeout")
+
     def test_tb2_collector_rejects_max_turn_error_with_verifier_success(self):
         for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
             trial = self.output / "job" / f"{task_id}__trial"
@@ -302,6 +352,88 @@ class QualityBarTest(unittest.TestCase):
                 self.output, self.subset, "test-model",
                 self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
             )
+
+    def test_tb2_collector_rejects_verifier_timeout_without_fabricating_reward(self):
+        for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
+            trial = self.output / "job" / f"{task_id}__trial"
+            self.tb2_result(trial, task_id)
+            if task_id == "code-from-image":
+                result_path = trial / "result.json"
+                result = json.loads(result_path.read_text())
+                result["verifier_result"] = None
+                result["exception_info"] = {"exception_type": "VerifierTimeoutError"}
+                result_path.write_text(json.dumps(result))
+        with self.assertRaisesRegex(ValueError, "independent binary verifier reward required"):
+            quality_bar.collect_tb2(
+                self.output, self.subset, "test-model",
+                self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+            )
+
+    def test_tb2_collector_rejects_killed_stream_without_generation_evidence(self):
+        for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
+            trial = self.output / "job" / f"{task_id}__trial"
+            self.tb2_result(trial, task_id)
+            if task_id == "code-from-image":
+                result_path = trial / "result.json"
+                result = json.loads(result_path.read_text())
+                result["agent_result"]["n_input_tokens"] = None
+                result["agent_result"]["n_output_tokens"] = None
+                result["agent_result"]["metadata"].update({"timed_out": True, "process_exit_code": -9})
+                result_path.write_text(json.dumps(result))
+                (trial / "fusion-code-stream.jsonl").write_text(json.dumps({
+                    "type": "assistant", "message": {"usage": {"input_tokens": 3962, "output_tokens": 0}}
+                }) + "\n")
+        with self.assertRaisesRegex(ValueError, "headless result event required"):
+            quality_bar.collect_tb2(
+                self.output, self.subset, "test-model",
+                self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+            )
+
+    def test_harness_accepts_bounded_turn_budget_verifier_rejection(self):
+        rows = [{
+            "id": task_id, "resolved": False, "exitCode": 1, "timedOut": False,
+            "modelUsage": {"test-model": {"inputTokens": 24}},
+            "executionOutcome": {"isError": True, "subtype": "error_max_turns"},
+            "wallSeconds": 8.5, "tokensIn": 24, "tokensOut": 9,
+        } for task_id in quality_bar.selected_ids(self.subset, "harness-gain")]
+        (self.output / "summary.json").write_text(json.dumps({
+            "model": "test-model", "harness": "fusion-code", "rows": rows,
+        }))
+        for task_id in quality_bar.selected_ids(self.subset, "harness-gain"):
+            (self.output / f"{task_id}.transcript.jsonl").write_text("{}\n")
+        collected = quality_bar.collect_harness(self.output, self.subset, "test-model")
+        self.assertTrue(all(row["failure_provenance"] == "turn-budget-exhausted" for row in collected))
+        self.assertTrue(all(row["generation_failure"] is False for row in collected))
+
+    def test_harness_rejects_bounded_execution_with_verifier_success(self):
+        rows = [{
+            "id": task_id, "resolved": True, "exitCode": 1, "timedOut": False,
+            "modelUsage": {"test-model": {"inputTokens": 24}},
+            "executionOutcome": {"isError": True, "subtype": "error_max_turns"},
+            "wallSeconds": 8.5, "tokensIn": 24, "tokensOut": 9,
+        } for task_id in quality_bar.selected_ids(self.subset, "harness-gain")]
+        (self.output / "summary.json").write_text(json.dumps({
+            "model": "test-model", "harness": "fusion-code", "rows": rows,
+        }))
+        for task_id in quality_bar.selected_ids(self.subset, "harness-gain"):
+            (self.output / f"{task_id}.transcript.jsonl").write_text("{}\n")
+        with self.assertRaisesRegex(ValueError, "verifier success contradicts bounded outcome"):
+            quality_bar.collect_harness(self.output, self.subset, "test-model")
+
+    def test_harness_rejects_other_execution_error_with_verifier_rejection(self):
+        rows = [{
+            "id": task_id, "resolved": False, "exitCode": 1, "timedOut": False,
+            "modelUsage": {"test-model": {"inputTokens": 24}},
+            "executionOutcome": {"isError": True, "subtype": "error_during_execution"},
+            "wallSeconds": 8.5, "tokensIn": 24, "tokensOut": 9,
+        } for task_id in quality_bar.selected_ids(self.subset, "harness-gain")]
+        (self.output / "summary.json").write_text(json.dumps({
+            "model": "test-model", "harness": "fusion-code", "rows": rows,
+        }))
+        for task_id in quality_bar.selected_ids(self.subset, "harness-gain"):
+            (self.output / f"{task_id}.transcript.jsonl").write_text("{}\n")
+        with self.assertRaisesRegex(ValueError, "process failed with exit code 1"):
+            quality_bar.collect_harness(self.output, self.subset, "test-model")
 
     def test_tb2_collector_rejects_stale_result(self):
         self.tb2_result(self.output / "job" / "code-from-image__trial")
