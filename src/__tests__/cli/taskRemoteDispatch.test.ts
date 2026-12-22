@@ -1,13 +1,19 @@
-import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, writeFileSync, chmodSync, existsSync, rmSync, readdirSync, readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	chmodSync,
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 describe("parseTaskStartArgs", () => {
 	test("extracts --remote and --cd flags, leaves the prompt", async () => {
-		const { parseTaskStartArgs } = await import(
-			"../../cli/handlers/task.js"
-		);
+		const { parseTaskStartArgs } = await import("../../cli/handlers/task.js");
 		const parsed = parseTaskStartArgs([
 			"--remote",
 			"kong@192.168.43.24",
@@ -23,9 +29,7 @@ describe("parseTaskStartArgs", () => {
 	});
 
 	test("no flags — everything is the prompt", async () => {
-		const { parseTaskStartArgs } = await import(
-			"../../cli/handlers/task.js"
-		);
+		const { parseTaskStartArgs } = await import("../../cli/handlers/task.js");
 		const parsed = parseTaskStartArgs(["run", "tests"]);
 		expect(parsed.remote).toBeUndefined();
 		expect(parsed.cd).toBeUndefined();
@@ -123,8 +127,22 @@ exec bash -c "$*"
 			"do remote work",
 		]);
 		expect(process.exitCode).toBe(0);
-		// Let the detached ssh stub finish, then reconcile via list.
-		await Bun.sleep(1500);
+		// Reconcile only after the detached ssh stub has finished writing the log.
+		const taskFiles = readdirSync(join(configDir, "tasks")).filter((file) =>
+			file.endsWith(".json"),
+		);
+		expect(taskFiles.length).toBe(1);
+		const taskId = taskFiles[0].slice(0, -".json".length);
+		const logFile = join(configDir, "tasks", `${taskId}.log`);
+		const deadline = Date.now() + 10_000;
+		while (true) {
+			const logText = existsSync(logFile) ? readFileSync(logFile, "utf8") : "";
+			if (logText.includes("__FUSION_TASK_EXIT:0__")) break;
+			if (Date.now() >= deadline)
+				throw new Error(`remote log incomplete: ${logText}`);
+			await Bun.sleep(50);
+		}
+		await Bun.sleep(100);
 		await taskMain(["list"]);
 		const files = readdirSync(join(configDir, "tasks")).filter((f) =>
 			f.endsWith(".json"),

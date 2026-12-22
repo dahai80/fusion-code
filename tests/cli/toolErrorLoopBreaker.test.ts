@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -68,6 +69,47 @@ function sseResponse(
 		headers: {
 			"content-type": "text/event-stream",
 		},
+	});
+}
+
+function textSseResponse(): Response {
+	const events = [
+		`event: message_start\ndata: ${JSON.stringify({
+			type: "message_start",
+			message: {
+				id: "msg_complete",
+				type: "message",
+				role: "assistant",
+				model: "test-model",
+				content: [],
+				stop_reason: null,
+				usage: { input_tokens: 10, output_tokens: 5 },
+			},
+		})}\n\n`,
+		`event: content_block_start\ndata: ${JSON.stringify({
+			type: "content_block_start",
+			index: 0,
+			content_block: { type: "text", text: "" },
+		})}\n\n`,
+		`event: content_block_delta\ndata: ${JSON.stringify({
+			type: "content_block_delta",
+			index: 0,
+			delta: { type: "text_delta", text: "Done" },
+		})}\n\n`,
+		`event: content_block_stop\ndata: ${JSON.stringify({
+			type: "content_block_stop",
+			index: 0,
+		})}\n\n`,
+		`event: message_delta\ndata: ${JSON.stringify({
+			type: "message_delta",
+			delta: { stop_reason: "end_turn" },
+			usage: { output_tokens: 10 },
+		})}\n\n`,
+		`event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}\n\n`,
+	].join("");
+	return new Response(events, {
+		status: 200,
+		headers: { "content-type": "text/event-stream" },
 	});
 }
 
@@ -149,13 +191,11 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 	}, 180_000);
 
 	test("--max-duration aborts a task that exceeds the wall-clock limit", async () => {
-		let requestCount = 0;
 		const server = Bun.serve({
 			port: 0,
 			fetch: (req) => {
 				const url = new URL(req.url);
 				if (req.method === "POST" && url.pathname === "/v1/messages") {
-					requestCount++;
 					// Slow-walk each turn past the 1s budget.
 					return new Promise<Response>((resolve) => {
 						setTimeout(() => resolve(sseResponse()), 1200);
@@ -226,7 +266,7 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 				const url = new URL(req.url);
 				if (req.method === "POST" && url.pathname === "/v1/messages") {
 					return sseResponse("Bash", {
-						command: "sleep 60",
+						command: "sleep 60 2>&1 | tail -5",
 						description: "Wait until the query deadline aborts the command",
 					});
 				}
@@ -291,4 +331,110 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			server.stop(true);
 		}
 	}, 30_000);
+
+	test("--max-duration terminates a Docker shell-prefix pipeline with terminal usage", async () => {
+		let containerId: string;
+		try {
+			containerId = execFileSync(
+				"docker",
+				["run", "-d", "ubuntu:22.04", "sleep", "60"],
+				{ encoding: "utf8", timeout: 60_000 },
+			).trim();
+		} catch (error) {
+			throw new Error(
+				"Docker is required for the shell-prefix deadline regression",
+				{
+					cause: error,
+				},
+			);
+		}
+		let toolRequests = 0;
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					toolRequests++;
+					if (toolRequests === 1) {
+						return sseResponse("Bash", {
+							command: "tail -f /dev/null 2>&1 | tail -5",
+							description: "Run a pipeline through the Docker shell wrapper",
+							timeout: 1000,
+						});
+					}
+					return new Promise<Response>((resolve) => {
+						setTimeout(() => resolve(textSseResponse()), 10_000);
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxdur-docker-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxdur-docker-cwd-"));
+		tempDirs.push(configDir, workDir);
+		const wrapper = join(workDir, "fc-exec");
+		writeFileSync(
+			wrapper,
+			`#!/bin/sh\nexec docker exec -i ${containerId} bash "$@"\n`,
+			{ mode: 0o755 },
+		);
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Run the requested shell command.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"stream-json",
+					"--verbose",
+					"--dangerously-skip-permissions",
+					"--max-duration",
+					"4",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						FUSION_CODE_SHELL_PREFIX: `${wrapper} -c`,
+						BASH_DEFAULT_TIMEOUT_MS: "1000",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+						FUSION_CODE_MAX_CONSECUTIVE_TOOL_ERRORS: "999",
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 20_000);
+			const [exitCode, stdout] = await Promise.all([
+				proc.exited,
+				new Response(proc.stdout).text(),
+			]);
+			const stderrText = await new Response(proc.stderr).text();
+			const jsonStart = stdout.indexOf('{"type":"result"');
+			expect(jsonStart, stdout).toBeGreaterThanOrEqual(0);
+			const result = JSON.parse(stdout.slice(jsonStart).split("\n")[0].trim());
+			expect(exitCode, stderrText).toBe(1);
+			expect(result.subtype, stderrText).toBe("error_max_duration");
+			expect(result.usage.input_tokens).toBeGreaterThan(0);
+			expect(result.usage.output_tokens).toBeGreaterThan(0);
+			expect(Object.keys(result.modelUsage)).toContain("test-model");
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+			execFileSync("docker", ["rm", "-f", containerId], { stdio: "ignore" });
+		}
+	}, 90_000);
 });

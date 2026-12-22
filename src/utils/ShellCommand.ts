@@ -235,6 +235,9 @@ class ShellCommandImpl implements ShellCommand {
 			clearTimeout(timeoutId);
 			this.#timeoutId = null;
 		}
+	}
+
+	#removeAbortListener(): void {
 		const boundAbortHandler = this.#boundAbortHandler;
 		if (boundAbortHandler) {
 			this.#abortSignal.removeEventListener("abort", boundAbortHandler);
@@ -278,6 +281,9 @@ class ShellCommandImpl implements ShellCommand {
 		this.#abortSignal.addEventListener("abort", this.#boundAbortHandler, {
 			once: true,
 		});
+		if (this.#abortSignal.aborted) {
+			this.#boundAbortHandler();
+		}
 
 		// Use 'exit' not 'close': 'close' waits for stdio to close, which includes
 		// grandchild processes that inherit file descriptors (e.g. `sleep 30 &`).
@@ -363,7 +369,11 @@ class ShellCommandImpl implements ShellCommand {
 		if (this.#status === "running") {
 			this.#backgroundTaskId = taskId;
 			this.#status = "backgrounded";
+			// Keep cancellation after the foreground timeout transfers ownership.
 			this.#cleanupListeners();
+			if (this.#abortSignal.aborted) {
+				this.kill();
+			}
 			if (this.taskOutput.stdoutToFile) {
 				// File mode: child writes directly to the fd with no JS involvement.
 				// The foreground timeout is gone, so watch file size to prevent
@@ -382,10 +392,8 @@ class ShellCommandImpl implements ShellCommand {
 		this.#stdoutWrapper?.cleanup();
 		this.#stderrWrapper?.cleanup();
 		this.taskOutput.clear();
-		// Must run before nulling #abortSignal — #cleanupListeners() calls
-		// removeEventListener on it. Without this, a kill()+cleanup() sequence
-		// crashes: kill() queues #handleExit as a microtask, cleanup() nulls
-		// #abortSignal, then #handleExit runs #cleanupListeners() on the null ref.
+		// Remove only the external abort listener here; handleExit still clears timers.
+		this.#removeAbortListener();
 		this.#cleanupListeners();
 		// Release references to allow GC of ChildProcess internals and AbortController chain
 		this.#childProcess = undefined as unknown as ChildProcess;
