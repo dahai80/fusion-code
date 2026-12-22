@@ -414,17 +414,25 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
     from collect_results import collect_trial
 
     expected = selected_ids(subset, "tb2-a20")
+    trials_by_task = {}
+    for result_path in source_dir.glob("**/result.json"):
+        try:
+            raw = json.loads(result_path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        task_name = str(raw.get("task_name") or "").rsplit("/", 1)[-1]
+        if task_name in expected:
+            trials_by_task.setdefault(task_name, []).append(result_path.parent)
     rows = []
     for task_id in expected:
-        candidates = []
-        for path in source_dir.glob(f"**/{task_id}__*/result.json"):
-            if path.parent.name.rsplit("__", 1)[0].endswith(task_id):
-                candidates.append(path.parent)
+        candidates = trials_by_task.get(task_id, [])
         if len(candidates) != 1:
             raise ValueError(f"{task_id}: expected one trial result, found {len(candidates)}")
         result_path = candidates[0] / "result.json"
         raw = json.loads(result_path.read_text())
-        if (raw.get("agent_info") or {}).get("model_info", {}).get("name") != model:
+        agent_info = raw.get("agent_info") or {}
+        declared_model = (agent_info.get("model_info") or {}).get("name")
+        if declared_model is not None and declared_model != model:
             raise ValueError(f"{task_id}: TB2 model differs from requested model")
         try:
             trial_started = datetime.fromisoformat(str(raw.get("started_at")).replace("Z", "+00:00"))
@@ -442,8 +450,11 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
             raise ValueError(f"{task_id}: missing independent trial result")
         if row["task"] != task_id or not isinstance(row["reward"], (int, float)) or row["reward"] not in (0.0, 1.0):
             raise ValueError(f"{task_id}: independent binary verifier reward required")
-        execution = transcript_metadata(candidates[0] / "fusion-code-stream.jsonl")
-        outcome = stream_execution_outcome(candidates[0] / "fusion-code-stream.jsonl")
+        stream_path = candidates[0] / "fusion-code-stream.jsonl"
+        if not stream_path.is_file():
+            stream_path = candidates[0] / "agent" / "fusion-code-stream.jsonl"
+        execution = transcript_metadata(stream_path)
+        outcome = stream_execution_outcome(stream_path)
         metadata = row["metadata"]
         exception = row["exception"] or ""
         timed_out = exception == "AgentTimeoutError" or metadata.get("timed_out") is True

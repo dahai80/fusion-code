@@ -142,6 +142,40 @@ class QualityBarTest(unittest.TestCase):
         self.assertIn("--verbose", commands[1]["command"])
         self.assertFalse((self.output / "gate-result.json").exists())
 
+    def test_tb2_collector_accepts_harbor_task_named_trial_directory(self):
+        trial = self.output / "job" / "task__qs67EkA"
+        self.tb2_result(trial)
+        raw_path = trial / "result.json"
+        raw = json.loads(raw_path.read_text())
+        raw["task_name"] = "terminal-bench/code-from-image"
+        raw["trial_name"] = "task__qs67EkA"
+        raw["agent_info"] = {"name": "fusion-code-external", "model_info": None}
+        raw["agent_result"]["metadata"]["process_exit_code"] = 1
+        raw["verifier_result"]["rewards"]["reward"] = 0.0
+        raw_path.write_text(json.dumps(raw))
+        stream_path = trial / "fusion-code-stream.jsonl"
+        agent_dir = trial / "agent"
+        agent_dir.mkdir()
+        stream_path.rename(agent_dir / "fusion-code-stream.jsonl")
+        stream_path = agent_dir / "fusion-code-stream.jsonl"
+        result = json.loads(stream_path.read_text().splitlines()[-1])
+        result.update(subtype="error_max_turns", is_error=True)
+        stream_path.write_text(stream_path.read_text() + json.dumps(result) + "\n")
+        with self.assertRaisesRegex(ValueError, "count-dataset-tokens: expected one trial result, found 0"):
+            quality_bar.collect_tb2(
+                self.output, self.subset, "test-model",
+                self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+            )
+
+    def test_tb2_collector_rejects_duplicate_harbor_task_named_trials(self):
+        for name in ("task__qs67EkA", "task__second"):
+            self.tb2_result(self.output / "job" / name)
+        with self.assertRaisesRegex(ValueError, "expected one trial result, found 2"):
+            quality_bar.collect_tb2(
+                self.output, self.subset, "test-model",
+                self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+            )
+
     def test_tb2_collector_requires_process_exit_evidence(self):
         for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
             trial = self.output / "job" / f"{task_id}__trial"
