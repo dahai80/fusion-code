@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -443,4 +443,82 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			execFileSync("docker", ["rm", "-f", containerId], { stdio: "ignore" });
 		}
 	}, 90_000);
+
+	test("--max-turns cancels background shells and closes a one-shot stream", async () => {
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxturns-bg-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxturns-bg-cwd-"));
+		tempDirs.push(configDir, workDir);
+		const markerPath = join(workDir, "background-finished");
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					return sseResponse("Bash", {
+						command: `sleep 30; printf done > ${JSON.stringify(markerPath)}`,
+						description: "Keep a background task running past the turn limit",
+						run_in_background: true,
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Start the requested background command.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"stream-json",
+					"--verbose",
+					"--dangerously-skip-permissions",
+					"--max-turns",
+					"1",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 12_000);
+			const [exitCode, stdout] = await Promise.all([
+				proc.exited,
+				new Response(proc.stdout).text(),
+			]);
+			const stderrText = await new Response(proc.stderr).text();
+			const resultLine = stdout
+				.split("\n")
+				.find((line) => line.startsWith('{"type":"result"'));
+			expect(resultLine, stdout + stderrText).toBeDefined();
+			const result = JSON.parse(resultLine!);
+			expect(exitCode, stderrText).toBe(1);
+			expect(result.subtype, stderrText).toBe("error_max_turns");
+			expect(result.usage.input_tokens).toBeGreaterThan(0);
+			expect(result.usage.output_tokens).toBeGreaterThan(0);
+			expect(Object.keys(result.modelUsage)).toContain("test-model");
+			expect(existsSync(markerPath)).toBe(false);
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+		}
+	}, 30_000);
 });
