@@ -387,7 +387,9 @@ def collect_harness(source_dir: Path, subset: dict, model: str, started_at: str 
             raise ValueError(f"{row['id']}: process exit code required")
         outcome = row.get("executionOutcome") or {}
         bounded_outcome = outcome.get("subtype") in ("error_max_turns", "error_max_duration")
-        if outcome.get("isError") is True and bounded_outcome and row.get("resolved") is True:
+        if bounded_outcome and outcome.get("isError") is not True:
+            raise ValueError(f"{row['id']}: bounded outcome requires terminal error: {outcome['subtype']}")
+        if bounded_outcome and row.get("resolved") is True:
             raise ValueError(f"{row['id']}: verifier success contradicts bounded outcome: {outcome['subtype']}")
         if exit_code != 0 and not timed_out and not bounded_outcome:
             raise ValueError(f"{row['id']}: fusion-code process failed with exit code {exit_code}")

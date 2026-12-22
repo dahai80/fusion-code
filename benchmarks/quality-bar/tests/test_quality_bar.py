@@ -439,6 +439,21 @@ class QualityBarTest(unittest.TestCase):
         self.assertTrue(all(row["failure_provenance"] == "turn-budget-exhausted" for row in collected))
         self.assertTrue(all(row["generation_failure"] is False for row in collected))
 
+    def test_harness_rejects_bounded_success_without_terminal_error(self):
+        rows = [{
+            "id": task_id, "resolved": True, "exitCode": 1, "timedOut": False,
+            "modelUsage": {"test-model": {"inputTokens": 24}},
+            "executionOutcome": {"isError": False, "subtype": "error_max_turns"},
+            "wallSeconds": 8.5, "tokensIn": 24, "tokensOut": 9,
+        } for task_id in quality_bar.selected_ids(self.subset, "harness-gain")]
+        (self.output / "summary.json").write_text(json.dumps({
+            "model": "test-model", "harness": "fusion-code", "rows": rows,
+        }))
+        for task_id in quality_bar.selected_ids(self.subset, "harness-gain"):
+            (self.output / f"{task_id}.transcript.jsonl").write_text("{}\n")
+        with self.assertRaisesRegex(ValueError, "bounded outcome requires terminal error"):
+            quality_bar.collect_harness(self.output, self.subset, "test-model")
+
     def test_harness_rejects_bounded_execution_with_verifier_success(self):
         rows = [{
             "id": task_id, "resolved": True, "exitCode": 1, "timedOut": False,
