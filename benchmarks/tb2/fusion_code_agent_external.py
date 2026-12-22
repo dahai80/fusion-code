@@ -270,7 +270,8 @@ class FusionCodeExternal(BaseAgent):
             mirror,
             log_path,
         )
-        with open(log_path, "w") as log_file:
+        stderr_path = self.logs_dir / "fusion-code-stderr.log"
+        with open(log_path, "w") as log_file, open(stderr_path, "w") as stderr_file:
             proc = await asyncio.create_subprocess_exec(
                 binary,
                 "--verbose",
@@ -287,7 +288,7 @@ class FusionCodeExternal(BaseAgent):
                 env=env,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=log_file,
-                stderr=asyncio.subprocess.STDOUT,
+                stderr=stderr_file,
             )
             # Own timeout must leave time for CLI startup and for an in-flight
             # tool to close after --max-duration fires. Harbor's task cap is
@@ -430,9 +431,8 @@ class FusionCodeExternal(BaseAgent):
         try:
             lines = log_path.read_text(errors="replace").strip().splitlines()
             for line in reversed(lines):
-                # Trailing non-JSON lines (terminal escape sequences, hook
-                # stderr) are normal — skip them per-line instead of letting
-                # one bad line abort the whole usage parse.
+                # Keep Harbor's usage context tolerant of older transcripts.
+                # Quality evidence collection separately validates strict JSONL.
                 line = line.strip()
                 if not line.startswith("{"):
                     continue

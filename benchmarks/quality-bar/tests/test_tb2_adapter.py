@@ -161,6 +161,59 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertFalse(context.metadata["timed_out"])
         self.assertEqual(context.n_input_tokens, 12)
 
+    def test_external_agent_keeps_hook_stderr_out_of_jsonl(self):
+        module = self.load_agent_module()
+        captured = {}
+
+        async def fake_exec(binary, *args, **kwargs):
+            captured["kwargs"] = kwargs
+            script = (
+                "import json, sys; sys.stdin.buffer.read(); "
+                "print(json.dumps({'type': 'result', 'subtype': 'error_max_turns', "
+                "'is_error': True, 'num_turns': 13, 'duration_ms': 1000, "
+                "'usage': {'input_tokens': 12, 'output_tokens': 4}}), flush=True); "
+                "print('SessionEnd hook failed: node: command not found', file=sys.stderr, flush=True); "
+                "sys.exit(1)"
+            )
+            return await real_exec(
+                sys.executable, "-I", "-c", script,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=kwargs["stdout"],
+                stderr=kwargs["stderr"],
+            )
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "BENCH_STOPLOSS_POLL_S": "0.1",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", new=unittest.mock.AsyncMock()):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                context = FakeContext()
+                asyncio.run(agent.run("instruction", object(), context))
+                stream_path = agent.logs_dir / "fusion-code-stream.jsonl"
+                stderr_path = agent.logs_dir / "fusion-code-stderr.log"
+                events = [json.loads(line) for line in stream_path.read_text().splitlines()]
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["type"], "result")
+                self.assertIn("SessionEnd hook failed", stderr_path.read_text())
+        self.assertNotEqual(captured["kwargs"]["stderr"], asyncio.subprocess.STDOUT)
+        self.assertEqual(context.n_input_tokens, 12)
+        self.assertEqual(context.metadata["process_exit_code"], 1)
+
     def test_external_agent_cleans_container_shells_only_after_failed_run(self):
         module = self.load_agent_module()
 

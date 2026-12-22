@@ -275,11 +275,13 @@ def transcript_metadata(path: Path) -> dict:
     calls = set()
     failures = 0
     retries = 0
-    for line in path.read_text(errors="replace").splitlines():
+    for line_number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        if not line.strip():
+            raise ValueError(f"malformed JSONL line {line_number}: blank line: {path}")
         try:
             event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as error:
+            raise ValueError(f"malformed JSONL line {line_number}: {error.msg}: {path}") from error
         for subtype in event.get("subtypes") or []:
             if "retry" in str(subtype).lower():
                 retries += 1
@@ -301,11 +303,15 @@ def transcript_metadata(path: Path) -> dict:
 def stream_execution_outcome(path: Path) -> dict:
     if not path.is_file():
         raise ValueError(f"stream transcript required for execution evidence: {path}")
-    for line in reversed(path.read_text(errors="replace").splitlines()):
+    lines = path.read_text(errors="replace").splitlines()
+    for line_number in range(len(lines), 0, -1):
+        line = lines[line_number - 1]
+        if not line.strip():
+            raise ValueError(f"malformed JSONL line {line_number}: blank line: {path}")
         try:
             event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as error:
+            raise ValueError(f"malformed JSONL line {line_number}: {error.msg}: {path}") from error
         if event.get("type") != "result":
             continue
         if not isinstance(event.get("is_error"), bool):

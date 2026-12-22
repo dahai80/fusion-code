@@ -127,6 +127,35 @@ describe("harness engine configuration", () => {
 		}
 	});
 
+	it("rejects hook stderr merged into stream-json stdout", async () => {
+		const workdir = mkdtempSync(join(tmpdir(), "harness-stream-corrupt-"));
+		try {
+			const bin = join(workdir, "bin");
+			mkdirSync(bin);
+			const opencode = join(bin, "opencode");
+			writeFileSync(
+				opencode,
+				"#!/bin/sh\n" +
+					"printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"modelUsage\":{\"test-model\":{\"inputTokens\":12}}}'\n" +
+					"printf '%s\\n' 'SessionEnd hook failed: node: command not found'\n" +
+					"exit 1\n",
+			);
+			chmodSync(opencode, 0o755);
+			process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
+			await expect(runHarness(
+				"opencode",
+				"ignored",
+				workdir,
+				2,
+				join(workdir, "task.log"),
+			)).rejects.toThrow("malformed stream-json line 2");
+			const log = readFileSync(join(workdir, "task.log"), "utf8");
+			expect(log).toContain("SessionEnd hook failed");
+		} finally {
+			rmSync(workdir, { recursive: true, force: true });
+		}
+	});
+
 	it("allows a bounded CLI result to finish after startup and tool shutdown", async () => {
 		const workdir = mkdtempSync(join(tmpdir(), "harness-deadline-grace-"));
 		try {

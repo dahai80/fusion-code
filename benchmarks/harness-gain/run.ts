@@ -294,23 +294,31 @@ function streamExecutionEvidence(output: string): {
 	modelUsage: Record<string, unknown>;
 	executionOutcome?: { isError: boolean; subtype: string };
 } {
-	for (const line of output.split("\n").reverse()) {
-		if (!line) continue;
+	const lines = output.split("\n");
+	if (lines.at(-1) === "") lines.pop();
+	let terminal:
+		| { modelUsage?: Record<string, unknown>; type?: string; is_error?: boolean; subtype?: string }
+		| undefined;
+	for (const [index, line] of lines.entries()) {
+		if (!line.trim()) throw new Error(`malformed stream-json line ${index + 1}: blank line`);
+		let event: Record<string, unknown>;
 		try {
-			const event = JSON.parse(line);
-			if (event.type !== "result" || typeof event.is_error !== "boolean") {
-				continue;
-			}
-			return {
-				modelUsage: event.modelUsage ?? {},
-				executionOutcome: {
-					isError: event.is_error,
-					subtype: event.subtype ?? "unknown",
-				},
-			};
-		} catch {}
+			event = JSON.parse(line);
+		} catch (error) {
+			throw new Error(`malformed stream-json line ${index + 1}: ${error}`);
+		}
+		if (event.type === "result" && typeof event.is_error === "boolean") {
+			terminal = event as typeof terminal;
+		}
 	}
-	return { modelUsage: {} };
+	if (!terminal) return { modelUsage: {} };
+	return {
+		modelUsage: terminal.modelUsage ?? {},
+		executionOutcome: {
+			isError: terminal.is_error!,
+			subtype: terminal.subtype ?? "unknown",
+		},
+	};
 }
 
 function countToolShapedText(stdout: string): number {

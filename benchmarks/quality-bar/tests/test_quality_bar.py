@@ -371,6 +371,25 @@ class QualityBarTest(unittest.TestCase):
         self.assertTrue(row["generation_failure"])
         self.assertEqual(row["failure_provenance"], "generation-timeout")
 
+    def test_tb2_collector_rejects_non_json_lines_after_terminal_result(self):
+        for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
+            trial = self.output / "job" / f"{task_id}__trial"
+            self.tb2_result(trial, task_id)
+            if task_id == "code-from-image":
+                stream = trial / "fusion-code-stream.jsonl"
+                stream.write_text(stream.read_text() + "\nSessionEnd hook failed: node: command not found\n")
+        with self.assertRaisesRegex(ValueError, "malformed JSONL line 3"):
+            quality_bar.collect_tb2(
+                self.output, self.subset, "test-model",
+                self.subset["sources"]["tb2-a20"]["revision"], "2026-12-19T00:00:00+00:00"
+            )
+
+    def test_transcript_metadata_rejects_malformed_jsonl(self):
+        path = self.output / "stream.jsonl"
+        path.write_text('{}\nnot-json\n')
+        with self.assertRaisesRegex(ValueError, "malformed JSONL line 2"):
+            quality_bar.transcript_metadata(path)
+
     def test_tb2_collector_rejects_max_turn_error_with_verifier_success(self):
         for task_id in quality_bar.selected_ids(self.subset, "tb2-a20"):
             trial = self.output / "job" / f"{task_id}__trial"
