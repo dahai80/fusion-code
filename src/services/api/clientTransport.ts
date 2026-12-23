@@ -86,7 +86,7 @@ export async function createAnthropicClient({
 	source?: string;
 }): Promise<LlmClient> {
 	const containerId = process.env.FUSION_CODE_CONTAINER_ID;
-	console.error(
+	logForDebugging(
 		`${model ?? "(no-model)"} isFusionMlx=${isFusionMlxProvider(model)}`,
 	);
 	const remoteSessionId = process.env.FUSION_CODE_REMOTE_SESSION_ID;

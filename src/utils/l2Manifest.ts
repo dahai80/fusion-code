@@ -1,5 +1,4 @@
 import { appendFile as fsAppendFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { Entry, TranscriptMessage } from "../types/logs.js";
 import { logForDebugging } from "./debug.js";
 
@@ -20,7 +19,7 @@ export function isL2ManifestEnabled(): boolean {
 function bounded(value: unknown): string {
     const text = typeof value === "string" ? value : JSON.stringify(value) ?? "";
     return text.length > MAX_FIELD_CHARS
-        ? text.slice(0, MAX_FIELD_CHARS) + "…"
+        ? `${text.slice(0, MAX_FIELD_CHARS)}…`
         : text;
 }
 
@@ -87,7 +86,7 @@ export function maybeAppendL2(filePath: string, entry: Entry): void {
         const records = recordsFor(entry as TranscriptMessage);
         if (records.length === 0) return;
         const manifestPath = filePath.replace(/\.jsonl$/, ".events.jsonl");
-        const data = records.map((r) => JSON.stringify(r)).join("\n") + "\n";
+        const data = `${records.map((r) => JSON.stringify(r)).join("\n")}\n`;
         appendChain = appendChain.then(() =>
             fsAppendFile(manifestPath, data, { mode: 0o600 }).catch((err) => {
                 logForDebugging(`l2 manifest append failed: ${String(err)}`);

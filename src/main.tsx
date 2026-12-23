@@ -31,7 +31,6 @@ import {
 } from "@commander-js/extra-typings";
 import chalk from "chalk";
 import mapValues from "lodash-es/mapValues.js";
-import pickBy from "lodash-es/pickBy.js";
 import uniqBy from "lodash-es/uniqBy.js";
 import { getSystemContext, getUserContext } from "./context.js";
 import { init, initializeTelemetryAfterTrust } from "./entrypoints/init.js";
@@ -238,10 +237,7 @@ import { validateUuid } from "./utils/uuid.js";
 import { logPermissionContextForAnts } from "src/services/internalLogging.js";
 import {
 	areMcpConfigsAllowedWithEnterpriseMcpConfig,
-	clearServerCache,
 	doesEnterpriseMcpConfigExist,
-	excludeCommandsByServer,
-	excludeResourcesByServer,
 	filterMcpServersByPolicy,
 	getFusionCodeMcpConfigs,
 	parseMcpConfig,
@@ -267,6 +263,7 @@ import {
 import {
 	gracefulShutdown,
 	gracefulShutdownSync,
+	hasRealOutputTty,
 } from "src/utils/gracefulShutdown.js";
 import { setAllHookEventsEnabled } from "src/utils/hooks/hookEvents.js";
 import { refreshModelCapabilities } from "src/utils/model/modelCapabilities.js";
@@ -2483,9 +2480,7 @@ async function run(): Promise<CommanderCommand> {
 			//  - explicit model via --model or FUSION_MODEL (both feed alias resolution)
 			//  - no env override (which short-circuits _CACHED_MAY_BE_STALE before disk)
 			//  - flag absent from disk (== null also catches pre-#22279 poisoned null)
-			const explicitModel =
-				options.model ||
-				process.env.FUSION_MODEL;
+			const explicitModel = options.model || process.env.FUSION_MODEL;
 			if (
 				isInternalBuild() &&
 				explicitModel &&
@@ -4525,7 +4520,7 @@ function maybeActivateBrief(options: unknown): void {
 function resetCursor() {
 	const terminal = process.stderr.isTTY
 		? process.stderr
-		: process.stdout.isTTY
+		: hasRealOutputTty()
 			? process.stdout
 			: undefined;
 	terminal?.write(SHOW_CURSOR);

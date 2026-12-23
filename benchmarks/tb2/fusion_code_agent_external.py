@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import shlex
+import time
 from pathlib import Path
 
 from harbor.agents.base import BaseAgent
@@ -23,6 +24,9 @@ logger = logging.getLogger(__name__)
 
 
 class FusionCodeExternal(BaseAgent):
+    CLEANUP_RECORD_TIMEOUT_S = 10.0
+    CLEANUP_TOTAL_TIMEOUT_S = 20.0
+
     @staticmethod
     def name() -> str:
         return "fusion-code-external"
@@ -77,14 +81,122 @@ class FusionCodeExternal(BaseAgent):
         # "docker exec -i <cid> bash" would collapse into one broken word.
         # A single-file wrapper keeps the prefix a single word.
         wrapper = shell_dir / "fc-exec"
+        (shell_dir / "exec-processes").unlink(missing_ok=True)
+        registry = shlex.quote(str(shell_dir / "exec-processes"))
+        identity_script = (
+            "stat=$(cat /proc/$$/stat) || exit 1; "
+            "rest=${stat##*) }; "
+            "read -ra fields <<< \"$rest\"; "
+            "printf '%s:%s\\n' $$ \"${fields[19]}\" || exit 1; "
+            "exec bash \"$@\""
+        )
         wrapper.write_text(
-            "#!/bin/sh\n"
-            "exec docker exec -i "
-            f"{shlex.quote(cid)} bash \"$@\"\n"
+            "#!/bin/bash\n"
+            "set -o pipefail\n"
+            "docker exec -i "
+            f"{shlex.quote(cid)} bash -c {shlex.quote(identity_script)} "
+            "fc-exec \"$@\" | {\n"
+            "    IFS= read -r identity || exit 1\n"
+            f"    printf '%s\\n' \"$identity\" >> {registry} || exit 1\n"
+            "    cat\n"
+            "}\n"
         )
         wrapper.chmod(0o755)
         logger.info("exec wrapper written: %s", wrapper)
         return wrapper
+
+    async def _cleanup_exec_processes(self, cid: str, shell_dir: Path) -> None:
+        cleanup_started = time.monotonic()
+        registry = shell_dir / "exec-processes"
+        if not registry.exists():
+            logger.info(
+                "container shell cleanup completed: records=0 elapsed_s=%.3f",
+                time.monotonic() - cleanup_started,
+            )
+            return
+        records = []
+        for line in registry.read_text().splitlines():
+            fields = line.strip().split(":")
+            if len(fields) == 2 and all(field.isdigit() for field in fields):
+                records.append(f"{fields[0]}:{fields[1]}")
+        registry.unlink(missing_ok=True)
+        logger.info(
+            "container shell cleanup started: records=%d", len(records),
+        )
+        for record_index, record in enumerate(records, start=1):
+            pid, start_ticks = record.split(":")
+            remaining = self.CLEANUP_TOTAL_TIMEOUT_S - (
+                time.monotonic() - cleanup_started
+            )
+            if remaining <= 0:
+                logger.warning(
+                    "container shell cleanup total deadline reached: "
+                    "record_index=%d records=%d elapsed_s=%.3f",
+                    record_index, len(records), time.monotonic() - cleanup_started,
+                )
+                break
+            logger.info(
+                "container shell cleanup record started: record_index=%d "
+                "host_pid=%s timeout_s=%.3f",
+                record_index, os.getpid(), min(self.CLEANUP_RECORD_TIMEOUT_S, remaining),
+            )
+            script = (
+                f"read pid comm state rest < /proc/{pid}/stat 2>/dev/null || exit 0; "
+                f"[ \"$state\" != Z ] || exit 0; "
+                f"set -- $rest; [ \"${{19}}\" = {start_ticks} ] || exit 0; "
+                f"kill -KILL -{pid} 2>/dev/null || kill -KILL {pid} 2>/dev/null || true"
+            )
+            proc = None
+            record_started = time.monotonic()
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "docker", "exec", cid, "sh", "-c", script,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                _, stderr = await asyncio.wait_for(
+                    proc.communicate(),
+                    timeout=min(self.CLEANUP_RECORD_TIMEOUT_S, remaining),
+                )
+                if proc.returncode:
+                    logger.warning(
+                        "container shell cleanup failed for pid %s: %s",
+                        pid, stderr.decode(errors="replace").strip(),
+                    )
+                logger.info(
+                    "container shell cleanup record completed: record_index=%d "
+                    "returncode=%s elapsed_s=%.3f",
+                    record_index, proc.returncode, time.monotonic() - record_started,
+                )
+            except TimeoutError:
+                logger.warning(
+                    "container shell cleanup timeout: record_index=%d elapsed_s=%.3f",
+                    record_index, time.monotonic() - record_started,
+                )
+                if proc is not None and proc.returncode is None:
+                    proc.kill()
+                    logger.info(
+                        "container shell cleanup process killed: record_index=%d",
+                        record_index,
+                    )
+                    await proc.wait()
+            except OSError as error:
+                logger.warning(
+                    "container shell cleanup failed for pid %s: %s", pid, error,
+                )
+            except asyncio.CancelledError:
+                if proc is not None and proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
+                raise
+            finally:
+                if proc is not None and proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
+        logger.info(
+            "container shell cleanup completed: records=%d elapsed_s=%.3f",
+            len(records), time.monotonic() - cleanup_started,
+        )
 
     def _engine_env(self, wrapper: Path, shell_dir: Path) -> dict[str, str]:
         # The fusion-code process runs on the HOST, so it reaches the engine
@@ -103,6 +215,9 @@ class FusionCodeExternal(BaseAgent):
             "FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "FUSION_CODE_SHELL_PREFIX": f"{wrapper} -c",
             "TMPDIR": str(shell_dir),
+            "FUSION_CODE_DIAGNOSTICS_FILE": str(
+                self.logs_dir / "fusion-code-diagnostics.jsonl"
+            ),
         }
         # Eval-gate arm (#389 Gate B/C): route chat requests to the engine's
         # (model, adapter) derived instance when an adapter is configured.
@@ -216,7 +331,8 @@ class FusionCodeExternal(BaseAgent):
             mirror,
             log_path,
         )
-        with open(log_path, "w") as log_file:
+        stderr_path = self.logs_dir / "fusion-code-stderr.log"
+        with open(log_path, "w") as log_file, open(stderr_path, "w") as stderr_file:
             proc = await asyncio.create_subprocess_exec(
                 binary,
                 "--verbose",
@@ -226,19 +342,26 @@ class FusionCodeExternal(BaseAgent):
                 "--dangerously-skip-permissions",
                 "--max-turns",
                 os.environ.get("FUSION_CODE_TB2_MAX_TURNS", "12"),
+                "--max-duration",
+                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869"),
                 "-p",
                 cwd=str(mirror),
                 env=env,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=log_file,
-                stderr=asyncio.subprocess.STDOUT,
+                stderr=stderr_file,
             )
-            # Own timeout slightly below harbor's agent cap: kill the
-            # subprocess ourselves so run() returns, usage gets parsed, and
-            # the verifier still runs — instead of harbor cancelling run()
-            # with AgentTimeoutError and losing the metrics.
-            own_timeout = float(
-                os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "870")
+            # Own timeout must leave time for CLI startup and for an in-flight
+            # tool to close after --max-duration fires. Harbor's task cap is
+            # 900s, so the default watchdog stays below it at 899s. An explicit
+            # timeout is a lower bound here: the configured generation deadline
+            # still gets time to deliver its terminal result.
+            max_duration = float(
+                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869")
+            )
+            own_timeout = max(
+                float(os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "899")),
+                max_duration + 30,
             )
             # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
             # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
@@ -247,41 +370,83 @@ class FusionCodeExternal(BaseAgent):
             # aborted_early in context.metadata so collect_results.py can
             # report reclaimed GPU-seconds AND false-abort cost separately.
             stoploss = self._stoploss_config(own_timeout)
+            logger.info(
+                "waiting for host process exit: pid=%s own_timeout_s=%s",
+                proc.pid, own_timeout,
+            )
+            wait_task = asyncio.create_task(proc.wait())
             comm_task = asyncio.create_task(
                 proc.communicate(preamble.encode() + instruction.encode())
             )
             aborted_early = False
+            timed_out = False
             elapsed = 0.0
             poll_s = float(os.environ.get("BENCH_STOPLOSS_POLL_S", "30"))
-            while not comm_task.done():
-                await asyncio.sleep(min(poll_s, max(own_timeout - elapsed, 0.1)))
-                elapsed += poll_s
+            wait_started = time.monotonic()
+            while not wait_task.done():
+                remaining_s = own_timeout - elapsed
+                sleep_s = min(poll_s, max(remaining_s, 0.1))
+                sleep_task = asyncio.create_task(asyncio.sleep(sleep_s))
+                done, _ = await asyncio.wait(
+                    (wait_task, sleep_task),
+                    timeout=sleep_s + 0.1,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                if sleep_task not in done:
+                    sleep_task.cancel()
+                    await asyncio.gather(sleep_task, return_exceptions=True)
+                elapsed = time.monotonic() - wait_started
                 if stoploss is not None:
                     self._stoploss_poll(stoploss, log_path, elapsed, proc)
                     if stoploss["aborted"]:
                         aborted_early = True
                         break
+                if wait_task.done():
+                    break
                 if elapsed >= own_timeout:
+                    timed_out = True
+                    logger.error(
+                        "host process timeout elapsed: pid=%s adapter_elapsed_s=%.3f "
+                        "poll_elapsed_s=%.3f returncode=%s",
+                        proc.pid, time.monotonic() - wait_started, elapsed,
+                        proc.returncode,
+                    )
                     logger.error(
                         "fusion-code exceeded own timeout of %ss; killing",
                         own_timeout,
                     )
                     break
-            if not comm_task.done() or aborted_early:
-                proc.kill()
+            if not wait_task.done() or aborted_early:
+                logger.warning(
+                    "host process kill requested: pid=%s adapter_elapsed_s=%.3f",
+                    proc.pid, time.monotonic() - wait_started,
+                )
+                if proc.returncode is None:
+                    proc.kill()
                 try:
-                    await asyncio.wait_for(comm_task, timeout=10)
-                except Exception:
-                    pass
-            else:
-                await comm_task
-        if proc.returncode not in (0, None) and not aborted_early:
+                    await asyncio.wait_for(wait_task, timeout=10)
+                except Exception as error:
+                    logger.warning(
+                        "host process kill wait incomplete: pid=%s returncode=%s error=%s",
+                        proc.pid, proc.returncode, error,
+                    )
+            if not comm_task.done():
+                if proc.stdin is not None:
+                    proc.stdin.close()
+                comm_task.cancel()
+            await asyncio.gather(comm_task, return_exceptions=True)
+        logger.info(
+            "host process wait completed: pid=%s returncode=%s adapter_elapsed_s=%.3f",
+            proc.pid, proc.returncode, time.monotonic() - wait_started,
+        )
+        if proc.returncode != 0 or aborted_early:
             logger.error(
                 "fusion-code exited with code %s; see %s", proc.returncode, log_path
             )
+            await self._cleanup_exec_processes(cid, shell_dir)
         context.metadata = {
             **(context.metadata or {}),
-            "timed_out": elapsed >= own_timeout,
+            "timed_out": timed_out,
             "process_exit_code": proc.returncode,
         }
         if aborted_early:
@@ -368,9 +533,8 @@ class FusionCodeExternal(BaseAgent):
         try:
             lines = log_path.read_text(errors="replace").strip().splitlines()
             for line in reversed(lines):
-                # Trailing non-JSON lines (terminal escape sequences, hook
-                # stderr) are normal — skip them per-line instead of letting
-                # one bad line abort the whole usage parse.
+                # Keep Harbor's usage context tolerant of older transcripts.
+                # Quality evidence collection separately validates strict JSONL.
                 line = line.strip()
                 if not line.startswith("{"):
                     continue

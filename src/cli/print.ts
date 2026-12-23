@@ -834,6 +834,7 @@ export async function runHeadless(
 			: null;
 
 	headlessProfilerCheckpoint("before_runHeadlessStreaming");
+	logForDiagnosticsNoPII("info", "headless_output_iteration_started");
 	for await (const message of runHeadlessStreaming(
 		structuredIO,
 		appState.mcp.clients,
@@ -855,7 +856,15 @@ export async function runHeadless(
 				await structuredIO.write(transformed);
 			}
 		} else if (options.outputFormat === "stream-json" && options.verbose) {
+			if (message.type === "result") {
+				logForDiagnosticsNoPII("info", "headless_result_write_started", {
+					subtype: message.subtype,
+				});
+			}
 			await structuredIO.write(message);
+			if (message.type === "result") {
+				logForDiagnosticsNoPII("info", "headless_result_write_completed");
+			}
 		}
 		// Should not be getting control messages or stream events in non-stream mode.
 		// Also filter out streamlined types since they're only produced by the transformer.
@@ -886,6 +895,7 @@ export async function runHeadless(
 			lastMessage = message as SDKMessage;
 		}
 	}
+	logForDiagnosticsNoPII("info", "headless_output_iteration_completed");
 
 	switch (options.outputFormat) {
 		case "json":
@@ -956,6 +966,7 @@ export async function runHeadless(
 		await extractMemoriesModule?.drainPendingExtraction();
 	}
 
+	logForDiagnosticsNoPII("info", "headless_shutdown_requested");
 	gracefulShutdownSync(
 		lastMessage?.type === "result" && lastMessage?.is_error ? 1 : 0,
 	);
@@ -1006,6 +1017,7 @@ function runHeadlessStreaming(
 	let inputClosed = false;
 	let shutdownPromptInjected = false;
 	let heldBackResult: StdoutMessage | null = null;
+	let terminalResultEmitted = false;
 	let abortController: AbortController | undefined;
 	// Same queue sendRequest() enqueues to — one FIFO for everything.
 	const output = structuredIO.outbound;
@@ -1838,7 +1850,7 @@ function runHeadlessStreaming(
 	});
 
 	const run = async () => {
-		if (running) {
+		if (running || terminalResultEmitted) {
 			return;
 		}
 
@@ -1908,6 +1920,12 @@ function runHeadlessStreaming(
 			// into a single follow-up turn instead of N separate turns.
 			const drainCommandQueue = async () => {
 				while (true) {
+					if (terminalResultEmitted) {
+						logForDiagnosticsNoPII("info", "headless_deadline_drain_stopped", {
+							queued_command: peek(isMainThread)?.mode,
+						});
+						break;
+					}
 					const nextCommand = dequeue(isMainThread);
 					if (nextCommand === undefined) break;
 					command = nextCommand;
@@ -2188,6 +2206,28 @@ function runHeadlessStreaming(
 							forwardMessagesToBridge();
 
 							if (message.type === "result") {
+								if (
+									message.subtype === "error_max_duration" ||
+									message.subtype === "error_max_turns"
+								) {
+									// Bounded terminal outcomes are task-final regardless of
+									// whether input is one-shot (inputClosed) or persistent
+									// stream-json. Abort remaining background work in both modes
+									// so orphaned tools don't run past the deadline. Output close
+									// still only happens for one-shot below, so persistent
+									// sessions keep their stream open.
+									if (!terminalResultEmitted) {
+										terminalResultEmitted = true;
+										logForDiagnosticsNoPII(
+											"info",
+											"headless_terminal_result_received",
+											{ subtype: message.subtype, inputClosed },
+										);
+									}
+									if (abortController && !abortController.signal.aborted) {
+										abortController.abort(message.subtype);
+									}
+								}
 								// Flush pending SDK events so they appear before result on the stream.
 								for (const event of drainSdkEvents()) {
 									output.enqueue(event);
@@ -2206,6 +2246,10 @@ function runHeadlessStreaming(
 									heldBackResult = message;
 								} else {
 									heldBackResult = null;
+									logForDiagnosticsNoPII(
+										"info",
+										"headless_terminal_result_enqueued",
+									);
 									output.enqueue(message);
 								}
 							} else {
@@ -2349,7 +2393,7 @@ function runHeadlessStreaming(
 						(t) => isBackgroundTask(t) && t.type !== "in_process_teammate",
 					);
 					const hasMainThreadQueued = peek(isMainThread) !== undefined;
-					if (hasRunningBg || hasMainThreadQueued) {
+					if (!terminalResultEmitted && (hasRunningBg || hasMainThreadQueued)) {
 						waitingForAgents = true;
 						if (!hasMainThreadQueued) {
 							runPhase = "waiting_for_agents";
@@ -2410,9 +2454,11 @@ function runHeadlessStreaming(
 			return;
 		} finally {
 			runPhase = "finally_flush";
+			logForDiagnosticsNoPII("info", "headless_final_flush_started");
 			// Flush pending internal events before going idle
 			await structuredIO.flushInternalEvents();
 			runPhase = "finally_post_flush";
+			logForDiagnosticsNoPII("info", "headless_final_flush_completed");
 			if (!isShuttingDown()) {
 				notifySessionStateChanged("idle");
 				// Drain so the idle session_state_changed SDK event (plus any
@@ -2447,7 +2493,7 @@ function runHeadlessStreaming(
 		// undefined and `running = false` above. In that case the caller
 		// saw `running === true` and returned immediately, leaving the
 		// message stranded in the queue with no one to process it.
-		if (peek(isMainThread) !== undefined) {
+		if (!terminalResultEmitted && peek(isMainThread) !== undefined) {
 			void run();
 			return;
 		}
@@ -2594,6 +2640,11 @@ function runHeadlessStreaming(
 		}
 
 		if (inputClosed) {
+			if (terminalResultEmitted) {
+				logForDiagnosticsNoPII("info", "headless_output_close_requested");
+				output.done();
+				return;
+			}
 			// Check for active swarm that needs shutdown
 			const hasActiveSwarm = await (async () => {
 				// Wait for any working in-process team members to finish

@@ -294,23 +294,37 @@ function streamExecutionEvidence(output: string): {
 	modelUsage: Record<string, unknown>;
 	executionOutcome?: { isError: boolean; subtype: string };
 } {
-	for (const line of output.split("\n").reverse()) {
-		if (!line) continue;
+	const lines = output.split("\n");
+	if (lines.at(-1) === "") lines.pop();
+	let terminal:
+		| {
+				modelUsage?: Record<string, unknown>;
+				type?: string;
+				is_error?: boolean;
+				subtype?: string;
+		  }
+		| undefined;
+	for (const [index, line] of lines.entries()) {
+		if (!line.trim())
+			throw new Error(`malformed stream-json line ${index + 1}: blank line`);
+		let event: Record<string, unknown>;
 		try {
-			const event = JSON.parse(line);
-			if (event.type !== "result" || typeof event.is_error !== "boolean") {
-				continue;
-			}
-			return {
-				modelUsage: event.modelUsage ?? {},
-				executionOutcome: {
-					isError: event.is_error,
-					subtype: event.subtype ?? "unknown",
-				},
-			};
-		} catch {}
+			event = JSON.parse(line);
+		} catch (error) {
+			throw new Error(`malformed stream-json line ${index + 1}: ${error}`);
+		}
+		if (event.type === "result" && typeof event.is_error === "boolean") {
+			terminal = event as typeof terminal;
+		}
 	}
-	return { modelUsage: {} };
+	if (!terminal) return { modelUsage: {} };
+	return {
+		modelUsage: terminal.modelUsage ?? {},
+		executionOutcome: {
+			isError: terminal.is_error!,
+			subtype: terminal.subtype ?? "unknown",
+		},
+	};
 }
 
 function countToolShapedText(stdout: string): number {
@@ -484,6 +498,9 @@ export async function runHarness(
 			prompt,
 			"--max-turns",
 			"12",
+			...(process.env.BENCH_MAX_DURATION_S
+				? ["--max-duration", process.env.BENCH_MAX_DURATION_S]
+				: []),
 			...(argValue("--output-format")
 				? ["--output-format", argValue("--output-format")!, "--verbose"]
 				: []),
@@ -538,10 +555,15 @@ export async function runHarness(
 	let exitCode: number | null = null;
 	const timedOut = await new Promise<boolean>((resolveTimeout) => {
 		const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
+		const cliDurationS = Number(process.env.BENCH_MAX_DURATION_S);
+		const watchdogS =
+			Number.isFinite(cliDurationS) && cliDurationS > 0
+				? Math.max(timeoutS, cliDurationS + 30)
+				: timeoutS;
 		const timer = setTimeout(() => {
 			child.kill(9);
 			resolveTimeout(true);
-		}, timeoutS * 1000);
+		}, watchdogS * 1000);
 		exitFinalized = child.exited.then(async (status) => {
 			exitCode = status;
 			clearTimeout(timer);

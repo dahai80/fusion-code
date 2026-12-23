@@ -90,7 +90,8 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             ["bun", "run", "benchmarks/harness-gain/run.ts", "--harness", "fusion-code",
              "--only", ",".join(selected_ids(subset, source)), "--out", str(output),
              "--timeout", str(BUDGETS["harness_gain_wall_seconds"]), "--output-format", "stream-json", "--verbose"],
-            {**common, "BENCH_MODEL": model},
+            {**common, "BENCH_MODEL": model,
+             "BENCH_MAX_DURATION_S": str(BUDGETS["harness_gain_wall_seconds"] - 1)},
         )
     return (
         ["bash", "benchmarks/tb2/run-a20.sh"],
@@ -106,11 +107,31 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             "TB2_SOURCE_REVISION": subset["sources"][source]["revision"],
             "TB2_SOURCE_PATH": str(output / "source"),
             "TB2_MIRROR_ROOT": str(output / "mirror"),
-            "FUSION_CODE_TB2_AGENT_TIMEOUT_S": str(BUDGETS["tb2_wall_seconds"]),
+            "TB2_SHELL_DIR": str(output / "shell"),
+            "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "899",
+            "FUSION_CODE_TB2_MAX_DURATION_S": str(BUDGETS["tb2_wall_seconds"] - 1),
             "FUSION_CODE_TB2_ENGINE_URL": common["FUSION_MLX_BASE_URL"],
             "FUSION_CODE_TB2_MAX_TURNS": str(BUDGETS["tb2_max_turns"]),
+            "TB2_VERIFIER_BASH_ENV": str(output / "verifier-bash-env.sh"),
+            "TB2_VERIFIER_UBUNTU_MIRROR": os.environ.get(
+                "TB2_VERIFIER_UBUNTU_MIRROR", "https://mirrors.aliyun.com/ubuntu"
+            ),
+            **{key: os.environ[key] for key in (
+                "TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR",
+                "TB2_VERIFIER_UV_DEFAULT_INDEX",
+            ) if os.environ.get(key)},
         },
     )
+
+
+def prepare_verifier_environment(output: Path, environment: dict[str, str]) -> str:
+    startup_path = Path(environment["TB2_VERIFIER_BASH_ENV"])
+    startup_path.parent.mkdir(parents=True, exist_ok=True)
+    startup_path.write_bytes((REPO / "benchmarks/tb2/verifier-bash-env.sh").read_bytes())
+    startup_path.chmod(0o644)
+    digest = digest_bytes(startup_path.read_bytes())
+    logger.info("TB2 verifier Bash environment staged: %s (sha256=%s)", startup_path, digest)
+    return digest
 
 
 def valid_number(value: object) -> bool:
@@ -255,11 +276,13 @@ def transcript_metadata(path: Path) -> dict:
     calls = set()
     failures = 0
     retries = 0
-    for line in path.read_text(errors="replace").splitlines():
+    for line_number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        if not line.strip():
+            raise ValueError(f"malformed JSONL line {line_number}: blank line: {path}")
         try:
             event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as error:
+            raise ValueError(f"malformed JSONL line {line_number}: {error.msg}: {path}") from error
         for subtype in event.get("subtypes") or []:
             if "retry" in str(subtype).lower():
                 retries += 1
@@ -281,11 +304,15 @@ def transcript_metadata(path: Path) -> dict:
 def stream_execution_outcome(path: Path) -> dict:
     if not path.is_file():
         raise ValueError(f"stream transcript required for execution evidence: {path}")
-    for line in reversed(path.read_text(errors="replace").splitlines()):
+    lines = path.read_text(errors="replace").splitlines()
+    for line_number in range(len(lines), 0, -1):
+        line = lines[line_number - 1]
+        if not line.strip():
+            raise ValueError(f"malformed JSONL line {line_number}: blank line: {path}")
         try:
             event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as error:
+            raise ValueError(f"malformed JSONL line {line_number}: {error.msg}: {path}") from error
         if event.get("type") != "result":
             continue
         if not isinstance(event.get("is_error"), bool):
@@ -365,23 +392,32 @@ def collect_harness(source_dir: Path, subset: dict, model: str, started_at: str 
         exit_code = row.get("exitCode")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             raise ValueError(f"{row['id']}: process exit code required")
-        if exit_code != 0 and not timed_out:
+        outcome = row.get("executionOutcome") or {}
+        bounded_outcome = outcome.get("subtype") in ("error_max_turns", "error_max_duration")
+        if bounded_outcome and outcome.get("isError") is not True:
+            raise ValueError(f"{row['id']}: bounded outcome requires terminal error: {outcome['subtype']}")
+        if bounded_outcome and row.get("resolved") is True:
+            raise ValueError(f"{row['id']}: verifier success contradicts bounded outcome: {outcome['subtype']}")
+        if exit_code != 0 and not timed_out and not bounded_outcome:
             raise ValueError(f"{row['id']}: fusion-code process failed with exit code {exit_code}")
         if initial and initial.get("exitCode") != 0 and initial.get("timedOut") is not True:
             raise ValueError(f"{row['id']}: initial fusion-code process failed with exit code {initial.get('exitCode')}")
         if list((row.get("modelUsage") or {}).keys()) != [model]:
             raise ValueError(f"{row['id']}: stream model identity differs from requested model")
         outcome = row.get("executionOutcome") or {}
-        if not timed_out and (not isinstance(outcome.get("isError"), bool) or outcome["isError"]):
+        if not timed_out and not bounded_outcome and (not isinstance(outcome.get("isError"), bool) or outcome["isError"]):
             raise ValueError(f"{row['id']}: headless execution failed or lacks a valid result: {outcome.get('subtype', 'missing')}")
-        failure = "generation-timeout" if timed_out else "none"
+        if outcome.get("subtype") == "error_max_turns":
+            failure = "turn-budget-exhausted"
+        else:
+            failure = "generation-timeout" if timed_out or outcome.get("subtype") == "error_max_duration" else "none"
         if failure == "none" and row.get("resolved") is not True:
             failure = row.get("verifyDetail") or "verifier-rejected"
         rows.append({
             "id": row["id"],
             "source": "harness-gain",
             "resolved": row["resolved"],
-            "generation_failure": timed_out,
+            "generation_failure": timed_out or outcome.get("subtype") == "error_max_duration",
             "tool_failures": metadata["tool_failures"],
             "retries": int(initial is not None) + int(row.get("silentRetries") or 0) + int(row.get("resumed") is True) + metadata["retries"],
             "attempts": 1 + int(initial is not None),
@@ -401,17 +437,25 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
     from collect_results import collect_trial
 
     expected = selected_ids(subset, "tb2-a20")
+    trials_by_task = {}
+    for result_path in source_dir.glob("**/result.json"):
+        try:
+            raw = json.loads(result_path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        task_name = str(raw.get("task_name") or "").rsplit("/", 1)[-1]
+        if task_name in expected:
+            trials_by_task.setdefault(task_name, []).append(result_path.parent)
     rows = []
     for task_id in expected:
-        candidates = []
-        for path in source_dir.glob(f"**/{task_id}__*/result.json"):
-            if path.parent.name.rsplit("__", 1)[0].endswith(task_id):
-                candidates.append(path.parent)
+        candidates = trials_by_task.get(task_id, [])
         if len(candidates) != 1:
             raise ValueError(f"{task_id}: expected one trial result, found {len(candidates)}")
         result_path = candidates[0] / "result.json"
         raw = json.loads(result_path.read_text())
-        if (raw.get("agent_info") or {}).get("model_info", {}).get("name") != model:
+        agent_info = raw.get("agent_info") or {}
+        declared_model = (agent_info.get("model_info") or {}).get("name")
+        if declared_model is not None and declared_model != model:
             raise ValueError(f"{task_id}: TB2 model differs from requested model")
         try:
             trial_started = datetime.fromisoformat(str(raw.get("started_at")).replace("Z", "+00:00"))
@@ -429,15 +473,21 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
             raise ValueError(f"{task_id}: missing independent trial result")
         if row["task"] != task_id or not isinstance(row["reward"], (int, float)) or row["reward"] not in (0.0, 1.0):
             raise ValueError(f"{task_id}: independent binary verifier reward required")
-        execution = transcript_metadata(candidates[0] / "fusion-code-stream.jsonl")
-        outcome = stream_execution_outcome(candidates[0] / "fusion-code-stream.jsonl")
+        stream_path = candidates[0] / "fusion-code-stream.jsonl"
+        if not stream_path.is_file():
+            stream_path = candidates[0] / "agent" / "fusion-code-stream.jsonl"
+        execution = transcript_metadata(stream_path)
+        outcome = stream_execution_outcome(stream_path)
         metadata = row["metadata"]
         exception = row["exception"] or ""
         timed_out = exception == "AgentTimeoutError" or metadata.get("timed_out") is True
         exit_code = metadata.get("process_exit_code")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             raise ValueError(f"{task_id}: process exit code required")
-        if exit_code != 0 and not timed_out:
+        bounded_outcome = outcome["subtype"] in ("error_max_turns", "error_max_duration")
+        if outcome["is_error"] and bounded_outcome and row["reward"] == 1.0:
+            raise ValueError(f"{task_id}: headless execution failed: {outcome['subtype']}; verifier success contradicts bounded outcome")
+        if exit_code != 0 and not timed_out and not bounded_outcome:
             raise ValueError(f"{task_id}: fusion-code process failed with exit code {exit_code}")
         if outcome["models"] != [model]:
             raise ValueError(f"{task_id}: stream model identity differs from requested model")
@@ -447,16 +497,21 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
             raise ValueError(f"{task_id}: valid wall time required")
         if not valid_count(row["tokens_in"]) or not valid_count(row["tokens_out"]) or row["tokens_in"] == 0:
             raise ValueError(f"{task_id}: missing generation evidence")
-        if outcome["is_error"] and not timed_out:
+        if outcome["is_error"] and not timed_out and not bounded_outcome:
             raise ValueError(f"{task_id}: headless execution failed: {outcome['subtype']}")
-        provenance = exception or ("generation-timeout" if timed_out else "none")
+        if outcome["subtype"] == "error_max_turns":
+            provenance = "turn-budget-exhausted"
+        elif outcome["subtype"] == "error_max_duration" or timed_out:
+            provenance = "generation-timeout"
+        else:
+            provenance = exception or "none"
         if provenance == "none" and row["reward"] != 1.0:
             provenance = "verifier-rejected"
         rows.append({
             "id": task_id,
             "source": "tb2-a20",
             "resolved": row["reward"] == 1.0,
-            "generation_failure": bool(exception and not timed_out) or timed_out,
+            "generation_failure": timed_out or outcome["subtype"] == "error_max_duration" or bool(exception and not timed_out),
             "tool_failures": execution["tool_failures"],
             "retries": execution["retries"] + int(metadata.get("retries") or 0),
             "attempts": 1,
@@ -553,6 +608,22 @@ def validate_and_compare(report: dict, subset: dict, digest: str, args: argparse
     return errors, comparison
 
 
+def verify_source_identity(commit: str, stage: str) -> None:
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, check=True,
+        capture_output=True, text=True,
+    ).stdout.strip()
+    if revision != commit:
+        raise ValueError(f"source revision mismatch {stage}: expected {commit}, got {revision}")
+    status = subprocess.run(
+        ["git", "status", "--porcelain=v1", "--untracked-files=no"],
+        cwd=REPO, check=True, capture_output=True, text=True,
+    ).stdout
+    if status:
+        logger.error("tracked source mutation %s:\n%s", stage, status)
+        raise ValueError(f"tracked source files changed {stage}; run evidence is not reproducible")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fail-closed quality-bar subset runner and evidence gate")
     parser.add_argument("--model", default=os.environ.get("BENCH_MODEL", ""))
@@ -611,6 +682,10 @@ def main() -> int:
         for source in reversed(list(subset["sources"])):
             cmd, extra = command_for(subset, source, output / source, args.model, args.engine_url, args.engine_log)
             commands.append({"source": source, "command": cmd, "environment": extra})
+        tb2_command = next(command for command in commands if command["source"] == "tb2-a20")
+        tb2_command["verifier_startup_sha256"] = prepare_verifier_environment(
+            output / "tb2-a20", tb2_command["environment"]
+        )
         (output / "commands.json").write_text(json.dumps(commands, indent=4) + "\n")
         (output / "evidence-contract.json").write_text(json.dumps({
             "schema_version": 1, "subset_digest": digest, "model": args.model,
@@ -623,12 +698,15 @@ def main() -> int:
             return 0
         run_state_path.write_text(json.dumps({"started_at": started_at, "model": args.model, "subset_digest": digest, "commit": args.commit}, indent=4) + "\n")
         for command in commands:
+            verify_source_identity(args.commit, f"before {command['source']}")
             env = os.environ.copy()
             env.update(command["environment"])
             logger.info("running %s", command["source"])
             result = subprocess.run(command["command"], cwd=REPO, env=env)
             if result.returncode:
                 raise RuntimeError(f"{command['source']} failed with exit code {result.returncode}")
+            verify_source_identity(args.commit, f"after {command['source']}")
+        verify_source_identity(args.commit, "before result collection")
         rows = collect_tb2(output / "tb2-a20", subset, args.model, subset["sources"]["tb2-a20"]["revision"], started_at)
         rows.extend(collect_harness(output / "harness-gain", subset, args.model, started_at))
         report = aggregate(subset, digest, args, rows, started_at)

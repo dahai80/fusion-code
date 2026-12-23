@@ -22,7 +22,7 @@ export const call: LocalJSXCommandCall = async (
 	}
 
 	const trimmed = args.trim();
-	let target = trimmed || checkpoints[0]?.id;
+	const target = trimmed || checkpoints[0]?.id;
 	if (trimmed) {
 		const exists = checkpoints.some((c) => c.id === trimmed);
 		if (!exists) {

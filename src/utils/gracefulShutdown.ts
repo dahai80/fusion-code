@@ -58,8 +58,16 @@ import { profileReport } from "./startupProfiler.js";
  * 3. Failing to disable leaves the terminal in a broken state
  */
 /* eslint-disable custom-rules/no-sync-fs -- must be sync to flush before process.exit */
+export function hasRealOutputTty(
+	stdout: NodeJS.WriteStream & { _originalIsTTY?: boolean } = process.stdout,
+): boolean {
+	return "_originalIsTTY" in stdout
+		? Boolean(stdout._originalIsTTY)
+		: Boolean(stdout.isTTY);
+}
+
 function cleanupTerminalModes(): void {
-	if (!process.stdout.isTTY) {
+	if (!hasRealOutputTty()) {
 		return;
 	}
 
@@ -193,6 +201,9 @@ function printResumeHint(): void {
  * In that case, fall back to SIGKILL which always works.
  */
 function forceExit(exitCode: number): never {
+	logForDiagnosticsNoPII("info", "shutdown_force_exit_entered", {
+		exit_code: exitCode,
+	});
 	// Clear failsafe timer since we're exiting now
 	if (failsafeTimer !== undefined) {
 		clearTimeout(failsafeTimer);
@@ -213,6 +224,7 @@ function forceExit(exitCode: number): never {
 		// Terminal may be gone (SIGHUP). Ignore — we are about to exit.
 	}
 	try {
+		logForDiagnosticsNoPII("info", "shutdown_process_exit_requested");
 		process.exit(exitCode);
 	} catch (e) {
 		// process.exit() threw. In tests, it's mocked to throw - re-throw so test sees it.
@@ -413,7 +425,10 @@ export async function gracefulShutdown(
 		return;
 	}
 	shutdownInProgress = true;
-
+	logForDiagnosticsNoPII("info", "shutdown_started", {
+		reason,
+		exit_code: exitCode,
+	});
 	// Resolve the SessionEnd hook budget before arming the failsafe so the
 	// failsafe can scale with it. Without this, a user-configured 10s hook
 	// budget is silently truncated by the 5s failsafe (gh-32712 follow-up).
@@ -421,12 +436,17 @@ export async function gracefulShutdown(
 		"./hooks.js"
 	);
 	const sessionEndTimeoutMs = getSessionEndHookTimeoutMs();
-
+	logForDiagnosticsNoPII("info", "shutdown_hooks_imported", {
+		timeout_ms: sessionEndTimeoutMs,
+	});
 	// Failsafe: guarantee process exits even if cleanup hangs (e.g., MCP connections).
 	// Runs cleanupTerminalModes first so a hung cleanup doesn't leave the terminal dirty.
 	// Budget = max(5s, hook budget + 3.5s headroom for cleanup + analytics flush).
 	failsafeTimer = setTimeout(
 		(code) => {
+			logForDiagnosticsNoPII("warn", "shutdown_failsafe_fired", {
+				exit_code: code,
+			});
 			cleanupTerminalModes();
 			printResumeHint();
 			forceExit(code);
@@ -452,6 +472,7 @@ export async function gracefulShutdown(
 	// on I/O to a dead TTY or unreachable network, eating into the
 	// failsafe budget. Session persistence must complete before anything else.
 	let cleanupTimeoutId: ReturnType<typeof setTimeout> | undefined;
+	logForDiagnosticsNoPII("info", "shutdown_cleanup_started");
 	try {
 		const cleanupPromise = (async () => {
 			try {
@@ -476,10 +497,12 @@ export async function gracefulShutdown(
 		// Silently handle timeout and other errors
 		clearTimeout(cleanupTimeoutId);
 	}
+	logForDiagnosticsNoPII("info", "shutdown_cleanup_completed");
 
 	// Execute SessionEnd hooks. Bound both the per-hook default timeout and the
 	// overall execution via a single budget (FUSION_CODE_SESSIONEND_HOOKS_TIMEOUT_MS,
 	// default 1.5s). hook.timeout in settings is respected up to this cap.
+	logForDiagnosticsNoPII("info", "shutdown_session_end_started");
 	try {
 		await executeSessionEndHooks(reason, {
 			...options,
@@ -489,6 +512,7 @@ export async function gracefulShutdown(
 	} catch {
 		// Ignore SessionEnd hook exceptions (including AbortError on timeout)
 	}
+	logForDiagnosticsNoPII("info", "shutdown_session_end_completed");
 
 	// Log startup perf before analytics shutdown flushes/cancels timers
 	try {
@@ -511,15 +535,18 @@ export async function gracefulShutdown(
 
 	// Auto-collect trajectory on session end — auto-closes the training-data flywheel loop (insight-0902 E1).
 	// Gated by FUSION_CODE_TRAJECTORY_AUTOCOLLECT=1 (default off = not executed); fail-open, does not block exit.
+	logForDiagnosticsNoPII("info", "shutdown_trajectory_started");
 	try {
 		await autoCollectTrajectoryOnSessionEnd();
 	} catch {
 		// fail-open: auto-collect failure does not affect session exit
 	}
+	logForDiagnosticsNoPII("info", "shutdown_trajectory_completed");
 
 	// Flush analytics — capped at 500ms. Previously unbounded: the 1P exporter
 	// awaits all pending axios POSTs (10s each), eating the full failsafe budget.
 	// Lost analytics on slow networks are acceptable; a hanging exit is not.
+	logForDiagnosticsNoPII("info", "shutdown_analytics_started");
 	try {
 		await Promise.race([
 			Promise.all([shutdown1PEventLogging(), shutdownDatadog()]),
@@ -528,6 +555,7 @@ export async function gracefulShutdown(
 	} catch {
 		// Ignore analytics shutdown errors
 	}
+	logForDiagnosticsNoPII("info", "shutdown_analytics_completed");
 
 	if (options?.finalMessage) {
 		try {

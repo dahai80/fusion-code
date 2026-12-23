@@ -59,7 +59,7 @@ function parseTasks(tasksMd: string): SpecTask[] {
 	const tasks: SpecTask[] = [];
 	for (const line of tasksMd.split("\n")) {
 		const m = TASK_RE.exec(line.trim());
-		if (!m || !m[2] || !m[3]) continue;
+		if (!m?.[2] || !m[3]) continue;
 		tasks.push({
 			checked: m[1] === "x",
 			id: m[2],

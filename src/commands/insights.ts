@@ -1,16 +1,11 @@
 import type { Dirent } from "node:fs";
-import { constants as fsConstants } from "node:fs";
 import {
-	copyFile,
 	mkdir,
-	mkdtemp,
 	readdir,
 	readFile,
-	rm,
 	unlink,
 	writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { diffLines } from "diff";
 import type { Command } from "../commands.js";
@@ -22,7 +17,6 @@ import {
 import type { LogOption } from "../types/logs.js";
 import { getFusionConfigHomeDir } from "../utils/envUtils.js";
 import { toError } from "../utils/errors.js";
-import { execFileNoThrow } from "../utils/execFileNoThrow.js";
 import { logError } from "../utils/log.js";
 import { extractTextContent } from "../utils/messages.js";
 import { getDefaultOpusModel } from "../utils/model/model.js";
@@ -2858,7 +2852,7 @@ const usageReport: Command = {
 	contentLength: 0, // Dynamic content
 	progressMessage: "analyzing your sessions",
 	source: "builtin",
-	async getPromptForCommand(args) {
+	async getPromptForCommand(_args) {
 		const { insights, htmlPath, data } = await generateUsageReport();
 
 		const reportUrl = `file://${htmlPath}`;
