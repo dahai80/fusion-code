@@ -45,9 +45,6 @@ import { logError } from "./utils/log.js";
 import { isEnvTruthy } from "./utils/envUtils.js";
 import {
 	beginEfficiencyTurn,
-	isEfficiencyActive,
-	recordEfficiencyError,
-	recordVerificationOutcome,
 } from "./services/efficiency/identity.js";
 import { recordTurnVerificationEvidence } from "./services/efficiency/wiring.js";
 import {
@@ -1213,6 +1210,17 @@ async function* queryLoop(
 			}
 		} catch (error) {
 			logError(error);
+			// #227: a deadline abort that throws mid-model-stream (rather than
+			// returning with signal.aborted set) lands here. Classify it as the
+			// bounded max_duration outcome, not a generic model/runtime failure,
+			// so terminal results retain error_max_duration + cumulative usage.
+			if (hasDeadlineExpired() && maxDurationMs) {
+				return yield* maxDurationTermination(
+					maxDurationMs,
+					queryStartTime,
+					turnCount,
+				);
+			}
 			const errorMessage =
 				error instanceof Error ? error.message : String(error);
 			logEvent("fusion_query_error", {

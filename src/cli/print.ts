@@ -2207,17 +2207,26 @@ function runHeadlessStreaming(
 
 							if (message.type === "result") {
 								if (
-									inputClosed &&
-									(message.subtype === "error_max_duration" ||
-										message.subtype === "error_max_turns")
+									message.subtype === "error_max_duration" ||
+									message.subtype === "error_max_turns"
 								) {
-									terminalResultEmitted = true;
-									logForDiagnosticsNoPII(
-										"info",
-										"headless_terminal_result_received",
-										{ subtype: message.subtype },
-									);
-									abortController?.abort(message.subtype);
+									// Bounded terminal outcomes are task-final regardless of
+									// whether input is one-shot (inputClosed) or persistent
+									// stream-json. Abort remaining background work in both modes
+									// so orphaned tools don't run past the deadline. Output close
+									// still only happens for one-shot below, so persistent
+									// sessions keep their stream open.
+									if (!terminalResultEmitted) {
+										terminalResultEmitted = true;
+										logForDiagnosticsNoPII(
+											"info",
+											"headless_terminal_result_received",
+											{ subtype: message.subtype, inputClosed },
+										);
+									}
+									if (abortController && !abortController.signal.aborted) {
+										abortController.abort(message.subtype);
+									}
 								}
 								// Flush pending SDK events so they appear before result on the stream.
 								for (const event of drainSdkEvents()) {

@@ -547,8 +547,29 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertIn('TB2_VERIFIER_UBUNTU_MIRROR%/}', startup)
         self.assertIn("http://ports.ubuntu.com/ubuntu-ports/", startup)
         self.assertIn("${TB2_VERIFIER_PORTS_MIRROR:-${TB2_VERIFIER_UBUNTU_MIRROR%/}-ports}", startup)
-        self.assertIn("__fusion_ubuntu_mirror=http://${TB2_VERIFIER_UBUNTU_MIRROR#https://}", startup)
-        self.assertIn("__fusion_ports_mirror=http://${__fusion_ports_mirror#https://}", startup)
+        self.assertIn("__fusion_ubuntu_mirror=http://${__fusion_ubuntu_mirror#http://}", startup)
+        self.assertIn("__fusion_ports_mirror=http://${__fusion_ports_mirror#http://}", startup)
+
+    def test_verifier_startup_normalizes_explicit_http_mirror(self):
+        import subprocess
+        script = ROOT / "benchmarks/tb2/verifier-bash-env.sh"
+        probe = (
+            ". " + str(script) + "; "
+            "printf '%s\\n' \"$__fusion_ubuntu_mirror\" \"$__fusion_ports_mirror\""
+        )
+        result = subprocess.run(
+            ["bash", "-c", probe],
+            env={"TB2_VERIFIER_UBUNTU_MIRROR": "http://mirrors.example.com/ubuntu"},
+            capture_output=True,
+            text=True,
+        )
+        lines = result.stdout.splitlines()
+        self.assertTrue(lines, result.stderr)
+        for line in lines:
+            self.assertNotIn("http://http://", line)
+            self.assertNotIn("https://https://", line)
+        self.assertEqual(lines[0], "http://mirrors.example.com/ubuntu")
+        self.assertEqual(lines[1], "http://mirrors.example.com/ubuntu-ports")
 
     def test_runner_forwards_optional_verifier_download_mirrors(self):
         spec = importlib.util.spec_from_file_location("quality_bar", ROOT / "benchmarks/quality-bar/run-quality-bar.py")

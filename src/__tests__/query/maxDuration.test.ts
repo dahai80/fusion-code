@@ -155,6 +155,61 @@ describe("query max-duration deadline", () => {
 		expect(terminal?.reason).toBe("max_duration");
 	});
 
+	it("classifies a mid-stream deadline abort throw as max_duration", async () => {
+		const abortController = new AbortController();
+		const _toolUseId = randomUUID();
+		const deps: QueryDeps = {
+			callModel: async function* () {
+				await new Promise<void>((resolve) => {
+					abortController.signal.addEventListener("abort", () => resolve(), {
+						once: true,
+					});
+				});
+				const abortError = new Error("The operation was aborted");
+				abortError.name = "APIUserAbortError";
+				throw abortError;
+			} as unknown as QueryDeps["callModel"],
+			microcompact: (async (messages: Message[]) => ({
+				messages,
+			})) as unknown as QueryDeps["microcompact"],
+			autocompact: (async () => ({
+				compactionResult: undefined,
+				consecutiveFailures: 0,
+			})) as unknown as QueryDeps["autocompact"],
+			uuid: randomUUID,
+		};
+		const gen = query({
+			messages: [createUserMessage({ content: "stream then abort" })],
+			systemPrompt: asSystemPrompt(["you are a test"]),
+			userContext: {},
+			systemContext: {},
+			canUseTool: async () => ({ behavior: "allow", updatedInput: {} }),
+			toolUseContext: fakeToolUseContext({} as Tool, abortController),
+			querySource: "unittest",
+			maxDurationMs: 50,
+			deps,
+		});
+		const messages = [];
+		let terminal: { reason: string } | undefined;
+		while (true) {
+			const next = await gen.next();
+			if (next.done) {
+				terminal = next.value as { reason: string };
+				break;
+			}
+			messages.push(next.value);
+		}
+
+		expect(
+			messages.some(
+				(message) =>
+					message.type === "attachment" &&
+					message.attachment.type === "max_duration_reached",
+			),
+		).toBe(true);
+		expect(terminal?.reason).toBe("max_duration");
+	});
+
 	it("clears the deadline when the query completes before the limit", async () => {
 		const abortController = new AbortController();
 		const toolUseId = randomUUID();
