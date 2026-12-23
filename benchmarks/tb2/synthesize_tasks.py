@@ -81,6 +81,46 @@ def _solution_cmd(solution_dir: Path) -> str | None:
     return None
 
 
+def _solution_apt_packages(solution_dir: Path) -> list[str]:
+    # Packages the official solution apt-installs. Preinstalling them in the
+    # derived image removes prerequisite walls (e.g. missing R) that sit
+    # BEFORE the fault site, so the practice trace exercises the contract
+    # instead of burning turns on environment setup.
+    pkgs: list[str] = []
+    for name in ("solution.sh", "solve.sh"):
+        path = solution_dir / name
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if "apt-get" not in line or "install" not in line:
+                continue
+            tail = line.split("install", 1)[1].split()
+            shell_words = {
+                "then", "else", "elif", "fi", "do", "done", "break", "continue",
+                "exit", "echo", "sleep", "apt-get", "apt", "install",
+            }
+            for token in tail:
+                base = token.rstrip(";").strip('"').strip("'")
+                if not base or base.startswith("-") or base in shell_words:
+                    continue
+                if any(ch in base for ch in ";&|(){}$`\"'"):
+                    continue
+                if "/" in base:
+                    continue
+                if base not in pkgs:
+                    # A later pin that shares a name prefix with an earlier
+                    # package (r-base vs r-base-core=4.3.3) is the solution's
+                    # fallback attempt — one real pin is enough.
+                    bare = base.split("=", 1)[0]
+                    earlier = {p.split("=", 1)[0] for p in pkgs}
+                    if any(bare.startswith(e) or e.startswith(bare) for e in earlier):
+                        continue
+                    pkgs.append(base)
+    return pkgs
+
+
 def _verifier_digests(task_dir: Path) -> dict[str, str]:
     return {
         str(p.relative_to(task_dir)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -147,6 +187,8 @@ def pair_contracts(
                     "target_task": task,
                     "mutation": "fault-shim" if kind == "retry-loop" else "none",
                     "shim_cmd": pool_shim[task] if kind == "retry-loop" else None,
+                    "prereq_packages": _solution_apt_packages(tasks_root / task / "solution")
+                        if kind == "retry-loop" else [],
                     "wrong_decision": c["wrong_decision"],
                     "correct_alternative": c["correct_alternative"],
                     "contract_id": c["contract_id"],
@@ -185,10 +227,17 @@ def materialize(spec: dict, tasks_root: Path, out_root: Path) -> Path:
             raise SystemExit(f"no docker_image pinned in {spec['spec_id']} task.toml")
         repo, _, tag = base.partition(":")
         derived = f"{repo}-fcfault:{tag or 'latest'}"
+        spec["derived_image"] = derived
         derived_dockerfile = dst / "environment" / "Dockerfile.fcfault"
+        prereq = spec.get("prereq_packages") or []
+        prereq_line = (
+            f"RUN apt-get update && apt-get install -y --no-install-recommends "
+            f"{' '.join(prereq)}\n" if prereq else ""
+        )
         derived_dockerfile.write_text(
             f"FROM {base}\n"
-            f"RUN cp -- \"$(command -v {cmd})\" /usr/local/bin/{cmd}.real\n"
+            + prereq_line
+            + f"RUN cp -- \"$(command -v {cmd})\" /usr/local/bin/{cmd}.real\n"
             f"COPY fault-bin/{cmd}-faulty /usr/local/bin/{cmd}\n"
             f"ENV FAULT_STATE=/tmp/.fault_{cmd}_state\n"
         )
@@ -250,7 +299,8 @@ def main() -> None:
                 built.add(str(dst))
                 ctx = dst / "environment"
                 proc = subprocess.run(
-                    ["docker", "build", "-q", "-f", "Dockerfile.fcfault", str(ctx)],
+                    ["docker", "build", "-q", "-t", s["derived_image"],
+                     "-f", str(ctx / "Dockerfile.fcfault"), str(ctx)],
                     capture_output=True, text=True,
                 )
                 status = "ok" if proc.returncode == 0 else f"FAIL {proc.stderr.strip()[-200:]}"
