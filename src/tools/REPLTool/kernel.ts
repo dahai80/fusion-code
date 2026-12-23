@@ -124,7 +124,7 @@ export async function runInKernel(
 			throw error;
 		}
 	}
-	(context as Record<string, unknown>)["__last"] =
+	(context as Record<string, unknown>).__last =
 		raw === undefined ? null : raw;
 	enforceRetainedBudget(context, Object.keys(bindings));
 	return raw;

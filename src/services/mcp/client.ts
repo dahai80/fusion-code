@@ -60,10 +60,6 @@ import { createMcpAuthTool } from "../../tools/McpAuthTool/McpAuthTool.js";
 import { ReadMcpResourceTool } from "../../tools/ReadMcpResourceTool/ReadMcpResourceTool.js";
 import { createAbortController } from "../../utils/abortController.js";
 import { count } from "../../utils/array.js";
-import {
-	getFusionAIOAuthTokens,
-	handleOAuth401Error,
-} from "../../utils/auth.js";
 import { quote } from "../../utils/bash/shellQuote.js";
 import { registerCleanup } from "../../utils/cleanupRegistry.js";
 import { detectCodeIndexingFromMcpServerName } from "../../utils/codeIndexing.js";

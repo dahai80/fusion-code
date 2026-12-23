@@ -168,8 +168,8 @@ function gateSignature(result: DeliveryGateResult): string {
 
 async function runTestCommand(
 	command: string,
-	projectDir: string,
-	timeoutSeconds: number,
+	_projectDir: string,
+	_timeoutSeconds: number,
 	opts: GateExecOptions,
 	execRunner: GateExecRunner,
 ): Promise<DeliveryGateResult> {

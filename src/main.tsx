@@ -31,7 +31,6 @@ import {
 } from "@commander-js/extra-typings";
 import chalk from "chalk";
 import mapValues from "lodash-es/mapValues.js";
-import pickBy from "lodash-es/pickBy.js";
 import uniqBy from "lodash-es/uniqBy.js";
 import { getSystemContext, getUserContext } from "./context.js";
 import { init, initializeTelemetryAfterTrust } from "./entrypoints/init.js";
@@ -238,10 +237,7 @@ import { validateUuid } from "./utils/uuid.js";
 import { logPermissionContextForAnts } from "src/services/internalLogging.js";
 import {
 	areMcpConfigsAllowedWithEnterpriseMcpConfig,
-	clearServerCache,
 	doesEnterpriseMcpConfigExist,
-	excludeCommandsByServer,
-	excludeResourcesByServer,
 	filterMcpServersByPolicy,
 	getFusionCodeMcpConfigs,
 	parseMcpConfig,

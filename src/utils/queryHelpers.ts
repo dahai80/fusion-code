@@ -634,7 +634,7 @@ export function editsAfterLastTest(messages: readonly unknown[]): boolean {
 		)?.message?.content;
 		if (!Array.isArray(content)) continue;
 		for (const block of content) {
-			if (!block || block.type !== "tool_use") continue;
+			if (block?.type !== "tool_use") continue;
 			seq++;
 			if (FILE_EDIT_TOOL_NAMES.has(block.name)) {
 				lastEdit = seq;
@@ -669,7 +669,7 @@ export function editedFilesAfterLastTest(
 		)?.message?.content;
 		if (!Array.isArray(content)) continue;
 		for (const block of content) {
-			if (!block || block.type !== "tool_use") continue;
+			if (block?.type !== "tool_use") continue;
 			seq++;
 			if (block.name === "Bash") {
 				const cmd =

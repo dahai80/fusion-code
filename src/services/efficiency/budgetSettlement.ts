@@ -244,7 +244,7 @@ export class TurnWasteTracker {
 
 	recordError(
 		workItemId: string,
-		turnId: string,
+		_turnId: string,
 		errorSignature: string,
 	): number {
 		let turns = this.errorTurns.get(workItemId);
@@ -300,7 +300,7 @@ export class TurnWasteTracker {
 			format_failure_this_turn: this.formatFailures.get(
 				`${workItemId}:${turnId}`,
 			)
-				? this.formatFailures.get(`${workItemId}:${turnId}`)!.size > 0
+				? this.formatFailures.get(`${workItemId}:${turnId}`)?.size > 0
 				: false,
 			compaction_evidence:
 				this.compactions.get(workItemId)?.has(turnId) ?? false,

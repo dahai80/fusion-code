@@ -127,7 +127,7 @@ function scan(dir: string): Array<{ file: string; line: number; text: string }> 
 
 const all = SCAN_DIRS.flatMap(scan);
 const key = (h: { file: string; line: number; text: string }) =>
-	`${h.file.replace(ROOT + "/", "")}:${h.text.replace(/\s+/g, " ").slice(0, 100)}`;
+	`${h.file.replace(`${ROOT}/`, "")}:${h.text.replace(/\s+/g, " ").slice(0, 100)}`;
 const current = new Set(all.map(key));
 
 // Ratchet baseline: the existing stock of naming-level residue (internal
@@ -154,7 +154,7 @@ if (newHits.length > 0) {
 	);
 	for (const h of newHits.slice(0, 80)) {
 		console.error(
-			`  ${h.file.replace(ROOT + "/", "")}:${h.line}: ${h.text.slice(0, 140)}`,
+			`  ${h.file.replace(`${ROOT}/`, "")}:${h.line}: ${h.text.slice(0, 140)}`,
 		);
 	}
 	console.error(

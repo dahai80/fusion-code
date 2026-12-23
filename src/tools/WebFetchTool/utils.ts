@@ -111,7 +111,7 @@ const MAX_HTTP_CONTENT_LENGTH = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
 
 // Timeout for the domain blocklist preflight check (10 seconds).
-const DOMAIN_CHECK_TIMEOUT_MS = 10_000;
+const _DOMAIN_CHECK_TIMEOUT_MS = 10_000;
 
 // Cap same-host redirect hops. Without this a malicious server can return
 // a redirect loop (/a → /b → /a …) and the per-request FETCH_TIMEOUT_MS

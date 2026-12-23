@@ -150,7 +150,11 @@ exec bash -c "$*"
 		expect(files.length).toBe(1);
 		const record = JSON.parse(
 			readFileSync(join(configDir, "tasks", files[0]), "utf8"),
-		) as Record<string, any>;
+		) as {
+			remote: { host: string; cwd: string };
+			status: string;
+			result: { isError: boolean; resultText: string; tokens: number };
+		};
 		expect(record.remote).toEqual({ host: "fakehost", cwd: repoDir });
 		expect(record.status).toBe("completed");
 		expect(record.result.isError).toBe(false);

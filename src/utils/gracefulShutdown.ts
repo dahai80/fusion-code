@@ -444,7 +444,7 @@ export async function gracefulShutdown(
 	// Budget = max(5s, hook budget + 3.5s headroom for cleanup + analytics flush).
 	failsafeTimer = setTimeout(
 		(code) => {
-			logForDiagnosticsNoPII("warning", "shutdown_failsafe_fired", {
+			logForDiagnosticsNoPII("warn", "shutdown_failsafe_fired", {
 				exit_code: code,
 			});
 			cleanupTerminalModes();
