@@ -136,6 +136,8 @@ class QualityBarTest(unittest.TestCase):
         self.assertEqual(commands[1]["environment"]["BENCH_MAX_DURATION_S"], "899")
         self.assertEqual(commands[0]["environment"]["REPO"], str(ROOT))
         self.assertEqual(commands[0]["environment"]["A20_OUTPUT"], str((self.output / "tb2-a20").resolve()))
+        self.assertEqual(commands[0]["environment"]["TB2_MIRROR_ROOT"], str((self.output / "tb2-a20" / "mirror").resolve()))
+        self.assertEqual(commands[0]["environment"]["TB2_SHELL_DIR"], str((self.output / "tb2-a20" / "shell").resolve()))
         self.assertEqual(commands[1]["environment"]["BENCH_MODEL"], "test-model")
         self.assertEqual(commands[1]["environment"]["FUSION_MLX_BASE_URL"], "http://127.0.0.1:11432/v1")
         self.assertIn("--output-format", commands[1]["command"])

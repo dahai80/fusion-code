@@ -107,6 +107,7 @@ def command_for(subset: dict, source: str, output: Path, model: str, engine_url:
             "TB2_SOURCE_REVISION": subset["sources"][source]["revision"],
             "TB2_SOURCE_PATH": str(output / "source"),
             "TB2_MIRROR_ROOT": str(output / "mirror"),
+            "TB2_SHELL_DIR": str(output / "shell"),
             "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "899",
             "FUSION_CODE_TB2_MAX_DURATION_S": str(BUDGETS["tb2_wall_seconds"] - 1),
             "FUSION_CODE_TB2_ENGINE_URL": common["FUSION_MLX_BASE_URL"],
