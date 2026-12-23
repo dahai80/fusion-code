@@ -89,8 +89,23 @@ def _verifier_digests(task_dir: Path) -> dict[str, str]:
     }
 
 
+def _base_has_cmd(image: str, cmd: str, cache: dict) -> bool:
+    # A derived-image shim only works if the command exists in the PINNED
+    # base image — solution.sh may apt-install it later, which the shim
+    # cannot intercept. Cached per (image, cmd).
+    key = (image, cmd)
+    if key not in cache:
+        import subprocess
+        proc = subprocess.run(
+            ["docker", "run", "--rm", image, "sh", "-c", f"command -v {cmd}"],
+            capture_output=True, text=True,
+        )
+        cache[key] = proc.returncode == 0
+    return cache[key]
+
+
 def pair_contracts(
-    contracts: list[dict], pool: list[str], tasks_root: Path
+    contracts: list[dict], pool: list[str], tasks_root: Path, probe: bool = False
 ) -> list[dict]:
     # One pair per (contract, target) is quadratic in pool size; cap
     # targets per contract to keep the spec list bounded.
@@ -107,6 +122,7 @@ def pair_contracts(
     for c in contracts:
         by_kind[c["kind"]].append(c)
 
+    probe_cache: dict = {}
     specs: list[dict] = []
     for kind in ("retry-loop", "recurring-test", "no-verify-before-end"):
         for c in by_kind.get(kind, []):
@@ -120,6 +136,10 @@ def pair_contracts(
                     continue
                 if kind == "recurring-test" and pool_ntests[task] < 2:
                     continue
+                if probe and kind == "retry-loop":
+                    image = _docker_image(tasks_root / task / "task.toml")
+                    if not image or not _base_has_cmd(image, pool_shim[task], probe_cache):
+                        continue
                 specs.append({
                     "spec_id": f"{c['contract_id']}::{task}",
                     "kind": kind,
@@ -135,9 +155,19 @@ def pair_contracts(
     return specs
 
 
+def _docker_image(task_toml: Path) -> str | None:
+    for line in task_toml.read_text(errors="replace").splitlines():
+        if line.strip().startswith("docker_image"):
+            return line.split("=", 1)[1].strip().strip('"')
+    return None
+
+
 def materialize(spec: dict, tasks_root: Path, out_root: Path) -> Path:
     # Copy the pool task verbatim, then apply the minimal mutation.
-    # Verifier byte-identity is asserted after mutation.
+    # TB2 tasks pin a prebuilt image via task.toml docker_image, so the
+    # fault shim ships as a DERIVED image (FROM base + shim) and the
+    # synthesized task.toml points at it. Verifier byte-identity is
+    # asserted after mutation.
     src = tasks_root / spec["target_task"]
     dst = out_root / f"{spec['target_task']}__{spec['kind']}"
     if dst.exists():
@@ -150,17 +180,22 @@ def materialize(spec: dict, tasks_root: Path, out_root: Path) -> Path:
         shim = bin_dir / f"{cmd}-faulty"
         shim.write_text(SHIM_BODY.format(cmd=cmd))
         shim.chmod(0o755)
-        dockerfile = dst / "environment" / "Dockerfile"
-        text = dockerfile.read_text(errors="replace")
-        lines = [
-            f"RUN cp -- \"$(command -v {cmd})\" /usr/local/bin/{cmd}.real",
-            f"COPY fault-bin/{cmd}-faulty /usr/local/bin/{cmd}",
-            f"ENV FAULT_STATE=/tmp/.fault_{cmd}_state",
-            "",
-        ]
-        dockerfile.write_text(
-            text + "\n# failure-contract synthesis: transient-fault shim\n"
-            + "\n".join(lines)
+        base = _docker_image(dst / "task.toml")
+        if not base:
+            raise SystemExit(f"no docker_image pinned in {spec['spec_id']} task.toml")
+        repo, _, tag = base.partition(":")
+        derived = f"{repo}-fcfault:{tag or 'latest'}"
+        derived_dockerfile = dst / "environment" / "Dockerfile.fcfault"
+        derived_dockerfile.write_text(
+            f"FROM {base}\n"
+            f"RUN cp -- \"$(command -v {cmd})\" /usr/local/bin/{cmd}.real\n"
+            f"COPY fault-bin/{cmd}-faulty /usr/local/bin/{cmd}\n"
+            f"ENV FAULT_STATE=/tmp/.fault_{cmd}_state\n"
+        )
+        toml = dst / "task.toml"
+        text = toml.read_text(errors="replace")
+        toml.write_text(
+            text.replace(f'docker_image = "{base}"', f'docker_image = "{derived}"')
         )
     src_d = _verifier_digests(src)
     dst_d = _verifier_digests(dst)
@@ -180,12 +215,14 @@ def main() -> None:
     ap.add_argument("--out-specs", type=Path, default=Path("specs.jsonl"))
     ap.add_argument("--out-report", type=Path, default=Path("synthesis.md"))
     ap.add_argument("--materialize", type=Path, default=None)
+    ap.add_argument("--build-images", action="store_true")
+    ap.add_argument("--probe", action="store_true", help="docker-probe base images for shim commands")
     args = ap.parse_args()
 
     contracts = [json.loads(l) for l in args.contracts.read_text().splitlines() if l.strip()]
     a20 = load_a20(args.a20_list)
     pool = synthesis_pool(args.census, a20)
-    specs = pair_contracts(contracts, pool, args.tasks_root)
+    specs = pair_contracts(contracts, pool, args.tasks_root, probe=args.probe)
     args.out_specs.write_text(
         "".join(json.dumps(s, ensure_ascii=True) + "\n" for s in specs)
     )
@@ -204,6 +241,22 @@ def main() -> None:
         mats = [materialize(s, args.tasks_root, args.materialize) for s in specs]
         lines.append(f"Materialized {len(mats)} task dirs into {args.materialize} (verifier byte-identical).")
         lines.append("")
+        if args.build_images:
+            import subprocess
+            built: set[str] = set()
+            for s, dst in zip(specs, mats):
+                if s["mutation"] != "fault-shim" or str(dst) in built:
+                    continue
+                built.add(str(dst))
+                ctx = dst / "environment"
+                proc = subprocess.run(
+                    ["docker", "build", "-q", "-f", "Dockerfile.fcfault", ".", str(ctx)],
+                    capture_output=True, text=True,
+                )
+                status = "ok" if proc.returncode == 0 else f"FAIL {proc.stderr.strip()[-200:]}"
+                print(f"[build] {dst.name}: {status}")
+                lines.append(f"- build {dst.name}: {status}")
+            lines.append("")
     args.out_report.write_text("\n".join(lines))
     print(f"[synthesis] {len(specs)} specs over pool={len(pool)} -> {args.out_specs}")
 
