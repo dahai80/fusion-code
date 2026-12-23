@@ -339,6 +339,122 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 		}
 	}, 30_000);
 
+	test("--max-duration closes stream-json output and reaches forced process exit", async () => {
+		const server = Bun.serve({
+			port: 0,
+			fetch: (req) => {
+				const url = new URL(req.url);
+				if (req.method === "POST" && url.pathname === "/v1/messages") {
+					return sseResponse("Bash", {
+						command: "sleep 60 2>&1 | tail -5",
+						description: "Wait until the query deadline aborts the command",
+					});
+				}
+				return new Response("not found", { status: 404 });
+			},
+		});
+		const configDir = mkdtempSync(join(tmpdir(), "fc-maxdur-diag-"));
+		const workDir = mkdtempSync(join(tmpdir(), "fc-maxdur-diag-cwd-"));
+		tempDirs.push(configDir, workDir);
+		const diagnosticsPath = join(workDir, "diagnostics.jsonl");
+		const settings = {
+			hooks: {
+				SessionEnd: [
+					{
+						matcher: "",
+						hooks: [{ type: "command", command: "exit 0", timeout: 1 }],
+					},
+				],
+			},
+		};
+		writeFileSync(join(configDir, "settings.json"), JSON.stringify(settings));
+		let proc: ReturnType<typeof Bun.spawn> | undefined;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			proc = Bun.spawn(
+				[
+					"bun",
+					CLI_ENTRY,
+					"-p",
+					"Run the requested shell command.",
+					"--model",
+					"test-model",
+					"--output-format",
+					"stream-json",
+					"--verbose",
+					"--dangerously-skip-permissions",
+					"--max-duration",
+					"2",
+				],
+				{
+					cwd: workDir,
+					env: {
+						...process.env,
+						NODE_ENV: "test",
+						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_CLIENT_KEY: "test-key",
+						FUSION_CODE_CONFIG_DIR: configDir,
+						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+						FUSION_CODE_DIAGNOSTICS_FILE: diagnosticsPath,
+						FUSION_CODE_SESSIONEND_HOOKS_TIMEOUT_MS: "200",
+						DISABLE_AUTOUPDATER: "1",
+						DISABLE_TELEMETRY: "1",
+						FUSION_MLX_DISABLED: "1",
+					},
+					stdout: "pipe",
+					stderr: "pipe",
+				},
+			);
+			killTimer = setTimeout(() => proc.kill(), 20_000);
+			const [exitCode, stdout] = await Promise.all([
+				proc.exited,
+				new Response(proc.stdout).text(),
+			]);
+			const stderrText = await new Response(proc.stderr).text();
+			const diagnostics = existsSync(diagnosticsPath)
+				? readFileSync(diagnosticsPath, "utf8")
+						.trim()
+						.split("\n")
+						.map((line) => JSON.parse(line) as { event: string })
+				: [];
+			const events = diagnostics.map((entry) => entry.event);
+			expect(exitCode, stderrText).toBe(1);
+			expect(stdout, stderrText).toContain('"subtype":"error_max_duration"');
+			const required = [
+				"headless_terminal_result_received",
+				"headless_terminal_result_enqueued",
+				"headless_final_flush_started",
+				"headless_final_flush_completed",
+				"headless_output_close_requested",
+				"headless_result_write_completed",
+				"headless_output_iteration_completed",
+				"headless_shutdown_requested",
+				"shutdown_started",
+				"shutdown_hooks_imported",
+				"shutdown_cleanup_started",
+				"shutdown_cleanup_completed",
+				"shutdown_session_end_started",
+				"shutdown_session_end_completed",
+				"shutdown_trajectory_started",
+				"shutdown_trajectory_completed",
+				"shutdown_analytics_started",
+				"shutdown_analytics_completed",
+				"shutdown_force_exit_entered",
+				"shutdown_process_exit_requested",
+			];
+			for (const event of required) {
+				expect(
+					events,
+					diagnostics.map((entry) => JSON.stringify(entry)).join("\n"),
+				).toContain(event);
+			}
+		} finally {
+			if (killTimer !== undefined) clearTimeout(killTimer);
+			if (proc?.exitCode === null) proc.kill();
+			server.stop(true);
+		}
+	}, 30_000);
+
 	test("--max-duration terminates a Docker shell-prefix pipeline with terminal usage", async () => {
 		let containerId: string;
 		try {
@@ -572,7 +688,7 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 		}
 	}, 60_000);
 
-	test("--max-duration closes the stream after six auto-backgrounded Docker calls and a seventh at the deadline", async () => {
+	test("--max-duration closes the stream with three background Docker calls and a foreground deadline", async () => {
 		const containerId = execFileSync(
 			"docker",
 			["run", "-d", "ubuntu:24.04", "sleep", "60"],
@@ -583,24 +699,109 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 		tempDirs.push(configDir, workDir);
 		const wrapper = join(workDir, "fc-exec");
 		const wrapperLog = join(workDir, "wrapper-pids");
+		const registry = join(workDir, "exec-processes");
 		const streamPath = join(workDir, "stream.jsonl");
+		const stderrPath = join(workDir, "stderr.log");
+		const diagnosticsPath = join(workDir, "diagnostics.jsonl");
 		writeFileSync(wrapperLog, "");
 		writeFileSync(streamPath, "");
+		writeFileSync(stderrPath, "");
 		writeFileSync(
 			wrapper,
-			`#!/bin/sh\nprintf '%s\\n' "$$" >> ${JSON.stringify(wrapperLog)}\nif [ "$(wc -l < ${JSON.stringify(wrapperLog)})" -eq 7 ]; then sleep 4; fi\nexec docker exec -i ${containerId} bash "$@"\n`,
+			`#!/bin/bash\nset -o pipefail\ncase "$2" in *"exec tail -f /dev/null"*) printf '%s\\n' "$$" >> ${JSON.stringify(wrapperLog)} ;; esac\ndocker exec -i ${containerId} bash -c 'stat=$(cat /proc/$$/stat) || exit 1; rest=\${stat##*) }; read -ra fields <<< "$rest"; printf "%s:%s\\n" $$ "\${fields[19]}" || exit 1; exec bash "$@"' fc-exec "$@" | {\n    IFS= read -r identity || exit 1\n    printf '%s\\n' "$identity" >> ${JSON.stringify(registry)} || exit 1\n    cat\n}\n`,
 			{ mode: 0o755 },
+		);
+		writeFileSync(
+			join(configDir, "settings.json"),
+			JSON.stringify({
+				hooks: {
+					SessionEnd: [
+						{
+							matcher: "",
+							hooks: [
+								{
+									type: "command",
+									command:
+										'node "/Users/dahai/.claude/scripts/remote-skill-update-check.js"',
+								},
+								{
+									type: "command",
+									command:
+										"/usr/bin/env CLAUDE_CONFIG_DIR=/Users/dahai/.fusion-code /Users/dahai/.fusion-code/plugins/cache/tokeneconomizer/tokeneconomizer/local/scripts/te-hook",
+									timeout: 10,
+								},
+							],
+						},
+					],
+				},
+			}),
 		);
 		let toolRequests = 0;
 		const server = Bun.serve({
 			port: 0,
 			fetch: (req) => {
 				const url = new URL(req.url);
-				if (req.method === "POST" && url.pathname === "/v1/messages") {
+				if (req.method === "GET" && url.pathname === "/v1/models") {
+					return Response.json({
+						object: "list",
+						data: [
+							{
+								id: "test-model",
+								object: "model",
+								context_length: 32768,
+								max_output_tokens: 8192,
+							},
+						],
+					});
+				}
+				if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
 					toolRequests++;
-					return sseResponse("Bash", {
+					const toolArguments = JSON.stringify({
 						command: `exec tail -f /dev/null # ${toolRequests}`,
-						description: `Repeat Docker auto-background transition ${toolRequests}`,
+						description: `Repeat Docker shell transition ${toolRequests}`,
+						...(toolRequests === 4 ? { timeout: 120000 } : {}),
+					});
+					const chunk = (
+						delta: Record<string, unknown>,
+						finishReason: string | null = null,
+					) =>
+						`data: ${JSON.stringify({
+							id: `chatcmpl-${toolRequests}`,
+							object: "chat.completion.chunk",
+							created: 1,
+							model: "test-model",
+							choices: [{ index: 0, delta, finish_reason: finishReason }],
+						})}\n\n`;
+					const events = [
+						chunk({
+							role: "assistant",
+							tool_calls: [
+								{
+									index: 0,
+									id: `call_${toolRequests}`,
+									type: "function",
+									function: { name: "Bash", arguments: toolArguments },
+								},
+							],
+						}),
+						chunk({}, "tool_calls"),
+						`data: ${JSON.stringify({
+							id: `chatcmpl-${toolRequests}`,
+							object: "chat.completion.chunk",
+							created: 1,
+							model: "test-model",
+							choices: [],
+							usage: {
+								prompt_tokens: 10,
+								completion_tokens: 10,
+								total_tokens: 20,
+							},
+						})}\n\n`,
+						"data: [DONE]\n\n",
+					];
+					return new Response(events.join(""), {
+						status: 200,
+						headers: { "content-type": "text/event-stream" },
 					});
 				}
 				return new Response("not found", { status: 404 });
@@ -610,12 +811,13 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 		let killTimer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			const outputFd = openSync(streamPath, "a");
+			const stderrFd = openSync(stderrPath, "a");
 			proc = Bun.spawn(
 				[
-					"bun",
-					CLI_ENTRY,
+					process.env.FUSION_CODE_TEST_BINARY || "bun",
+					...(process.env.FUSION_CODE_TEST_BINARY ? [] : [CLI_ENTRY]),
 					"-p",
-					"Run seven shell commands.",
+					"Run four shell commands.",
 					"--model",
 					"test-model",
 					"--output-format",
@@ -628,21 +830,21 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 				{
 					cwd: workDir,
 					env: {
-						...process.env,
-						NODE_ENV: "test",
-						FUSION_BASE_URL: `http://127.0.0.1:${server.port}`,
-						FUSION_CLIENT_KEY: "test-key",
-						FUSION_CODE_CONFIG_DIR: configDir,
+						PATH: process.env.PATH,
+						FUSION_MLX_BASE_URL: `http://127.0.0.1:${server.port}`,
+						FUSION_AUTH_TOKEN: "test-key",
+						FUSION_MODEL: "test-model",
+						FUSION_MLX_MODEL: "test-model",
 						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 						FUSION_CODE_SHELL_PREFIX: `${wrapper} -c`,
+						FUSION_CODE_DIAGNOSTICS_FILE: diagnosticsPath,
 						BASH_DEFAULT_TIMEOUT_MS: "1000",
 						DISABLE_AUTOUPDATER: "1",
 						DISABLE_TELEMETRY: "1",
-						FUSION_MLX_DISABLED: "1",
 						FUSION_CODE_MAX_CONSECUTIVE_TOOL_ERRORS: "999",
 					},
 					stdout: outputFd,
-					stderr: outputFd,
+					stderr: stderrFd,
 				},
 			);
 			killTimer = setTimeout(() => proc.kill(), 30_000);
@@ -660,13 +862,13 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			expect(result.usage.input_tokens).toBeGreaterThan(0);
 			expect(result.usage.output_tokens).toBeGreaterThan(0);
 			expect(Object.keys(result.modelUsage)).toContain("test-model");
-			expect(toolRequests, stdout).toBe(7);
+			expect(toolRequests, stdout).toBe(4);
 			const hostPids = readFileSync(wrapperLog, "utf8")
 				.trim()
 				.split("\n")
 				.filter(Boolean)
 				.map(Number);
-			expect(hostPids.length).toBe(7);
+			expect(hostPids.length, stdout).toBe(4);
 			await Bun.sleep(500);
 			for (const pid of hostPids) {
 				const check = spawnSync("kill", ["-0", String(pid)]);
@@ -675,6 +877,9 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 			for (const line of lines) {
 				expect(() => JSON.parse(line), line).not.toThrow();
 			}
+			const diagnostics = readFileSync(diagnosticsPath, "utf8");
+			expect(diagnostics).toContain("shutdown_process_exit_requested");
+			expect(readFileSync(stderrPath, "utf8")).toContain("SessionEnd hook");
 		} finally {
 			if (killTimer !== undefined) clearTimeout(killTimer);
 			if (proc?.exitCode === null) proc.kill();

@@ -113,6 +113,179 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertEqual(context.n_input_tokens, 12)
         self.assertEqual(context.n_output_tokens, 4)
 
+    def test_engine_env_enables_per_trial_shutdown_diagnostics(self):
+        module = self.load_agent_module()
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {
+            "FUSION_CODE_TB2_ENGINE_KEY": "test-key",
+        }, clear=True):
+            agent = module.FusionCodeExternal()
+            agent.logs_dir = Path(temp)
+            env = agent._engine_env(Path(temp) / "fc-exec", Path(temp))
+        self.assertEqual(env["FUSION_CODE_DIAGNOSTICS_FILE"], str(Path(temp) / "fusion-code-diagnostics.jsonl"))
+
+    def test_adapter_logs_process_wait_completion_and_timeout(self):
+        module = self.load_agent_module()
+
+        async def fake_exec(binary, *args, **kwargs):
+            script = (
+                "import json, sys, time; sys.stdin.buffer.read(); "
+                "print(json.dumps({'type': 'result', 'subtype': 'error_max_duration', "
+                "'is_error': True, 'num_turns': 1, 'duration_ms': 1, "
+                "'usage': {'input_tokens': 12, 'output_tokens': 4}}), flush=True); "
+                "time.sleep(35); sys.exit(1)"
+            )
+            return await real_exec(
+                sys.executable, "-I", "-c", script,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=kwargs["stdout"],
+                stderr=kwargs["stderr"],
+            )
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "FUSION_CODE_TB2_MAX_DURATION_S": "1",
+                "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "2",
+                "BENCH_STOPLOSS_POLL_S": "0.1",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", new=unittest.mock.AsyncMock()):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                with self.assertLogs("fusion_code_agent_external", level="INFO") as captured:
+                    asyncio.run(agent.run("instruction", object(), FakeContext()))
+        logs = "\n".join(captured.output)
+        self.assertIn("waiting for host process exit", logs)
+        self.assertIn("host process timeout elapsed", logs)
+        self.assertIn("host process kill requested", logs)
+        self.assertIn("host process wait completed", logs)
+        self.assertIn("adapter_elapsed_s=", logs)
+
+    def test_process_exit_interrupts_default_stoploss_poll_delay(self):
+        module = self.load_agent_module()
+
+        class ExitedProcess:
+            pid = 12345
+            returncode = 0
+            stdin = None
+
+            async def communicate(self, input=None):
+                return None
+
+            async def wait(self):
+                return self.returncode
+
+        async def fake_exec(binary, *args, **kwargs):
+            return ExitedProcess()
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "FUSION_CODE_TB2_MAX_DURATION_S": "1",
+                "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "2",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_populate_usage", return_value=None):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                started = time.monotonic()
+                asyncio.run(agent.run("instruction", object(), FakeContext()))
+                elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 1)
+
+    def test_adapter_uses_process_exit_when_stdin_communication_stays_pending(self):
+        module = self.load_agent_module()
+
+        class ExitedProcess:
+            pid = 12345
+            returncode = 1
+
+            def __init__(self):
+                self.communication_cancelled = False
+                self.stdin_closed = False
+                self.kill_called = False
+                self.stdin = self
+
+            def write(self, data):
+                return None
+
+            def close(self):
+                self.stdin_closed = True
+
+            async def communicate(self, input=None):
+                try:
+                    await asyncio.Future()
+                except asyncio.CancelledError:
+                    self.communication_cancelled = True
+                    raise
+
+            async def wait(self):
+                return self.returncode
+
+            def kill(self):
+                self.kill_called = True
+
+        process = ExitedProcess()
+
+        async def fake_exec(binary, *args, **kwargs):
+            return process
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "FUSION_CODE_TB2_MAX_DURATION_S": "1",
+                "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "2",
+                "BENCH_STOPLOSS_POLL_S": "0.1",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_populate_usage", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", new=unittest.mock.AsyncMock()):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                context = FakeContext()
+                started = time.monotonic()
+                asyncio.run(agent.run("instruction", object(), context))
+                elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 1)
+        self.assertEqual(context.metadata["process_exit_code"], 1)
+        self.assertFalse(context.metadata["timed_out"])
+        self.assertTrue(process.stdin_closed)
+        self.assertTrue(process.communication_cancelled)
+        self.assertFalse(process.kill_called)
+
     def test_outer_timeout_allows_terminal_result_after_cli_startup(self):
         module = self.load_agent_module()
         captured = {}
@@ -390,6 +563,57 @@ class Tb2AdapterTest(unittest.TestCase):
             _, environment = quality_bar.command_for(subset, "tb2-a20", Path("/tmp/quality-test"), "test-model")
         self.assertEqual(environment["TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR"], mirrors["TB2_VERIFIER_UV_PYTHON_INSTALL_MIRROR"])
         self.assertEqual(environment["TB2_VERIFIER_UV_DEFAULT_INDEX"], mirrors["TB2_VERIFIER_UV_DEFAULT_INDEX"])
+    def test_cleanup_bounds_total_wait_and_kills_timed_out_docker_clients(self):
+        module = self.load_agent_module()
+        children = []
+        exits = []
+
+        async def fake_exec(binary, *args, **kwargs):
+            child = await real_exec(
+                sys.executable, "-I", "-c",
+                "import time; time.sleep(30)",
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            children.append(child)
+            if len(children) == 1:
+                return child
+
+            async def communicate(input=None):
+                child.kill()
+                await child.wait()
+                exits.append(child.returncode)
+                return b"", b""
+
+            child.communicate = communicate
+            return child
+
+        module.FusionCodeExternal.CLEANUP_RECORD_TIMEOUT_S = 0.2
+        module.FusionCodeExternal.CLEANUP_TOTAL_TIMEOUT_S = 1
+        with tempfile.TemporaryDirectory() as temp, \
+                patch("asyncio.create_subprocess_exec", side_effect=fake_exec):
+            shell_dir = Path(temp)
+            (shell_dir / "exec-processes").write_text("101:201\n102:202\n")
+            agent = module.FusionCodeExternal()
+            started = time.monotonic()
+            with self.assertLogs("fusion_code_agent_external", level="INFO") as captured:
+                asyncio.run(agent._cleanup_exec_processes("container", shell_dir))
+            elapsed = time.monotonic() - started
+        logs = "\n".join(captured.output)
+        self.assertLess(elapsed, 1.5, logs)
+        self.assertEqual(len(children), 2, logs)
+        for child in children:
+            self.assertIsNotNone(child.returncode, "timed-out Docker CLI child was not reaped")
+            self.assertLess(child.returncode, 0, "Docker CLI child was not killed")
+        self.assertEqual(exits, [-9], logs)
+        self.assertIn("container shell cleanup started: records=2", logs)
+        self.assertIn("container shell cleanup record started: record_index=1", logs)
+        self.assertIn("container shell cleanup timeout: record_index=1", logs)
+        self.assertIn("container shell cleanup process killed: record_index=1", logs)
+        self.assertIn("container shell cleanup record completed: record_index=2", logs)
+        self.assertIn("container shell cleanup completed: records=2", logs)
+
     @unittest.skipUnless(shutil.which("docker"), "Docker is unavailable")
     def test_exec_wrapper_preserves_inner_exit_code_and_forwards_stdout(self):
         module = self.load_agent_module()

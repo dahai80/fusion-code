@@ -834,6 +834,7 @@ export async function runHeadless(
 			: null;
 
 	headlessProfilerCheckpoint("before_runHeadlessStreaming");
+	logForDiagnosticsNoPII("info", "headless_output_iteration_started");
 	for await (const message of runHeadlessStreaming(
 		structuredIO,
 		appState.mcp.clients,
@@ -855,7 +856,15 @@ export async function runHeadless(
 				await structuredIO.write(transformed);
 			}
 		} else if (options.outputFormat === "stream-json" && options.verbose) {
+			if (message.type === "result") {
+				logForDiagnosticsNoPII("info", "headless_result_write_started", {
+					subtype: message.subtype,
+				});
+			}
 			await structuredIO.write(message);
+			if (message.type === "result") {
+				logForDiagnosticsNoPII("info", "headless_result_write_completed");
+			}
 		}
 		// Should not be getting control messages or stream events in non-stream mode.
 		// Also filter out streamlined types since they're only produced by the transformer.
@@ -886,6 +895,7 @@ export async function runHeadless(
 			lastMessage = message as SDKMessage;
 		}
 	}
+	logForDiagnosticsNoPII("info", "headless_output_iteration_completed");
 
 	switch (options.outputFormat) {
 		case "json":
@@ -956,6 +966,7 @@ export async function runHeadless(
 		await extractMemoriesModule?.drainPendingExtraction();
 	}
 
+	logForDiagnosticsNoPII("info", "headless_shutdown_requested");
 	gracefulShutdownSync(
 		lastMessage?.type === "result" && lastMessage?.is_error ? 1 : 0,
 	);
@@ -2201,6 +2212,11 @@ function runHeadlessStreaming(
 										message.subtype === "error_max_turns")
 								) {
 									terminalResultEmitted = true;
+									logForDiagnosticsNoPII(
+										"info",
+										"headless_terminal_result_received",
+										{ subtype: message.subtype },
+									);
 									abortController?.abort(message.subtype);
 								}
 								// Flush pending SDK events so they appear before result on the stream.
@@ -2221,6 +2237,10 @@ function runHeadlessStreaming(
 									heldBackResult = message;
 								} else {
 									heldBackResult = null;
+									logForDiagnosticsNoPII(
+										"info",
+										"headless_terminal_result_enqueued",
+									);
 									output.enqueue(message);
 								}
 							} else {
@@ -2425,9 +2445,11 @@ function runHeadlessStreaming(
 			return;
 		} finally {
 			runPhase = "finally_flush";
+			logForDiagnosticsNoPII("info", "headless_final_flush_started");
 			// Flush pending internal events before going idle
 			await structuredIO.flushInternalEvents();
 			runPhase = "finally_post_flush";
+			logForDiagnosticsNoPII("info", "headless_final_flush_completed");
 			if (!isShuttingDown()) {
 				notifySessionStateChanged("idle");
 				// Drain so the idle session_state_changed SDK event (plus any
@@ -2610,6 +2632,7 @@ function runHeadlessStreaming(
 
 		if (inputClosed) {
 			if (terminalResultEmitted) {
+				logForDiagnosticsNoPII("info", "headless_output_close_requested");
 				output.done();
 				return;
 			}
