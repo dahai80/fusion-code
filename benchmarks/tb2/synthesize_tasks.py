@@ -250,7 +250,7 @@ def main() -> None:
                 built.add(str(dst))
                 ctx = dst / "environment"
                 proc = subprocess.run(
-                    ["docker", "build", "-q", "-f", "Dockerfile.fcfault", ".", str(ctx)],
+                    ["docker", "build", "-q", "-f", "Dockerfile.fcfault", str(ctx)],
                     capture_output=True, text=True,
                 )
                 status = "ok" if proc.returncode == 0 else f"FAIL {proc.stderr.strip()[-200:]}"
