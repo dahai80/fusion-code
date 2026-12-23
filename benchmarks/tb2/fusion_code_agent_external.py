@@ -171,6 +171,11 @@ class FusionCodeExternal(BaseAgent):
         if os.environ.get("BENCH_REPL_MODE") == "1":
             env["FUSION_CODE_REPL"] = "1"
             logger.info("script-mode arm: FUSION_CODE_REPL=1 (issue #450 measurement)")
+            # Persistent vm context (#470): intermediate results survive
+            # across REPL calls — part of the Code Mode value proposition.
+            if os.environ.get("FUSION_CODE_REPL_PERSIST") == "1":
+                env["FUSION_CODE_REPL_PERSIST"] = "1"
+                logger.info("script-mode arm: FUSION_CODE_REPL_PERSIST=1")
         return env
 
     def _mirror_dir(self) -> Path:
