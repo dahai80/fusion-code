@@ -189,6 +189,7 @@ print(json.dumps([
         --agent fusion_code_agent_external:FusionCodeExternal \
         --mounts "$MOUNTS" --n-concurrent 1 \
         --jobs-dir "$A20_OUTPUT" \
+        --timeout-multiplier 2 \
         --verifier-timeout-multiplier 2; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
