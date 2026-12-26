@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.108
-updated: 2026-12-23
+version: 0.8.109
+updated: 2026-12-26
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,16 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.109 - 2026-12-26
+
+### Fixed
+
+- TB2 failure-contract miner landed: deterministic TraceGym-style mining of retry-loop / recurring-test / no-verify-before-end contracts from recorded traces, with gate-A practicability audit and task synthesis (PR #578)
+
+### Test
+
+- End-to-end regression pin for the MLX intercepted-stream usage contract (#580): a terminal usage chunk on the internal chat/completions SSE must surface as `message_delta` usage through the intercepted `/v1/messages` path; the zero-usage degraded case is documented. Root cause of the transcript `output_tokens: 0` symptom is upstream (fusion-gateway#956) (PR #582)
 
 ## 0.8.108 - 2026-12-23
 
