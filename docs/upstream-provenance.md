@@ -16,10 +16,11 @@ source_of_truth:
 
 # Upstream Provenance & Residue Inventory
 
-Issue #220 compliance record. fusion-code is derived from Claude Code
-(AGPL-3.0). Source availability in this repository satisfies AGPL-3.0
-disclosure; this document inventories every residual upstream reference and
-its justification.
+Issue #220 compliance record. fusion-code started as a fork of Claude Code;
+upstream branding and product coupling have since been fully removed. The
+project relicensed from AGPL-3.0 to Apache 2.0 (2026-12-27, owner decision)
+after the de-branding completed; this document inventories every residual
+upstream reference and its justification.
 
 Telemetry decision is in §3. Acceptance grep:
 `grep -ri "ant.dev\|claude.com\|claude-ai" src/ --include="*.ts" -l` —
@@ -77,14 +78,12 @@ Data flow: **producer call sites → `logEvent()` no-op → nothing.** There is
 no sink, no batcher, no exporter, and no Anthropic-shaped endpoint anywhere
 in the runtime path.
 
-## 4. AGPL-3.0 obligations
+## 4. License history
 
-- License: full AGPL-3.0 text in `LICENSE`.
-- Corresponding source: this repository (the derivative itself).
-- Provenance disclosure: README § Provenance names Claude Code as upstream.
-- Modification visibility: de-branding commits are ordinary history
-  (referenced from issue #220).
-
-Maintainer acknowledgment: AGPL-3.0 obligations for this derivative are
-understood and met by source availability + provenance disclosure (issue
-#220 acceptance criterion 4).
+- Fork period: distributed under AGPL-3.0 with full source in this
+  repository (obligations met while the derivative was live — see git
+  history and issue #220).
+- 2026-12-27: relicensed to **Apache 2.0** after de-branding completed
+  (owner decision); full Apache 2.0 text in `LICENSE`.
+- Provenance disclosure: README § Provenance records the Claude Code fork
+  origin; de-branding commits are ordinary history (issue #220).

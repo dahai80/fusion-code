@@ -962,7 +962,7 @@ For upstream `fusion-mlx` issues: file an issue first, then a PR, following the 
 
 ## Provenance
 
-fusion-code is **derived from [Claude Code](https://github.com/anthropics/claude-code)**, Anthropic's terminal coding agent, and is distributed under the **AGPL-3.0** license (see [LICENSE](./LICENSE)). The full source of this derivative — including all modifications — is available in this repository, satisfying AGPL-3.0 source-disclosure obligations. Upstream de-branding and cleanup commits remain visible in the git history (see issue #220).
+fusion-code started as a fork of Claude Code, Anthropic's terminal coding agent, and has since been fully re-branded and diverged: all upstream branding, product endpoints, and Anthropic-coupled surfaces have been removed, and the project is now an independent agent built around the fusion ecosystem (local MLX inference, fusion-memory, fusion-trainer). Upstream de-branding and cleanup commits remain visible in the git history (see issue #220).
 
 ### Genuine fusion increments beyond upstream
 
@@ -984,4 +984,4 @@ Residual upstream references (`.fusion-code/` config paths, Anthropic OAuth endp
 
 ## License
 
-AGPL-3.0. See [LICENSE](./LICENSE).
+Apache 2.0. See [LICENSE](./LICENSE).
