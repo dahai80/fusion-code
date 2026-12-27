@@ -484,7 +484,7 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
         exit_code = metadata.get("process_exit_code")
         if not isinstance(exit_code, int) or isinstance(exit_code, bool):
             raise ValueError(f"{task_id}: process exit code required")
-        bounded_outcome = outcome["subtype"] in ("error_max_turns", "error_max_duration")
+        bounded_outcome = outcome["subtype"] in ("error_max_turns", "error_max_duration", "error_tool_error_loop")
         if outcome["is_error"] and bounded_outcome and row["reward"] == 1.0:
             raise ValueError(f"{task_id}: headless execution failed: {outcome['subtype']}; verifier success contradicts bounded outcome")
         if exit_code != 0 and not timed_out and not bounded_outcome:
@@ -503,6 +503,8 @@ def collect_tb2(source_dir: Path, subset: dict, model: str, revision: str, start
             provenance = "turn-budget-exhausted"
         elif outcome["subtype"] == "error_max_duration" or timed_out:
             provenance = "generation-timeout"
+        elif outcome["subtype"] == "error_tool_error_loop":
+            provenance = "tool-error-loop"
         else:
             provenance = exception or "none"
         if provenance == "none" and row["reward"] != 1.0:
