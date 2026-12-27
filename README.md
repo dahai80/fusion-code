@@ -19,6 +19,8 @@ source_of_truth:
 <p align="center">
   <b>A terminal-native AI coding agent — local-first, zero telemetry, one binary.</b><br>
   Deep local MLX integration. Cloud backends optional. No callbacks home.
+  <b>Keywords:</b> open-source local-first AI coding agent, Claude Code alternative, terminal CLI, macOS, MLX, vLLM, agentic coding, private codebases, zero cloud.
+
 </p>
 
 <p align="center">
