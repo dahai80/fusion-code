@@ -1,8 +1,8 @@
-// #220: upstream claude.com product URL removed — points to this repo.
+// #220: upstream the agent.com product URL removed — points to this repo.
 export const PRODUCT_URL = "https://github.com/dahai80/fusion-code";
 
 // Fusion-Code Remote session URLs
-// #220: upstream claude.ai / internal staging domains deleted — remote sessions only exist in
+// #220: upstream the web app / internal staging domains deleted — remote sessions only exist in
 // the upstream internal deployment and fusion builds never reach it; base URL points to this repo.
 export const FUSION_AI_BASE_URL = PRODUCT_URL;
 export const FUSION_AI_LOCAL_BASE_URL = "http://localhost:4000";
@@ -39,7 +39,7 @@ export function getFusionAiBaseUrl(
  *
  * The cse_→session_ translation is a temporary shim gated by
  * fusion_bridge_repl_v2_cse_shim_enabled (see isCseShimEnabled). Worker
- * endpoints (/v1/code/sessions/{id}/worker/*) want `cse_*` but the claude.ai
+ * endpoints (/v1/code/sessions/{id}/worker/*) want `cse_*` but the the web app
  * frontend currently routes on `session_*` (compat/convert.go:27 validates
  * TagSession). Same UUID body, different tag prefix. Once the server tags by
  * environment_kind and the frontend accepts `cse_*` directly, flip the gate

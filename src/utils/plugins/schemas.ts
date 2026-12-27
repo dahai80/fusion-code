@@ -7,7 +7,7 @@ import { lazySchema } from "../lazySchema.js";
  * First-layer defense against official marketplace impersonation.
  *
  * This validation blocks direct impersonation attempts like "anthropic-official",
- * "claude-marketplace", etc. Indirect variations (e.g., "my-claude-marketplace")
+ * "fusion-marketplace", etc. Indirect variations (e.g., "my-fusion-marketplace")
  * are not blocked intentionally to avoid false positives on legitimate names.
  * Source org verification provides additional protection at registration/install time.
  */
@@ -21,9 +21,9 @@ import { lazySchema } from "../lazySchema.js";
 export const ALLOWED_OFFICIAL_MARKETPLACE_NAMES = new Set([
 	"fusion-plugins-official",
 	"fusion-code-marketplace",
-	"claude-code-marketplace",
-	"claude-code-plugins",
-	"claude-plugins-official",
+	"the agent-code-marketplace",
+	"the agent-code-plugins",
+	"fusion-plugins-official",
 	"anthropic-marketplace",
 	"anthropic-plugins",
 	"agent-skills",
@@ -64,18 +64,18 @@ export function isMarketplaceAutoUpdate(
 }
 
 /**
- * Pattern to detect names that impersonate official Anthropic/Claude marketplaces.
+ * Pattern to detect names that impersonate official Anthropic/plugin marketplaces.
  *
  * Matches names containing variations like:
  * - "official" combined with the org name (e.g., "official-fusion-plugins")
  * - org name combined with "official" (e.g., "fusion-official")
- * - Names starting with "anthropic" or "claude" followed by official-sounding terms
- *   like "marketplace", "plugins" (e.g., "anthropic-marketplace-new", "claude-plugins-v2")
+ * - Names starting with "anthropic" or "the agent" followed by official-sounding terms
+ *   like "marketplace", "plugins" (e.g., "anthropic-marketplace-new", "the agent-plugins-v2")
  *
  * The pattern is case-insensitive.
  */
 export const BLOCKED_OFFICIAL_NAME_PATTERN =
-	/(?:official[^a-z0-9]*(anthropic|claude)|(?:anthropic|claude)[^a-z0-9]*official|^(?:anthropic|claude)[^a-z0-9]*(marketplace|plugins|official))/i;
+	/(?:official[^a-z0-9]*(anthropic|the agent)|(?:anthropic|the agent)[^a-z0-9]*official|^(?:anthropic|the agent)[^a-z0-9]*(marketplace|plugins|official))/i;
 
 /**
  * Pattern to detect non-ASCII characters that could be used for homograph attacks.
@@ -85,7 +85,7 @@ export const BLOCKED_OFFICIAL_NAME_PATTERN =
 const NON_ASCII_PATTERN = /[^\u0020-\u007E]/;
 
 /**
- * Check if a marketplace name impersonates an official Anthropic/Claude marketplace.
+ * Check if a marketplace name impersonates an official Anthropic/plugin marketplace.
  *
  * @param name - The marketplace name to check
  * @returns true if the name is blocked (impersonates official), false if allowed
@@ -1191,7 +1191,7 @@ export const PluginSourceSchema = lazySchema(() =>
 					.string()
 					.min(1)
 					.describe(
-						'Subdirectory within the repo containing the plugin (e.g., "tools/claude-plugin"). ' +
+						'Subdirectory within the repo containing the plugin (e.g., "tools/fusion-plugin"). ' +
 							"Cloned sparsely using partial clone (--filter=tree:0) to minimize bandwidth for monorepos.",
 					),
 				ref: z
@@ -1681,7 +1681,7 @@ export const InstalledPluginsFileSchema = lazySchema(() =>
  *
  * Example entry:
  * {
- *   "source": { "source": "github", "repo": "anthropic/claude-plugins" },
+ *   "source": { "source": "github", "repo": "anthropic/the agent-plugins" },
  *   "installLocation": "/home/user/.fusion-code/plugins/cached/marketplaces/anthropic-tools",
  *   "lastUpdated": "2024-01-15T10:30:00Z"
  * }

@@ -72,17 +72,17 @@ import { clearToolSchemaCache } from "./toolSchemaCache.js";
 const DEFAULT_API_KEY_HELPER_TTL = 5 * 60 * 1000;
 
 /**
- * CCR and Claude Desktop spawn the CLI with OAuth and should never fall back
+ * CCR and Fusion-Code Desktop spawn the CLI with OAuth and should never fall back
  * to the user's ~/.fusion-code/settings.json API-key config (apiKeyHelper,
  * env.FUSION_CLIENT_KEY, env.FUSION_AUTH_TOKEN). Those settings exist for
  * the user's terminal CLI, not managed sessions. Without this guard, a user
- * who runs `claude` in their terminal with an API key sees every CCD session
+ * who runs `the agent` in their terminal with an API key sees every CCD session
  * also use that key — and fail if it's stale/wrong-org.
  */
 function isManagedOAuthContext(): boolean {
 	return (
 		isEnvTruthy(process.env.FUSION_CODE_REMOTE) ||
-		process.env.FUSION_CODE_ENTRYPOINT === "claude-desktop"
+		process.env.FUSION_CODE_ENTRYPOINT === "fusion-desktop"
 	);
 }
 
@@ -259,7 +259,7 @@ export function getAnthropicApiKeyWithSource(
 		? undefined
 		: process.env.FUSION_CLIENT_KEY;
 
-	// Always check for direct environment variable when the user ran claude --print.
+	// Always check for direct environment variable when the user ran the agent --print.
 	// This is useful for CI, etc.
 	if (preferThirdPartyAuthentication() && apiKeyEnv) {
 		return {
@@ -1319,7 +1319,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
 	warning?: string;
 } {
 	if (!shouldUseFusionAIAuth(tokens.scopes)) {
-		logEvent("fusion_oauth_tokens_not_claude_ai", {});
+		logEvent("fusion_oauth_tokens_not_cloud", {});
 		return { success: true };
 	}
 
@@ -1484,7 +1484,7 @@ async function _invalidateOAuthCacheIfDiskChanged(): Promise<void> {
 	}
 }
 
-// In-flight dedup: when N claude.ai proxy connectors hit 401 with the same
+// In-flight dedup: when N cloud proxy connectors hit 401 with the same
 // token simultaneously (common at startup — #20930), only one should clear
 // caches and re-read the keychain. Without this, each call's clearOAuthTokenCache()
 // nukes readInFlight in macOsKeychainStorage and triggers a fresh spawn —
@@ -1603,7 +1603,7 @@ export function hasProfileScope(): boolean {
 
 export function is1PApiCustomer(): boolean {
 	// 1P API customers are users who are NOT:
-	// 1. Claude.ai subscribers (Max, Pro, Enterprise, Team)
+	// 1. the cloud subscribers (Max, Pro, Enterprise, Team)
 	// 2. Vertex AI users
 	// 3. AWS Bedrock users
 	// 4. Foundry users
@@ -1613,7 +1613,7 @@ export function is1PApiCustomer(): boolean {
 		return false;
 	}
 
-	// Exclude Claude.ai subscribers
+	// Exclude the cloud subscribers
 	if (isFusionAISubscriber()) {
 		return false;
 	}
@@ -1632,13 +1632,13 @@ export function getOauthAccountInfo(): AccountInfo | undefined {
 
 /**
  * Checks if overage/extra usage provisioning is allowed for this organization.
- * This mirrors the logic in apps/claude-ai `useIsOverageProvisioningAllowed` hook as closely as possible.
+ * This mirrors the logic in the web app `useIsOverageProvisioningAllowed` hook as closely as possible.
  */
 export function isOverageProvisioningAllowed(): boolean {
 	const accountInfo = getOauthAccountInfo();
 	const billingType = accountInfo?.billingType;
 
-	// Must be a Claude subscriber with a supported subscription type
+	// Must be a Fusion-Code subscriber with a supported subscription type
 	if (!isFusionAISubscriber() || !billingType) {
 		return false;
 	}
@@ -1725,15 +1725,15 @@ export function getSubscriptionName(): string {
 
 	switch (subscriptionType) {
 		case "enterprise":
-			return "Claude Enterprise";
+			return "Fusion-Code Enterprise";
 		case "team":
-			return "Claude Team";
+			return "Fusion-Code Team";
 		case "max":
-			return "Claude Max";
+			return "Fusion-Code Max";
 		case "pro":
-			return "Claude Pro";
+			return "Fusion-Code Pro";
 		default:
-			return "Claude API";
+			return "Fusion-Code API";
 	}
 }
 
@@ -1966,7 +1966,7 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
 				`Unable to verify organization for the current authentication token.\n` +
 				`This machine requires organization ${requiredOrgUuid} but the profile could not be fetched.\n` +
 				`This may be a network error, or the token may lack the user:profile scope required for\n` +
-				`verification (tokens from 'claude setup-token' do not include this scope).\n` +
+				`verification (tokens from 'the agent setup-token' do not include this scope).\n` +
 				`Try again, or obtain a full-scope token via 'fusion-code auth login'.`,
 		};
 	}

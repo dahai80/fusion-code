@@ -27,7 +27,7 @@ export const McpbManifestServerSchema = z.strictObject({
 	mcp_config: McpbManifestMcpConfigSchema,
 });
 export const McpbManifestCompatibilitySchema = z.strictObject({
-	claude_desktop: z.string().optional(),
+	fusion_desktop: z.string().optional(),
 	platforms: z.array(z.enum(["darwin", "win32", "linux"])).optional(),
 	runtimes: z
 		.strictObject({

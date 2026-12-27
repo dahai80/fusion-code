@@ -41,7 +41,7 @@ export interface EnvironmentTask {
 }
 
 /**
- * Main entry point for `claude environment-runner`.
+ * Main entry point for `the agent environment-runner`.
  * Called from the CLI fast-path in cli.tsx.
  */
 export async function environmentRunnerMain(args: string[]): Promise<void> {

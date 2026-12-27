@@ -947,7 +947,7 @@ function isPathAllowed(
 
 	// 3.7. For write/create operations to paths OUTSIDE the working directory,
 	// check the sandbox write allowlist. When the sandbox is enabled, users
-	// have explicitly configured writable directories (e.g. /tmp/claude/) —
+	// have explicitly configured writable directories (e.g. /tmp/fusion/) —
 	// treat these as additional allowed write directories so redirects/Out-File/
 	// New-Item don't prompt unnecessarily. Paths IN the working directory are
 	// excluded: the sandbox allowlist always seeds '.' (cwd), which would
@@ -1596,7 +1596,7 @@ function checkPathConstraintsForStatement(
 	// STALE getCwd() snapshot. Example attack (finding #3):
 	//   Set-Location ./.fusion-code; Set-Content ./settings.json '...'
 	// Validator sees ./settings.json → /project/settings.json (not a config file).
-	// Runtime writes /project/.fusion-code/settings.json (Claude's permission config).
+	// Runtime writes /project/.fusion-code/settings.json (Fusion-Code's permission config).
 	//
 	// ALTERNATIVE APPROACH (rejected): simulate cwd through the statement chain
 	// — after `Set-Location ./.fusion-code`, validate subsequent statements with

@@ -34,7 +34,7 @@ describe("#222 mlx tool tier — numeric size parse", () => {
 		});
 
 		it("returns null for unparseable ids", () => {
-			expect(parseModelSizeB("claude-sonnet-5")).toBeNull();
+			expect(parseModelSizeB("sonnet-5")).toBeNull();
 			expect(parseModelSizeB("gpt-4o")).toBeNull();
 			expect(parseModelSizeB("")).toBeNull();
 		});

@@ -324,7 +324,7 @@ export function MCPSettings(t0) {
 					$[43] !== t11 ||
 					$[44] !== viewState.server
 				) {
-					// MCPRemoteServerMenu removed with the claude.ai connectors stack.
+					// MCPRemoteServerMenu removed with the the web app connectors stack.
 					t12 = null;
 					$[40] = onComplete;
 					$[41] = serverTools_0.length;

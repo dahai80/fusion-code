@@ -594,7 +594,7 @@ const HISTORY_STUB = {
 	maybeLoadOlder: (_: ScrollBoxHandle) => {},
 };
 // Window after a user-initiated scroll during which type-into-empty does NOT
-// repin to bottom. Josh Rosen's workflow: Claude emits long output → scroll
+// repin to bottom. Josh Rosen's workflow: Fusion-Code emits long output → scroll
 // up to read the start → start typing → before this fix, snapped to bottom.
 // an internal upstream discussion reference
 const RECENT_SCROLL_REPIN_WINDOW_MS = 3000;
@@ -1131,7 +1131,7 @@ export function REPL({
 	} | null>(null);
 
 	// Track local JSX commands separately so tools can't overwrite them.
-	// This enables "immediate" commands (like /btw) to persist while Claude is processing.
+	// This enables "immediate" commands (like /btw) to persist while Fusion-Code is processing.
 	const localJSXCommandRef = useRef<{
 		jsx: React.ReactNode | null;
 		shouldHidePromptInput: boolean;
@@ -1228,7 +1228,7 @@ export function REPL({
 	// here because onQueryImpl reads them (background session description,
 	// haiku title extraction gate).
 
-	// Prevent macOS from sleeping while Claude is working
+	// Prevent macOS from sleeping while Fusion-Code is working
 	useEffect(() => {
 		if (isLoading && !isWaitingForApproval && !isShowingLocalJSXCommand) {
 			startPreventSleep();
@@ -1236,7 +1236,7 @@ export function REPL({
 		}
 	}, [isLoading, isWaitingForApproval, isShowingLocalJSXCommand]);
 
-	// Push status to the PID file for `claude ps`. Fire-and-forget; ps falls
+	// Push status to the PID file for `fusion-code ps`. Fire-and-forget; ps falls
 	// back to transcript-tail derivation when this is missing/stale.
 	useEffect(() => {
 		if (feature("BG_SESSIONS")) {
@@ -1943,7 +1943,7 @@ export function REPL({
 	const loadedNestedMemoryPathsRef = useRef(new Set<string>());
 
 	// Helper to restore read file state from messages (used for resume flows)
-	// This allows Claude to edit files that were read in previous sessions
+	// This allows Fusion-Code to edit files that were read in previous sessions
 	const restoreReadFileState = useCallback(
 		(messages: MessageType[], cwd: string) => {
 			restoreReadFileStateImpl(messages, cwd, {
@@ -2491,7 +2491,7 @@ export function REPL({
 				}
 			}
 
-			// Mark onboarding as complete when any user message is sent to Claude
+			// Mark onboarding as complete when any user message is sent to Fusion-Code
 			void maybeMarkProjectOnboardingComplete();
 
 			// audit 1.1.1: haiku title extraction moved out to haikuTitleExtraction.ts (PURE-ROUTING SUB-BLOCK).
@@ -2982,7 +2982,7 @@ export function REPL({
 			}
 
 			// Handle immediate commands - these bypass the queue and execute right away
-			// even while Claude is processing. Commands opt-in via `immediate: true`.
+			// even while Fusion-Code is processing. Commands opt-in via `immediate: true`.
 			// Commands triggered via keybindings are always treated as immediate.
 			if (!speculationAccept && input.trim().startsWith("/")) {
 				// Expand [Pasted text #N] refs so immediate commands (e.g. /btw) receive
@@ -3341,7 +3341,7 @@ export function REPL({
 		],
 	);
 
-	// Handlers for auto-run /issue or /good-claude (defined after onSubmit) — commands removed, cloud-only
+	// Handlers for auto-run /issue or /good-the agent (defined after onSubmit) — commands removed, cloud-only
 	const handleAutoRunIssue = useCallback(() => {
 		const command = autoRunIssueReason
 			? getAutoRunCommand(autoRunIssueReason)
@@ -3470,7 +3470,7 @@ export function REPL({
 	useLogMessages(messages, messages.length === initialMessages?.length);
 
 	// REPL Bridge: replicate user/assistant messages to the bridge session
-	// for remote access via claude.ai. No-op in external builds or when not enabled.
+	// for remote access via the web app. No-op in external builds or when not enabled.
 	const { sendBridgeResult } = useReplBridge(
 		messages,
 		setMessages,
@@ -3567,7 +3567,7 @@ export function REPL({
 		}
 	}, [submitCount]);
 
-	// Show notification when Claude is done responding and user is idle
+	// Show notification when Fusion-Code is done responding and user is idle
 	// audit 1.1.1 slice #54: effect body moved out to idleNotificationEffect.ts (PURE-ROUTING SUB-BLOCK).
 	// 6 deps (isLoading/toolJSX/submitCount/lastQueryCompletionTime/terminal + focusedInputDialogRef ref) passed via ctx, helper returns the cleanup fn or undefined, byte-equivalent behavior.
 	useEffect(

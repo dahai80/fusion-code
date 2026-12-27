@@ -10,7 +10,7 @@
 // This client replicates all of it via the seam layer (postMessages + direct
 // fetch), bypassing @anthropic-ai/sdk.
 //
-// claude.ts / client.ts (api) now hold an LlmClient and call
+// the agent core / client.ts (api) now hold an LlmClient and call
 // streamMessages()/createMessage() etc.
 // firstParty+fusionMlx are constructed by createSeamClient;
 // bedrock/vertex/foundry/openai throw in client.ts, directing users to
@@ -35,7 +35,7 @@ import { classifyError, LlmRequestError } from "./errors.js";
 import { postMessages } from "./httpClient.js";
 import { resolveSeamEndpoint, streamViaSeam } from "./seam.js";
 
-// Minimal subset of the non-streaming response (fields claude.ts actually
+// Minimal subset of the non-streaming response (fields the agent core actually
 // reads). No SDK type dependency, structurally compatible with BetaMessage.
 export type BetaMessageLike = {
 	id: string;
@@ -139,11 +139,11 @@ export function createSeamClient(
 	};
 	return {
 		async *streamMessages(params, opts) {
-			// Delegate to the existing seam stream (claude.ts main streaming
+			// Delegate to the existing seam stream (the agent core main streaming
 			// path).
 			// streamViaSeam returns { stream, requestId, response }; only the
 			// stream part is forwarded here, requestId/response are consumed by
-			// claude.ts when it calls streamViaSeam directly.
+			// the agent core when it calls streamViaSeam directly.
 			// P1.3: streaming LLM span is instrumented centrally in
 			// streamViaSeam (single choke point).
 			const seam = await streamViaSeam(

@@ -81,7 +81,7 @@ export const DANGEROUS_DIRECTORIES = [
 /**
  * Normalizes a path for case-insensitive comparison.
  * This prevents bypassing security checks using mixed-case paths on case-insensitive
- * filesystems (macOS/Windows) like `.cLauDe/Settings.locaL.json`.
+ * filesystems (macOS/Windows) like `.fusion/Settings.locaL.json`.
  *
  * We always normalize to lowercase regardless of platform for consistent security.
  * @param path The path to normalize
@@ -203,7 +203,7 @@ export function isFusionSettingsPath(filePath: string): boolean {
 	const expandedPath = expandPath(filePath);
 
 	// Normalize for case-insensitive comparison to prevent bypassing security
-	// with paths like .cLauDe/Settings.locaL.json
+	// with paths like .fusion/Settings.locaL.json
 	const normalizedPath = normalizeCaseForComparison(expandedPath);
 
 	// Use platform separator so endsWith checks work on both Unix (/) and Windows (\)
@@ -293,7 +293,7 @@ function isProjectDirPath(absolutePath: string): boolean {
 
 /**
  * Checks if the scratchpad directory feature is enabled.
- * The scratchpad is a per-session directory for Claude to write temporary files.
+ * The scratchpad is a per-session directory for the agent to write temporary files.
  * Controlled by the fusion_scratch Statsig gate.
  */
 export function isScratchpadEnabled(): boolean {
@@ -316,7 +316,7 @@ export function getFusionTempDirName(): string {
 }
 
 /**
- * Returns the Claude temp directory path with symlinks resolved.
+ * Returns the agent temp directory path with symlinks resolved.
  * Uses TMPDIR env var if set, otherwise:
  * - On Unix: /tmp/fusion-{uid}/ (resolved to /private/tmp/fusion-{uid}/ on macOS)
  * - On Windows: {tmpdir}/fusion/ (e.g., C:\Users\{user}\AppData\Local\Temp\fusione\)
@@ -372,7 +372,7 @@ export const getBundledSkillsRoot = memoize(
 
 /**
  * Returns the project temp directory path with trailing separator.
- * Path format: /tmp/claude-{uid}/{sanitized-cwd}/
+ * Path format: /tmp/fusion-{uid}/{sanitized-cwd}/
  */
 export function getProjectTempDir(): string {
 	return join(getFusionTempDir(), sanitizePath(getOriginalCwd())) + sep;
@@ -380,7 +380,7 @@ export function getProjectTempDir(): string {
 
 /**
  * Returns the scratchpad directory path for the current session.
- * Path format: /tmp/claude-{uid}/{sanitized-cwd}/{sessionId}/scratchpad/
+ * Path format: /tmp/fusion-{uid}/{sanitized-cwd}/{sessionId}/scratchpad/
  */
 export function getScratchpadDir(): string {
 	return join(getProjectTempDir(), getSessionId(), "scratchpad");
@@ -415,7 +415,7 @@ function isScratchpadPath(absolutePath: string): boolean {
 	const scratchpadDir = getScratchpadDir();
 	// SECURITY: Normalize the path to resolve .. segments before checking
 	// This prevents path traversal bypasses like:
-	//   echo "malicious" > /tmp/claude-0/proj/session/scratchpad/../../../etc/passwd
+	//   echo "malicious" > /tmp/fusion-0/proj/session/scratchpad/../../../etc/passwd
 	// Without normalization, the path would pass the startsWith check but write to /etc/passwd
 	const normalizedPath = normalize(absolutePath);
 	return (
@@ -455,7 +455,7 @@ function isDangerousFilePathToAutoEdit(path: string): boolean {
 				continue;
 			}
 
-			// Special case: .fusion-code/worktrees/ is a structural path (where Claude stores
+			// Special case: .fusion-code/worktrees/ is a structural path (where the agent stores
 			// git worktrees), not a user-created dangerous directory. Skip the .fusion-code
 			// segment when it's followed by 'worktrees'. Any nested .fusion-code directories
 			// within the worktree (not followed by 'worktrees') are still blocked.
@@ -493,7 +493,7 @@ function isDangerousFilePathToAutoEdit(path: string): boolean {
  * Detects suspicious Windows path patterns that could bypass security checks.
  * These patterns include:
  * - NTFS Alternate Data Streams (e.g., file.txt::$DATA or file.txt:stream)
- * - 8.3 short names (e.g., GIT~1, CLAUDE~1, SETTIN~1.JSON)
+ * - 8.3 short names (e.g., GIT~1, FUSION~1, SETTIN~1.JSON)
  * - Long path prefixes (e.g., \\?\C:\..., \\.\C:\..., //?/C:/..., //./C:/...)
  * - Trailing dots and spaces (e.g., .git., .fusion-code , .bashrc...)
  * - DOS device names (e.g., .git.CON, settings.json.PRN, .bashrc.AUX)
@@ -554,7 +554,7 @@ function hasSuspiciousWindowsPathPattern(path: string): boolean {
 
 	// Check for 8.3 short names
 	// Look for '~' followed by a digit
-	// Examples: GIT~1, CLAUDE~1, SETTIN~1.JSON, BASHRC~1
+	// Examples: GIT~1, FUSION~1, SETTIN~1.JSON, BASHRC~1
 	if (/~\d/.test(path)) {
 		return true;
 	}
@@ -609,7 +609,7 @@ function hasSuspiciousWindowsPathPattern(path: string): boolean {
  *
  * This function performs comprehensive safety checks including:
  * - Suspicious Windows path patterns (NTFS streams, 8.3 names, long path prefixes, etc.)
- * - Claude config files (.fusion-code/settings.json, .fusion-code/commands/, .fusion-code/agents/)
+ * - agent config files (.fusion-code/settings.json, .fusion-code/commands/, .fusion-code/agents/)
  * - MCP CLI state files (managed internally by Fusion-Code)
  * - Dangerous files (.bashrc, .gitconfig, .git/, .vscode/, .idea/, etc.)
  *
@@ -634,18 +634,18 @@ export function checkPathSafetyForAutoEdit(
 		if (hasSuspiciousWindowsPathPattern(pathToCheck)) {
 			return {
 				safe: false,
-				message: `Claude requested permissions to write to ${path}, which contains a suspicious Windows path pattern that requires manual approval.`,
+				message: `Fusion-Code requested permissions to write to ${path}, which contains a suspicious Windows path pattern that requires manual approval.`,
 				classifierApprovable: false,
 			};
 		}
 	}
 
-	// Check for Claude config files on all paths
+	// Check for agent config files on all paths
 	for (const pathToCheck of pathsToCheck) {
 		if (isFusionConfigFilePath(pathToCheck)) {
 			return {
 				safe: false,
-				message: `Claude requested permissions to write to ${path}, but you haven't granted it yet.`,
+				message: `Fusion-Code requested permissions to write to ${path}, but you haven't granted it yet.`,
 				classifierApprovable: true,
 			};
 		}
@@ -656,7 +656,7 @@ export function checkPathSafetyForAutoEdit(
 		if (isDangerousFilePathToAutoEdit(pathToCheck)) {
 			return {
 				safe: false,
-				message: `Claude requested permissions to edit ${path} which is a sensitive file.`,
+				message: `Fusion-Code requested permissions to edit ${path} which is a sensitive file.`,
 				classifierApprovable: true,
 			};
 		}
@@ -723,7 +723,7 @@ export function pathInWorkingPath(path: string, workingPath: string): boolean {
 		.replace(/^\/private\/tmp(\/|$)/, "/tmp$1");
 
 	// Normalize case for case-insensitive comparison to prevent bypassing security
-	// checks on case-insensitive filesystems (macOS/Windows) like .cLauDe/CoMmAnDs
+	// checks on case-insensitive filesystems (macOS/Windows) like .fusion/CoMmAnDs
 	const caseNormalizedPath = normalizeCaseForComparison(normalizedPath);
 	const caseNormalizedWorkingPath = normalizeCaseForComparison(
 		normalizedWorkingPath,
@@ -1056,7 +1056,7 @@ export function checkReadPermissionForTool(
 		if (pathToCheck.startsWith("\\\\") || pathToCheck.startsWith("//")) {
 			return {
 				behavior: "ask",
-				message: `Claude requested permissions to read from ${path}, which appears to be a UNC path that could access network resources.`,
+				message: `Fusion-Code requested permissions to read from ${path}, which appears to be a UNC path that could access network resources.`,
 				decisionReason: {
 					type: "other",
 					reason: "UNC path detected (defense-in-depth check)",
@@ -1070,7 +1070,7 @@ export function checkReadPermissionForTool(
 		if (hasSuspiciousWindowsPathPattern(pathToCheck)) {
 			return {
 				behavior: "ask",
-				message: `Claude requested permissions to read from ${path}, which contains a suspicious Windows path pattern that requires manual approval.`,
+				message: `Fusion-Code requested permissions to read from ${path}, which contains a suspicious Windows path pattern that requires manual approval.`,
 				decisionReason: {
 					type: "other",
 					reason:
@@ -1114,7 +1114,7 @@ export function checkReadPermissionForTool(
 		if (askRule) {
 			return {
 				behavior: "ask",
-				message: `Claude requested permissions to read from ${path}, but you haven't granted it yet.`,
+				message: `Fusion-Code requested permissions to read from ${path}, but you haven't granted it yet.`,
 				decisionReason: {
 					type: "rule",
 					rule: askRule,
@@ -1181,7 +1181,7 @@ export function checkReadPermissionForTool(
 	// At this point, isInWorkingDir is false (from step #6), so path is outside working directories
 	return {
 		behavior: "ask",
-		message: `Claude requested permissions to read from ${path}, but you haven't granted it yet.`,
+		message: `Fusion-Code requested permissions to read from ${path}, but you haven't granted it yet.`,
 		suggestions: generateSuggestions(
 			path,
 			"read",
@@ -1261,7 +1261,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 	// write-allow conversion), that rule would be found first and its source check
 	// below would fail. Scope the search to session-only rules so the dialog's
 	// "allow the assistant to edit its own settings for this session" option actually works.
-	const claudeFolderAllowRule = matchingRuleForInput(
+	const fusionFolderAllowRule = matchingRuleForInput(
 		path,
 		{
 			...toolPermissionContext,
@@ -1272,7 +1272,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 		"edit",
 		"allow",
 	);
-	if (claudeFolderAllowRule) {
+	if (fusionFolderAllowRule) {
 		// Check if this rule is scoped under .fusion-code/ (project or global).
 		// Accepts both the broad patterns ('/.fusion-code/**', '~/.fusion-code/**') and
 		// narrowed ones like '/.fusion-code/skills/my-skill/**' so users can grant
@@ -1280,7 +1280,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 		// or hooks/. The rule already matched the path via matchingRuleForInput;
 		// this is an additional scope check. Reject '..' to prevent a rule like
 		// '/.fusion-code/../**' from leaking this bypass outside .fusion-code/.
-		const ruleContent = claudeFolderAllowRule.ruleValue.ruleContent;
+		const ruleContent = fusionFolderAllowRule.ruleValue.ruleContent;
 		if (
 			ruleContent &&
 			(ruleContent.startsWith(FUSION_FOLDER_PERMISSION_PATTERN.slice(0, -2)) ||
@@ -1295,13 +1295,13 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 				updatedInput: input,
 				decisionReason: {
 					type: "rule",
-					rule: claudeFolderAllowRule,
+					rule: fusionFolderAllowRule,
 				},
 			};
 		}
 	}
 
-	// 1.7. Check comprehensive safety validations (Windows patterns, Claude config, dangerous files)
+	// 1.7. Check comprehensive safety validations (Windows patterns, Fusion-Code config, dangerous files)
 	// This MUST come before checking allow rules to prevent users from accidentally granting
 	// permission to edit protected files
 	const safetyCheck = checkPathSafetyForAutoEdit(path, pathsToCheck);
@@ -1355,7 +1355,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 		if (askRule) {
 			return {
 				behavior: "ask",
-				message: `Claude requested permissions to write to ${path}, but you haven't granted it yet.`,
+				message: `Fusion-Code requested permissions to write to ${path}, but you haven't granted it yet.`,
 				decisionReason: {
 					type: "rule",
 					rule: askRule,
@@ -1402,7 +1402,7 @@ export function checkWritePermissionForTool<Input extends AnyObject>(
 	// 5. Default to asking for permission
 	return {
 		behavior: "ask",
-		message: `Claude requested permissions to write to ${path}, but you haven't granted it yet.`,
+		message: `Fusion-Code requested permissions to write to ${path}, but you haven't granted it yet.`,
 		suggestions: generateSuggestions(
 			path,
 			"write",
@@ -1532,7 +1532,7 @@ export function checkEditableInternalPath(
 			const jobsRootForms = getPathsForPermissionCheck(jobsRoot).map(normalize);
 			// Hijack guard: every resolved form of the job dir must sit under
 			// some resolved form of the jobs root. Resolving both sides handles
-			// the case where ~/.fusion-code is a symlink (e.g. to /data/claude-config).
+			// the case where ~/.fusion-code is a symlink (e.g. to /data/the agent-config).
 			const isUnderJobsRoot = jobDirForms.every((jd) =>
 				jobsRootForms.some((jr) => jd.startsWith(jr + sep)),
 			);
@@ -1588,7 +1588,7 @@ export function checkEditableInternalPath(
 	}
 
 	// .fusion-code/launch.json — desktop preview config (dev server command + port).
-	// The desktop's preview_start MCP tool instructs Claude to create/update
+	// The desktop's preview_start MCP tool instructs Fusion-Code to create/update
 	// this file as part of the preview workflow. Without this carve-out the
 	// .fusion-code/ DANGEROUS_DIRECTORIES check prompts for it, which in SDK mode
 	// cascades: user clicks "Always allow" → setMode:acceptEdits suggestion
@@ -1694,7 +1694,7 @@ export function checkReadableInternalPath(
 		};
 	}
 
-	// Project temp directory (/tmp/claude/{sanitized-cwd}/)
+	// Project temp directory (/tmp/fusion/{sanitized-cwd}/)
 	// Intentionally allows reading files from all sessions in this project, not just the current session.
 	// This enables cross-session file access within the same project's temp space.
 	const projectTempDir = getProjectTempDir();

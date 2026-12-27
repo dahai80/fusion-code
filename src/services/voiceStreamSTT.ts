@@ -98,7 +98,7 @@ type VoiceStreamMessage =
 
 export function isVoiceStreamAvailable(): boolean {
 	// voice_stream uses the same OAuth as Fusion-Code — available when the
-	// user is authenticated with Anthropic (Claude.ai subscriber or has
+	// user is authenticated with Anthropic (the cloud subscriber or has
 	// valid OAuth tokens).
 	if (!isAnthropicAuthEnabled()) {
 		return false;

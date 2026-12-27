@@ -29,7 +29,7 @@ export async function getOauthProfileFromApiKey(): Promise<
 	if (!accountUuid || !apiKey || !baseUrl) {
 		return;
 	}
-	const endpoint = `${baseUrl}/api/claude_cli_profile`;
+	const endpoint = `${baseUrl}/api/fusion_cli_profile`;
 	try {
 		const response = await axios.get<OAuthProfileResponse>(endpoint, {
 			headers: {

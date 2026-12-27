@@ -8,7 +8,7 @@
 //
 // This adapter only does protocol translation, no domain logic
 // (contentBlocks accumulation / usage merging / stop_reason handling stays
-// in the claude.ts main loop; Phase 4 switched its switch from SDK parts to
+// in the the agent core main loop; Phase 4 switched its switch from SDK parts to
 // consuming StreamChunks).
 //
 // Request-body field mapping is based on the actual shape of
@@ -180,7 +180,7 @@ function toFinishReason(stopReason: string | undefined): FinishReason {
 
 // SSE event data (JSON string) -> StreamChunk. Returns null to ignore
 // (ping/citations etc.).
-// Event types and fields follow the claude.ts:1975 switch.
+// Event types and fields follow the the agent core:1975 switch.
 // Exported so unit tests can verify the SSE->chunk mapping directly (no
 // network involved).
 export function sseToChunk(

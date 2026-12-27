@@ -5,7 +5,7 @@ export const WEB_SEARCH_TOOL_NAME = "WebSearch";
 export function getWebSearchPrompt(): string {
 	const currentMonthYear = getLocalMonthYear();
 	return `
-- Allows Claude to search the web and use the results to inform responses
+- Allows Fusion-Code to search the web and use the results to inform responses
 - Provides up-to-date information for current events and recent data
 - Returns search result information formatted as search result blocks, including links as markdown hyperlinks
 - Use this tool for accessing information beyond the model's knowledge cutoff

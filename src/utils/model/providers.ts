@@ -153,13 +153,13 @@ export function isFirstPartyAnthropicBaseUrl(): boolean {
 }
 
 const FALLBACK_CHAIN: Record<string, string> = {
-	"claude-opus-4-8": "claude-sonnet-5",
-	"claude-opus-4-7": "claude-sonnet-5",
-	"claude-opus-4-6": "claude-sonnet-5",
-	"claude-sonnet-5": "claude-haiku-4-5-20251001",
-	"claude-sonnet-4-7": "claude-haiku-4-5-20251001",
-	"claude-sonnet-4-6": "claude-haiku-4-5-20251001",
-	"claude-sonnet-4-5": "claude-haiku-4-5-20251001",
+	"opus-4-8": "sonnet-5",
+	"opus-4-7": "sonnet-5",
+	"opus-4-6": "sonnet-5",
+	"sonnet-5": "haiku-4-5-20251001",
+	"sonnet-4-7": "haiku-4-5-20251001",
+	"sonnet-4-6": "haiku-4-5-20251001",
+	"sonnet-4-5": "haiku-4-5-20251001",
 };
 
 export function getDefaultFallbackModel(

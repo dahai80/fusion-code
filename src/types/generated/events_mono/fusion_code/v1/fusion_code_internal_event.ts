@@ -17,7 +17,7 @@ export interface GitHubActionsMetadata {
 
 /**
  * EnvironmentMetadata contains environment and runtime information
- * See claude-cli-internal/src/services/statsig.ts for the source of these fields
+ * See fusion-cli-internal/src/services/statsig.ts for the source of these fields
  */
 export interface EnvironmentMetadata {
 	platform?: string | undefined;
@@ -61,7 +61,7 @@ export interface EnvironmentMetadata {
 }
 
 /**
- * SlackContext contains context fields present on every Claude-in-Slack (CIS) event.
+ * SlackContext contains context fields present on every Slack (CIS) event.
  * Event-specific fields (errorType, durationMs, httpStatus, etc.) go in
  * FusionCodeInternalEvent.additional_metadata as JSON.
  */
@@ -74,7 +74,7 @@ export interface SlackContext {
 
 /**
  * FusionCodeInternalEvent represents events logged from Fusion-Code via Statsig
- * This schema matches the structure in claude-cli-internal/src/services/statsig.ts
+ * This schema matches the structure in fusion-cli-internal/src/services/statsig.ts
  * Source table: proj-product-data-nhme.raw_statsig_internal_tools.events
  */
 export interface FusionCodeInternalEvent {
@@ -121,7 +121,7 @@ export interface FusionCodeInternalEvent {
 	agent_id?: string | undefined;
 	parent_session_id?: string | undefined;
 	agent_type?: string | undefined;
-	/** Claude-in-Slack context (only present for cis_* events) */
+	/** Slack context (only present for cis_* events) */
 	slack?: SlackContext | undefined;
 	team_name?: string | undefined;
 	skill_name?: string | undefined;

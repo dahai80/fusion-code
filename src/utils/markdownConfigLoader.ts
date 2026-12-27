@@ -25,7 +25,7 @@ import {
 import { getManagedFilePath } from "./settings/managedPath.js";
 import { isRestrictedToPluginOnly } from "./settings/pluginOnlyPolicy.js";
 
-// Claude configuration directory names
+// Fusion-Code configuration directory names
 export const FUSION_CONFIG_DIRECTORIES = [
 	"commands",
 	"agents",
@@ -250,7 +250,7 @@ export function getProjectDirsUpToHome(
 			break;
 		}
 
-		const claudeSubdir = join(current, ".fusion-code", subdir);
+		const fusionSubdir = join(current, ".fusion-code", subdir);
 		// Filter to existing dirs. This is a perf filter (avoids spawning
 		// ripgrep on non-existent dirs downstream) and the worktree fallback
 		// in loadMarkdownFilesForSubdir relies on it. statSync + explicit error
@@ -258,8 +258,8 @@ export function getProjectDirsUpToHome(
 		// than silently swallowing them. Downstream loadMarkdownFiles handles
 		// the TOCTOU window (dir disappearing before read) gracefully.
 		try {
-			statSync(claudeSubdir);
-			dirs.push(claudeSubdir);
+			statSync(fusionSubdir);
+			dirs.push(fusionSubdir);
 		} catch (e: unknown) {
 			if (!isFsInaccessible(e)) throw e;
 		}
@@ -327,9 +327,9 @@ export const loadMarkdownFilesForSubdir = memoize(
 				(dir) => normalizePathForComparison(dir) === worktreeSubdir,
 			);
 			if (!worktreeHasSubdir) {
-				const mainClaudeSubdir = join(canonicalRoot, ".fusion-code", subdir);
-				if (!projectDirs.includes(mainClaudeSubdir)) {
-					projectDirs.push(mainClaudeSubdir);
+				const mainFusionSubdir = join(canonicalRoot, ".fusion-code", subdir);
+				if (!projectDirs.includes(mainFusionSubdir)) {
+					projectDirs.push(mainFusionSubdir);
 				}
 			}
 		}

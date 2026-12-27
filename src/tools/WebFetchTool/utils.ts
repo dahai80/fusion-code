@@ -28,7 +28,7 @@ class DomainBlockedError extends Error {
 class DomainCheckFailedError extends Error {
 	constructor(domain: string) {
 		super(
-			`Unable to verify if domain ${domain} is safe to fetch. This may be due to network restrictions or enterprise security policies blocking claude.ai.`,
+			`Unable to verify if domain ${domain} is safe to fetch. This may be due to network restrictions or enterprise security policies blocking the cloud endpoint.`,
 		);
 		this.name = "DomainCheckFailedError";
 	}
@@ -469,7 +469,7 @@ export async function getURLMarkdownContent(
 	(response as { data: unknown }).data = null;
 	const contentType = String(response.headers["content-type"] ?? ""); // log: coerce AxiosHeaderValue to string
 
-	// Binary content: save raw bytes to disk with a proper extension so Claude
+	// Binary content: save raw bytes to disk with a proper extension so Fusion-Code
 	// can inspect the file later. We still fall through to the utf-8 decode +
 	// Haiku path below — for PDFs in particular the decoded string has enough
 	// ASCII structure (/Title, text streams) that Haiku can summarize it, and

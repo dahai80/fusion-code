@@ -142,7 +142,7 @@ export function CancelRequestHandler(props: CancelRequestHandlerProps): null {
 		};
 
 		// Priority 1: If there's an active task running, cancel it first
-		// This takes precedence over queue management so users can always interrupt Claude
+		// This takes precedence over queue management so users can always interrupt Fusion-Code
 		if (abortSignal !== undefined && !abortSignal.aborted) {
 			logEvent("fusion_cancel", cancelProps);
 			setToolUseConfirmQueue(() => []);
@@ -156,7 +156,7 @@ export function CancelRequestHandler(props: CancelRequestHandlerProps): null {
 			return;
 		}
 
-		// Priority 2: Pop queue when Claude is idle (no running task to cancel)
+		// Priority 2: Pop queue when Fusion-Code is idle (no running task to cancel)
 		if (hasCommandsInQueue()) {
 			if (popCommandFromQueue) {
 				popCommandFromQueue();

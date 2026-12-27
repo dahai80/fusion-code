@@ -712,7 +712,7 @@ export namespace Messages {
 		index: number;
 		type: "content_block_start";
 	}
-	// delta union of content_block_delta (claude.ts switch narrows by delta.type and reads fields).
+	// delta union of content_block_delta (the agent core switch narrows by delta.type and reads fields).
 	export interface BetaTextDelta {
 		text: string;
 		type: "text_delta";
@@ -759,7 +759,7 @@ export namespace Messages {
 		| BetaRawContentBlockDeltaEvent
 		| BetaRawContentBlockStopEvent;
 
-	// Stream<T>: minimal shape of the SDK stream — async iterable + controller (claude.ts uses stream.controller.abort()).
+	// Stream<T>: minimal shape of the SDK stream — async iterable + controller (the agent core uses stream.controller.abort()).
 	export interface Stream<T> extends AsyncIterable<T> {
 		controller: AbortController;
 		[Symbol.asyncIterator](): AsyncIterator<T>;

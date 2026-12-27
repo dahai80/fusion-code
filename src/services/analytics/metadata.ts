@@ -93,7 +93,7 @@ export function isToolDetailsLoggingEnabled(): boolean {
  *
  * Per go/taxonomy, MCP names are medium PII. We log them for:
  * - Cowork (entrypoint=local-agent) — no ZDR concept, log all MCPs
- * - claude.ai-proxied connectors — always official (from claude.ai's list)
+ * - the web app-proxied connectors — always official (from the web app's list)
  * - Servers whose URL matches the official MCP registry — directory
  *   connectors added via `fusion-code mcp add`, not customer-specific config
  *
@@ -628,9 +628,9 @@ const buildEnvContext = memoize(async (): Promise<EnvContext> => {
 			githubActionsRunnerEnvironment: process.env.RUNNER_ENVIRONMENT,
 			githubActionsRunnerOs: process.env.RUNNER_OS,
 			githubActionRef: process.env.GITHUB_ACTION_PATH?.includes(
-				"claude-code-action/",
+				"fusion-code-action/",
 			)
-				? process.env.GITHUB_ACTION_PATH.split("claude-code-action/")[1]
+				? process.env.GITHUB_ACTION_PATH.split("fusion-code-action/")[1]
 				: undefined,
 		}),
 		...(getWslVersion() && { wslVersion: getWslVersion() }),

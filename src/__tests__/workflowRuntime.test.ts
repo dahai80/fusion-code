@@ -272,19 +272,19 @@ describe("evaluateScript", () => {
 // injectable delayFn (同步收集 startMs 序列) 验证错峰顺序, 无 fake-timer。
 
 describe("item 25B: workflowStaggerMs env 解析", () => {
-	const origFusion = process.env.FUSION_WORKFLOW_PREFIX_STAGGER_MS;
-	const origClaude = process.env.FUSION_CODE_WORKFLOW_PREFIX_STAGGER_MS;
+	const origStagger = process.env.FUSION_WORKFLOW_PREFIX_STAGGER_MS;
+	const origStaggerCode = process.env.FUSION_CODE_WORKFLOW_PREFIX_STAGGER_MS;
 
 	afterEach(() => {
-		if (origFusion === undefined) {
+		if (origStagger === undefined) {
 			delete process.env.FUSION_WORKFLOW_PREFIX_STAGGER_MS;
 		} else {
-			process.env.FUSION_WORKFLOW_PREFIX_STAGGER_MS = origFusion;
+			process.env.FUSION_WORKFLOW_PREFIX_STAGGER_MS = origStagger;
 		}
-		if (origClaude === undefined) {
+		if (origStaggerCode === undefined) {
 			delete process.env.FUSION_CODE_WORKFLOW_PREFIX_STAGGER_MS;
 		} else {
-			process.env.FUSION_CODE_WORKFLOW_PREFIX_STAGGER_MS = origClaude;
+			process.env.FUSION_CODE_WORKFLOW_PREFIX_STAGGER_MS = origStaggerCode;
 		}
 	});
 

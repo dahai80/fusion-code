@@ -159,7 +159,7 @@ function getServerUrl(config: McpServerConfig): string | null {
 }
 
 /**
- * CCR proxy URL path markers. In remote sessions, claude.ai connectors arrive
+ * CCR proxy URL path markers. In remote sessions, the web app connectors arrive
  * via --mcp-config with URLs rewritten to route through the CCR/session-ingress
  * SHTTP proxy. The original vendor URL is preserved in the mcp_url query param
  * so the proxy knows where to forward. See api-go/ccr/internal/ccrshared/
@@ -1013,10 +1013,10 @@ export function getMcpConfigByName(name: string): ScopedMcpServerConfig | null {
 }
 
 /**
- * Get Fusion-Code MCP configurations (excludes claude.ai servers from the
+ * Get Fusion-Code MCP configurations (excludes the web app servers from the
  * returned set — they're fetched separately and merged by callers).
  * This is fast: only local file reads; no awaited network calls on the
- * claude.ai connector fetch) is awaited only after loadAllPluginsCacheOnly() completes,
+ * the web app connector fetch) is awaited only after loadAllPluginsCacheOnly() completes,
  * so the two overlap rather than serialize.
  * @returns Fusion-Code server configurations with appropriate scopes
  */
@@ -1213,7 +1213,7 @@ export async function getFusionCodeMcpConfigs(
 }
 
 /**
- * Get all MCP configurations across all scopes, including claude.ai servers.
+ * Get all MCP configurations across all scopes, including the web app servers.
  * This may be slow due to network calls - use getFusionCodeMcpConfigs() for fast startup.
  * @returns All server configurations with appropriate scopes
  */
@@ -1221,7 +1221,7 @@ export async function getAllMcpConfigs(): Promise<{
 	servers: Record<string, ScopedMcpServerConfig>;
 	errors: PluginError[];
 }> {
-	// claude.ai MCP connectors removed with the cloud account stack — all
+	// the web app MCP connectors removed with the cloud account stack — all
 	// scopes are local (enterprise exclusive mode is handled inside
 	// getFusionCodeMcpConfigs). Kept as a separate entry point because
 	// callers want the slower full sweep (getAll* semantics).
@@ -1488,11 +1488,11 @@ export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
 	configs: Record<string, ScopedMcpServerConfig>,
 ): boolean {
 	// NOTE: While all SDK MCP servers should be safe from a security perspective, we are still discussing
-	// what the best way to do this is. In the meantime, we are limiting this to claude-vscode for now to
+	// what the best way to do this is. In the meantime, we are limiting this to fusion-vscode for now to
 	// unbreak the VSCode extension for certain enterprise customers who have enterprise MCP config enabled.
 	// an internal upstream discussion reference
 	return Object.values(configs).every(
-		(c) => c.type === "sdk" && c.name === "claude-vscode",
+		(c) => c.type === "sdk" && c.name === "fusion-vscode",
 	);
 }
 

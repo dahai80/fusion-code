@@ -1,6 +1,6 @@
 import { Box, Text } from "../../ink.js";
 
-// The /usage settings screen showed claude.ai subscription utilization
+// The /usage settings screen showed the web app subscription utilization
 // (fetched from the cloud usage API — src/services/api/usage.ts
 // fetchUtilization, now removed with the cloud account stack). Stub keeps
 // the Settings tab rendering with an explanatory note.

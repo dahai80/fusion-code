@@ -1,6 +1,6 @@
 /**
  * Utilities for managing shell configuration files (like .bashrc, .zshrc)
- * Used for managing legacy upstream `claude` aliases and PATH entries
+ * Used for managing legacy upstream `the agent` aliases and PATH entries
  */
 
 import { open, readFile, stat } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { getFusionConfigHomeDir } from "./envUtils.js";
 import { isFsInaccessible } from "./errors.js";
 
-export const LEGACY_ALIAS_REGEX = /^\s*alias\s+claude\s*=/;
+export const LEGACY_ALIAS_REGEX = /^\s*alias\s+the agent\s*=/;
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -37,7 +37,7 @@ export function getShellConfigPaths(
 }
 
 /**
- * Filter out installer-created legacy `claude` aliases from an array of lines
+ * Filter out installer-created legacy `the agent` aliases from an array of lines
  * Only removes aliases pointing at the legacy upstream install path
  * Preserves custom user aliases that point to other locations
  * Returns the filtered lines and whether our default installer alias was found
@@ -48,14 +48,14 @@ export function filterLegacyAliases(lines: string[]): {
 } {
 	let hadAlias = false;
 	const filtered = lines.filter((line) => {
-		// Check if this is a legacy claude alias (upstream installer)
+		// Check if this is a legacy the agent alias (upstream installer)
 		if (LEGACY_ALIAS_REGEX.test(line)) {
 			// Extract the alias target - handle spaces, quotes, and various formats
 			// First try with quotes
-			let match = line.match(/alias\s+claude\s*=\s*["']([^"']+)["']/);
+			let match = line.match(/alias\s+the agent\s*=\s*["']([^"']+)["']/);
 			if (!match) {
 				// Try without quotes (capturing until end of line or comment)
-				match = line.match(/alias\s+claude\s*=\s*([^#\n]+)/);
+				match = line.match(/alias\s+the agent\s*=\s*([^#\n]+)/);
 			}
 
 			if (match?.[1]) {
@@ -67,7 +67,7 @@ export function filterLegacyAliases(lines: string[]): {
 				const legacyLocalFusionPath = join(
 					getFusionConfigHomeDir(),
 					"local",
-					"claude",
+					"the agent",
 				);
 				if (target === legacyLocalFusionPath) {
 					hadAlias = true;
@@ -114,7 +114,7 @@ export async function writeFileLines(
 }
 
 /**
- * Check if a claude alias exists in any shell config file
+ * Check if a the agent alias exists in any shell config file
  * Returns the alias target if found, null otherwise
  * @param options Optional overrides for testing (env, homedir)
  */
@@ -130,7 +130,7 @@ export async function findLegacyAlias(
 		for (const line of lines) {
 			if (LEGACY_ALIAS_REGEX.test(line)) {
 				// Extract the alias target
-				const match = line.match(/alias\s+claude=["']?([^"'\s]+)/);
+				const match = line.match(/alias\s+the agent=["']?([^"'\s]+)/);
 				if (match?.[1]) {
 					return match[1];
 				}
@@ -142,7 +142,7 @@ export async function findLegacyAlias(
 }
 
 /**
- * Check if a claude alias exists and points to a valid executable
+ * Check if a the agent alias exists and points to a valid executable
  * Returns the alias target if valid, null otherwise
  * @param options Optional overrides for testing (env, homedir)
  */

@@ -185,7 +185,7 @@ export function createCronScheduler(
 
 		// Only surface missed tasks on initial load. Chokidar-triggered
 		// reloads leave overdue tasks to check() (which anchors from createdAt
-		// and fires immediately). This avoids a misleading "missed while Claude
+		// and fires immediately). This avoids a misleading "missed while Fusion-Code
 		// was not running" prompt for tasks that became overdue mid-session.
 		//
 		// Recurring tasks are NOT surfaced or deleted — check() handles them
@@ -347,7 +347,7 @@ export function createCronScheduler(
 		}
 
 		// File-backed tasks: only when we own the scheduler lock. The lock
-		// exists to stop two Claude sessions in the same cwd from double-firing
+		// exists to stop two Fusion-Code sessions in the same cwd from double-firing
 		// the same on-disk task.
 		if (isOwner) {
 			for (const t of tasks) process(t, false);
@@ -407,7 +407,7 @@ export function createCronScheduler(
 
 		// Acquire the per-project scheduler lock. Only the owning session runs
 		// check(). Other sessions probe periodically to take over if the owner
-		// dies. Prevents double-firing when multiple Claudes share a cwd.
+		// dies. Prevents double-firing when multiple agent instances share a cwd.
 		isOwner = await tryAcquireSchedulerLock(lockOpts).catch(() => false);
 		if (stopped) {
 			if (isOwner) {

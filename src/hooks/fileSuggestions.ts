@@ -447,7 +447,7 @@ function collectDirectoryNames(
 }
 
 /**
- * Gets additional files from Claude config directories
+ * Gets additional files from Fusion-Code config directories
  */
 async function getFusionConfigFiles(cwd: string): Promise<string[]> {
 	const markdownFileArrays = await Promise.all(

@@ -401,7 +401,7 @@ export async function setup(
 			process.env.FUSION_CODE_ENTRYPOINT !== "local-agent" &&
 			// Same for CCD (Fusion-Code in Desktop) — apps#29127 passes the flag
 			// unconditionally to unlock mid-session bypass switching
-			process.env.FUSION_CODE_ENTRYPOINT !== "claude-desktop"
+			process.env.FUSION_CODE_ENTRYPOINT !== "fusion-desktop"
 		) {
 			// Only await if permission mode is set to bypass
 			const [isDocker, hasInternet] = await Promise.all([

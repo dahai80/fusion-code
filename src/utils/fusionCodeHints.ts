@@ -2,7 +2,7 @@
  * Fusion-Code hints protocol.
  *
  * CLIs and SDKs running under Fusion-Code can emit a self-closing
- * `<claude-code-hint />` tag to stderr (merged into stdout by the shell
+ * `<fusion-code-hint />` tag to stderr (merged into stdout by the shell
  * tools). The harness scans tool output for these tags, strips them before
  * the output reaches the model, and surfaces an install prompt to the
  * user — no inference, no proactive execution.
@@ -12,7 +12,7 @@
  * at most one prompt per session, so there's no reason to accumulate.
  * React subscribes via useSyncExternalStore.
  *
- * See docs/claude-code-hints.md for the vendor-facing spec.
+ * See docs/fusion-code-hints.md for the vendor-facing spec.
  */
 
 import { logForDebugging } from "./debug.js";
@@ -50,10 +50,10 @@ const SUPPORTED_TYPES = new Set<string>(["plugin"]);
  * tag — is ignored. Leading and trailing whitespace on the line is
  * tolerated since some SDKs pad stderr.
  */
-// New protocol tag is <fusion-code-hint />; the legacy <claude-code-hint /> form
+// New protocol tag is <fusion-code-hint />; the legacy <fusion-code-hint /> form
 // is still accepted so third-party CLIs written against the upstream tag keep
 // working (they gate on FUSIONCODE=1 going forward).
-const HINT_TAG_RE = /^[ \t]*<(?:fusion-code|claude-code)-hint\s+([^>]*?)\s*\/>[ \t]*$/gm;
+const HINT_TAG_RE = /^[ \t]*<(?:fusion-code|the agent-code)-hint\s+([^>]*?)\s*\/>[ \t]*$/gm;
 
 /**
  * Attribute matcher. Accepts `key="value"` and `key=value` (terminated by

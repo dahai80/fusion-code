@@ -111,10 +111,10 @@ export function modelSupportsISP(model: string, ctx?: Ctx): boolean {
 		return true;
 	}
 	if (provider === "firstParty") {
-		return !canonical.includes("claude-3-");
+		return !/(opus|sonnet|haiku)-3(-|$)/.test(canonical);
 	}
 	return (
-		canonical.includes("claude-opus-4") || canonical.includes("claude-sonnet-4")
+		canonical.includes("opus-4") || canonical.includes("sonnet-4")
 	);
 }
 
@@ -134,12 +134,12 @@ export function modelSupportsContextManagement(
 		return true;
 	}
 	if (provider === "firstParty") {
-		return !canonical.includes("claude-3-");
+		return !/(opus|sonnet|haiku)-3(-|$)/.test(canonical);
 	}
 	return (
-		canonical.includes("claude-opus-4") ||
-		canonical.includes("claude-sonnet-4") ||
-		canonical.includes("claude-haiku-4")
+		canonical.includes("opus-4") ||
+		canonical.includes("sonnet-4") ||
+		canonical.includes("haiku-4")
 	);
 }
 
@@ -161,16 +161,16 @@ export function modelSupportsStructuredOutputs(
 		return false;
 	}
 	return (
-		canonical.includes("claude-sonnet-4-6") ||
-		canonical.includes("claude-sonnet-4-5") ||
-		canonical.includes("claude-opus-4-1") ||
-		canonical.includes("claude-opus-4-5") ||
-		canonical.includes("claude-opus-4-6") ||
-		canonical.includes("claude-haiku-4-5")
+		canonical.includes("sonnet-4-6") ||
+		canonical.includes("sonnet-4-5") ||
+		canonical.includes("opus-4-1") ||
+		canonical.includes("opus-4-5") ||
+		canonical.includes("opus-4-6") ||
+		canonical.includes("haiku-4-5")
 	);
 }
 
-// @[MODEL LAUNCH]: Add the new model if it supports auto mode (specifically PI probes) — ask in #proj-claude-code-safety-research.
+// @[MODEL LAUNCH]: Add the new model if it supports auto mode (specifically PI probes) — ask in #proj-the agent-code-safety-research.
 export function modelSupportsAutoMode(model: string): boolean {
 	if (feature("TRANSCRIPT_CLASSIFIER")) {
 		const m = getCanonicalName(model);
@@ -182,8 +182,8 @@ export function modelSupportsAutoMode(model: string): boolean {
 		}
 		// GrowthBook override: fusion_auto_mode_config.allowModels force-enables
 		// auto mode for listed models, bypassing the denylist/allowlist below.
-		// Exact model IDs (e.g. "claude-strudel-v6-p") match only that model;
-		// canonical names (e.g. "claude-strudel") match the whole family.
+		// Exact model IDs (e.g. "the agent-strudel-v6-p") match only that model;
+		// canonical names (e.g. "the agent-strudel") match the whole family.
 		const config = getFeatureValue_CACHED_MAY_BE_STALE<{
 			allowModels?: string[];
 		}>("fusion_auto_mode_config", {});
@@ -196,14 +196,14 @@ export function modelSupportsAutoMode(model: string): boolean {
 			return true;
 		}
 		if (process.env.USER_TYPE === "ant") {
-			// Denylist: block known-unsupported claude models, allow everything else (ant-internal models etc.)
-			if (m.includes("claude-3-")) return false;
-			// claude-*-4 not followed by -[6-9]: blocks bare -4, -4-YYYYMMDD, -4@, -4-0 thru -4-5
-			if (/claude-(opus|sonnet|haiku)-4(?!-[6-9])/.test(m)) return false;
+			// Denylist: block known-unsupported legacy models, allow everything else (internal models etc.)
+			if (/(opus|sonnet|haiku)-3(-|$)/.test(m)) return false;
+			// *-4 not followed by -[6-9]: blocks bare -4, -4-YYYYMMDD, -4@, -4-0 thru -4-5
+			if (/(opus|sonnet|haiku)-4(?!-[6-9])/.test(m)) return false;
 			return true;
 		}
 		// External allowlist (firstParty already checked above).
-		return /^claude-(opus|sonnet)-4-6/.test(m);
+		return /^(opus|sonnet)-4-6/.test(m);
 	}
 	// External builds without classifier: auto mode uses deterministic rules,
 	// so it's available for all models/providers (no PI probe needed)
@@ -212,7 +212,7 @@ export function modelSupportsAutoMode(model: string): boolean {
 
 /**
  * Get the correct tool search beta header for the current API provider.
- * - Claude API / Foundry: advanced-tool-use-2025-11-20
+ * - Fusion-Code API / Foundry: advanced-tool-use-2025-11-20
  * - Vertex AI / Bedrock: tool-search-tool-2025-10-19
  */
 export function getToolSearchBetaHeader(): string {
@@ -394,7 +394,7 @@ export function getMergedBetas(
 ): string[] {
 	const baseBetas = [...getModelBetas(model)];
 
-	// Agentic queries always need claude-code and cli-internal beta headers.
+	// Agentic queries always need the agent-code and cli-internal beta headers.
 	// For non-Haiku models these are already in baseBetas; for Haiku they're
 	// excluded by getAllModelBetas() since non-agentic Haiku calls don't need them.
 	if (options?.isAgenticQuery) {

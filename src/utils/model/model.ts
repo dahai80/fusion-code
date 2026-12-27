@@ -38,7 +38,7 @@ export type ModelSetting = ModelName | ModelAlias | null;
 export function getSmallFastModel(): ModelName {
 	// Fusion-MLX local mode: use the local model's fast model
 	if (isFusionMlxProvider()) {
-		return process.env.FUSION_MLX_MODEL || "claude-4.6-sonnet";
+		return process.env.FUSION_MLX_MODEL || "sonnet-4-6";
 	}
 	return process.env.FUSION_SMALL_FAST_MODEL || getDefaultHaikuModel();
 }
@@ -229,56 +229,56 @@ export function getDefaultMainLoopModel(): ModelName {
 // @[MODEL LAUNCH]: Add a canonical name mapping for the new model below.
 /**
  * Pure string-match that strips date/provider suffixes from a first-party model
- * name. Input must already be a 1P-format ID (e.g. 'claude-3-7-sonnet-20250219',
+ * name. Input must already be a 1P-format ID (e.g. 'sonnet-3-7-20250219',
  * 'us.anthropic.fusion-code-opus-4-6-v1:0'). Does not touch settings, so safe at
  * module top-level (see MODEL_COSTS in modelCost.ts).
  */
 export function firstPartyNameToCanonical(name: ModelName): ModelShortName {
 	name = name.toLowerCase();
-	// Special cases for Claude 4+ models to differentiate versions
+	// Special cases for Fusion-Code 4+ models to differentiate versions
 	// Order matters: check more specific versions first (4-5 before 4)
-	if (name.includes("claude-opus-4-6")) {
-		return "claude-opus-4-6";
+	if (name.includes("opus-4-6")) {
+		return "opus-4-6";
 	}
-	if (name.includes("claude-opus-4-5")) {
-		return "claude-opus-4-5";
+	if (name.includes("opus-4-5")) {
+		return "opus-4-5";
 	}
-	if (name.includes("claude-opus-4-1")) {
-		return "claude-opus-4-1";
+	if (name.includes("opus-4-1")) {
+		return "opus-4-1";
 	}
-	if (name.includes("claude-opus-4")) {
-		return "claude-opus-4";
+	if (name.includes("opus-4")) {
+		return "opus-4";
 	}
-	if (name.includes("claude-sonnet-4-6")) {
-		return "claude-sonnet-4-6";
+	if (name.includes("sonnet-4-6")) {
+		return "sonnet-4-6";
 	}
-	if (name.includes("claude-sonnet-4-5")) {
-		return "claude-sonnet-4-5";
+	if (name.includes("sonnet-4-5")) {
+		return "sonnet-4-5";
 	}
-	if (name.includes("claude-sonnet-4")) {
-		return "claude-sonnet-4";
+	if (name.includes("sonnet-4")) {
+		return "sonnet-4";
 	}
-	if (name.includes("claude-haiku-4-5")) {
-		return "claude-haiku-4-5";
+	if (name.includes("haiku-4-5")) {
+		return "haiku-4-5";
 	}
-	// Claude 3.x models use a different naming scheme (claude-3-{family})
-	if (name.includes("claude-3-7-sonnet")) {
-		return "claude-3-7-sonnet";
+	// Legacy 3.x models use a different naming scheme ({family}-3-x)
+	if (name.includes("sonnet-3-7")) {
+		return "sonnet-3-7";
 	}
-	if (name.includes("claude-3-5-sonnet")) {
-		return "claude-3-5-sonnet";
+	if (name.includes("sonnet-3-5")) {
+		return "sonnet-3-5";
 	}
-	if (name.includes("claude-3-5-haiku")) {
-		return "claude-3-5-haiku";
+	if (name.includes("haiku-3-5")) {
+		return "haiku-3-5";
 	}
-	if (name.includes("claude-3-opus")) {
-		return "claude-3-opus";
+	if (name.includes("opus-3")) {
+		return "opus-3";
 	}
-	if (name.includes("claude-3-sonnet")) {
-		return "claude-3-sonnet";
+	if (name.includes("sonnet-3")) {
+		return "sonnet-3";
 	}
-	if (name.includes("claude-3-haiku")) {
-		return "claude-3-haiku";
+	if (name.includes("haiku-3")) {
+		return "haiku-3";
 	}
 	// OpenAI GPT models
 	if (name.includes("gpt-5.4-mini")) {
@@ -290,7 +290,7 @@ export function firstPartyNameToCanonical(name: ModelName): ModelShortName {
 	if (name.includes("gpt-5.3-codex")) {
 		return "gpt-5.3-codex";
 	}
-	const match = name.match(/(claude-(\d+-\d+-)?\w+)/);
+	const match = name.match(/((?:opus|sonnet|haiku)-(\d+-\d+-)?[\w.]+)/);
 	if (match?.[1]) {
 		return match[1];
 	}
@@ -300,10 +300,10 @@ export function firstPartyNameToCanonical(name: ModelName): ModelShortName {
 
 /**
  * Maps a full model string to a shorter canonical version that's unified across 1P and 3P providers.
- * For example, 'claude-3-5-haiku-20241022' and 'us.anthropic.fusion-code-3-5-haiku-20241022-v1:0'
- * would both be mapped to 'claude-3-5-haiku'.
- * @param fullModelName The full model name (e.g., 'claude-3-5-haiku-20241022')
- * @returns The short name (e.g., 'claude-3-5-haiku') if found, or the original name if no mapping exists
+ * For example, 'haiku-3-5-20241022' and 'us.anthropic.fusion-code-3-5-haiku-20241022-v1:0'
+ * would both be mapped to 'haiku-3-5'.
+ * @param fullModelName The full model name (e.g., 'haiku-3-5-20241022')
+ * @returns The short name (e.g., 'haiku-3-5') if found, or the original name if no mapping exists
  */
 export function getCanonicalName(fullModelName: ModelName): ModelShortName {
 	// Resolve overridden model IDs (e.g. Bedrock ARNs) back to canonical names.
@@ -519,7 +519,7 @@ export function parseUserSpecifiedModel(
 	}
 
 	// Opus 4/4.1 are no longer available on the first-party API (same as
-	// Claude.ai) — silently remap to the current Opus default. The 'opus'
+	// the cloud) — silently remap to the current Opus default. The 'opus'
 	// alias already resolves to 4.6, so the only users on these explicit
 	// strings pinned them in settings/env/--model/SDK before 4.5 launched.
 	// 3P providers may not yet have 4.6 capacity, so pass through unchanged.
@@ -576,7 +576,7 @@ export function resolveSkillModelOverride(
 	if (has1mContext(skillModel) || !has1mContext(currentModel)) {
 		return skillModel;
 	}
-	// modelSupports1M matches on canonical IDs ('claude-opus-4-6', 'claude-sonnet-4');
+	// modelSupports1M matches on canonical IDs ('opus-4-6', 'sonnet-4');
 	// a bare 'opus' alias falls through getCanonicalName unmatched. Resolve first.
 	if (modelSupports1M(parseUserSpecifiedModel(skillModel))) {
 		return `${skillModel}[1m]`;
@@ -585,10 +585,10 @@ export function resolveSkillModelOverride(
 }
 
 const LEGACY_OPUS_FIRSTPARTY = [
-	"claude-opus-4-20250514",
-	"claude-opus-4-1-20250805",
-	"claude-opus-4-0",
-	"claude-opus-4-1",
+	"opus-4-20250514",
+	"opus-4-1-20250805",
+	"opus-4-0",
+	"opus-4-1",
 ];
 
 function isLegacyOpusFirstParty(model: string): boolean {
@@ -627,38 +627,38 @@ export function getMarketingNameForModel(modelId: string): string | undefined {
 	const has1m = modelId.toLowerCase().includes("[1m]");
 	const canonical = getCanonicalName(modelId);
 
-	if (canonical.includes("claude-opus-4-6")) {
+	if (canonical.includes("opus-4-6")) {
 		return has1m ? "Opus 4.6 (with 1M context)" : "Opus 4.6";
 	}
-	if (canonical.includes("claude-opus-4-5")) {
+	if (canonical.includes("opus-4-5")) {
 		return "Opus 4.5";
 	}
-	if (canonical.includes("claude-opus-4-1")) {
+	if (canonical.includes("opus-4-1")) {
 		return "Opus 4.1";
 	}
-	if (canonical.includes("claude-opus-4")) {
+	if (canonical.includes("opus-4")) {
 		return "Opus 4";
 	}
-	if (canonical.includes("claude-sonnet-4-6")) {
+	if (canonical.includes("sonnet-4-6")) {
 		return has1m ? "Sonnet 4.6 (with 1M context)" : "Sonnet 4.6";
 	}
-	if (canonical.includes("claude-sonnet-4-5")) {
+	if (canonical.includes("sonnet-4-5")) {
 		return has1m ? "Sonnet 4.5 (with 1M context)" : "Sonnet 4.5";
 	}
-	if (canonical.includes("claude-sonnet-4")) {
+	if (canonical.includes("sonnet-4")) {
 		return has1m ? "Sonnet 4 (with 1M context)" : "Sonnet 4";
 	}
-	if (canonical.includes("claude-3-7-sonnet")) {
-		return "Claude 3.7 Sonnet";
+	if (canonical.includes("sonnet-3-7")) {
+		return "Fusion-Code 3.7 Sonnet";
 	}
-	if (canonical.includes("claude-3-5-sonnet")) {
-		return "Claude 3.5 Sonnet";
+	if (canonical.includes("sonnet-3-5")) {
+		return "Fusion-Code 3.5 Sonnet";
 	}
-	if (canonical.includes("claude-haiku-4-5")) {
+	if (canonical.includes("haiku-4-5")) {
 		return "Haiku 4.5";
 	}
-	if (canonical.includes("claude-3-5-haiku")) {
-		return "Claude 3.5 Haiku";
+	if (canonical.includes("haiku-3-5")) {
+		return "Fusion-Code 3.5 Haiku";
 	}
 	// OpenAI Codex models
 	if (canonical.includes("gpt-5.4-mini")) {

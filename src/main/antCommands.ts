@@ -18,7 +18,7 @@ export function registerAntCommands(program: CommanderCommand): void {
 		if (maybeSessionId) return maybeSessionId;
 		return Number(value);
 	};
-	// claude log
+	// the agent log
 	program
 		.command("log")
 		.description("[ANT-ONLY] Manage conversation logs.")
@@ -32,7 +32,7 @@ export function registerAntCommands(program: CommanderCommand): void {
 			await logHandler(logId);
 		});
 
-	// claude error
+	// the agent error
 	program
 		.command("error")
 		.description(
@@ -48,7 +48,7 @@ export function registerAntCommands(program: CommanderCommand): void {
 			await errorHandler(number);
 		});
 
-	// claude export
+	// the agent export
 	program
 		.command("export")
 		.description("[ANT-ONLY] Export a conversation to a text file.")
@@ -62,10 +62,10 @@ export function registerAntCommands(program: CommanderCommand): void {
 			"after",
 			`
 Examples:
-  $ claude export 0 conversation.txt                Export conversation at log index 0
-  $ claude export <uuid> conversation.txt           Export conversation by session ID
-  $ claude export input.json output.txt             Render JSON log file to text
-  $ claude export <uuid>.jsonl output.txt           Render JSONL session file to text`,
+  $ the agent export 0 conversation.txt                Export conversation at log index 0
+  $ the agent export <uuid> conversation.txt           Export conversation by session ID
+  $ the agent export input.json output.txt             Render JSON log file to text
+  $ the agent export <uuid>.jsonl output.txt           Render JSONL session file to text`,
 		)
 		.action(async (source: string, outputFile: string) => {
 			const { exportHandler } = await import("../cli/handlers/ant.js");
@@ -157,7 +157,7 @@ Examples:
 			});
 	}
 
-	// claude completion <shell>
+	// the agent completion <shell>
 	program
 		.command("completion <shell>", {
 			hidden: true,

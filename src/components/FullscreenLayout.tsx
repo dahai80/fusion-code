@@ -145,7 +145,7 @@ export function useUnseenDivider(messageCount: number): {
 		// • click-to-select at bottom: useDragToScroll.check() calls
 		//   scrollTo(current) to break sticky so streaming content doesn't shift
 		//   under the selection, then onScroll(false, …) — but scrollTop is still
-		//   at max (Sarah Deaton, #claude-code-feedback 2026-03-15)
+		//   at max (Sarah Deaton, #the agent-code-feedback 2026-03-15)
 		// pendingDelta: scrollBy accumulates without updating scrollTop. Without
 		// it, wheeling up from max would see scrollTop==max and suppress the pill.
 		const max = Math.max(
@@ -259,7 +259,7 @@ export type UnseenDivider = {
  * that countUnseenAssistantTurns skips — count floors at 1 so the pill
  * flips from "Jump to bottom" to "1 new message". Without the floor,
  * the pill stays "Jump to bottom" through an entire tool-call sequence
- * until Claude's text response lands.
+ * until Fusion-Code's text response lands.
  */
 export function computeUnseenDivider(
 	messages: readonly Message[],
@@ -692,7 +692,7 @@ function NewMessagesPill(t0) {
 }
 
 // Context breadcrumb: when scrolled up into history, pin the current
-// conversation turn's prompt above the viewport so you know what Claude was
+// conversation turn's prompt above the viewport so you know what Fusion-Code was
 // responding to. Normal-flow sibling BEFORE the ScrollBox (mirrors the pill
 // below it) — shrinks the ScrollBox by exactly 1 row via flex, stays outside
 // the DECSTBM scroll region. Click jumps back to the prompt.

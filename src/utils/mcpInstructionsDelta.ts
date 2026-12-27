@@ -20,7 +20,7 @@ export type McpInstructionsDelta = {
 /**
  * Client-authored instruction block to announce when a server connects,
  * in addition to (or instead of) the server's own `InitializeResult.instructions`.
- * Lets first-party servers (e.g., claude-in-chrome) carry client-side
+ * Lets first-party servers (e.g., fusion-in-chrome) carry client-side
  * context the server itself doesn't know about.
  */
 export type ClientSideInstruction = {

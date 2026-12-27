@@ -1,4 +1,4 @@
-// `claude auth` subcommand group registration, extracted from main.tsx
+// `the agent auth` subcommand group registration, extracted from main.tsx
 // (issue #133 god-module split). Pure registration; actions delegate to
 // ./cli/handlers/auth.js via dynamic import. No render dependency.
 
@@ -6,7 +6,7 @@ import type { CommanderCommand } from "./commandHelpers.js";
 import { createSortedHelpConfig } from "./commandHelpers.js";
 
 export function registerAuthCommands(program: CommanderCommand): void {
-	// claude auth
+	// the agent auth
 	const auth = program
 		.command("auth")
 		.description("Manage authentication")

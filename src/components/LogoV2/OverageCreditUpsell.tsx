@@ -1,4 +1,4 @@
-// Overage-credit upsell removed with the claude.ai account stack
+// Overage-credit upsell removed with the the web app account stack
 // (src/services/api/overageCreditGrant.ts deleted). Null stubs keep the
 // LogoV2 / CondensedLogo / Settings-Usage plumbing compiling.
 

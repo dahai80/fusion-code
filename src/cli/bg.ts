@@ -2,7 +2,7 @@
  * BG Sessions — background session management
  *
  * Manages Fusion-Code sessions running in the background.
- * Supports `claude ps|logs|attach|kill` and the `--bg`/`--background` flags.
+ * Supports `fusion-code ps|logs|attach|kill` and the `--bg`/`--background` flags.
  *
  * gated by feature('BG_SESSIONS')
  */
@@ -74,7 +74,7 @@ function findSession(sessionId: string): SessionInfo | null {
 }
 
 /**
- * Handle `claude ps` — list all background sessions.
+ * Handle `fusion-code ps` — list all background sessions.
  */
 export async function psHandler(_args: string[]): Promise<void> {
 	const sessions = listSessions();
@@ -99,7 +99,7 @@ export async function psHandler(_args: string[]): Promise<void> {
 }
 
 /**
- * Handle `claude logs <sessionId>` — show logs for a session.
+ * Handle `the agent logs <sessionId>` — show logs for a session.
  */
 export async function logsHandler(
 	sessionId: string | undefined,
@@ -130,7 +130,7 @@ export async function logsHandler(
 }
 
 /**
- * Handle `claude attach <sessionId>` — attach to a running session.
+ * Handle `fusion-code attach <sessionId>` — attach to a running session.
  */
 export async function attachHandler(
 	sessionId: string | undefined,
@@ -159,7 +159,7 @@ export async function attachHandler(
 	// Attach to the tmux session
 	const result = spawnSync(
 		"tmux",
-		["attach-session", "-t", `claude-${sessionId}`],
+		["attach-session", "-t", `the agent-${sessionId}`],
 		{
 			stdio: "inherit",
 		},
@@ -171,13 +171,13 @@ export async function attachHandler(
 }
 
 /**
- * Handle `claude kill <sessionId>` — kill a background session.
+ * Handle `the agent kill <sessionId>` — kill a background session.
  */
 export async function killHandler(
 	sessionId: string | undefined,
 ): Promise<void> {
 	if (!sessionId) {
-		console.error("Usage: claude kill <session-id>");
+		console.error("Usage: the agent kill <session-id>");
 		return;
 	}
 
@@ -216,10 +216,10 @@ export async function handleBgFlag(args: string[]): Promise<void> {
 	if (cmd) {
 		writeToStdout(`Starting background session: ${cmd}\n`);
 		writeToStdout(
-			"Use `claude ps` to list sessions and `claude attach <id>` to reconnect.\n",
+			"Use `fusion-code ps` to list sessions and `fusion-code attach <id>` to reconnect.\n",
 		);
 	} else {
-		writeToStdout('Usage: claude --bg -p "your prompt"\n');
+		writeToStdout('Usage: fusion-code --bg -p "your prompt"\n');
 	}
 }
 

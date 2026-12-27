@@ -5,7 +5,7 @@ import { isEnvTruthy } from "./envUtils.js";
  * Actions. This prevents prompt-injection attacks from exfiltrating secrets
  * via shell expansion (e.g., ${FUSION_CLIENT_KEY}) in Bash tool commands.
  *
- * The parent claude process keeps these vars (needed for API calls, lazy
+ * The parent the agent process keeps these vars (needed for API calls, lazy
  * credential reads). Only child processes (bash, shell snapshot, MCP stdio, LSP, hooks) are scrubbed.
  *
  * GITHUB_TOKEN / GH_TOKEN are intentionally NOT scrubbed — wrapper scripts
@@ -13,7 +13,7 @@ import { isEnvTruthy } from "./envUtils.js";
  * expires when the workflow ends.
  */
 const GHA_SUBPROCESS_SCRUB = [
-	// Anthropic auth — claude re-reads these per-request, subprocesses don't need them
+	// Anthropic auth — the agent re-reads these per-request, subprocesses don't need them
 	"FUSION_CLIENT_KEY",
 	"FUSION_CODE_OAUTH_TOKEN",
 	"FUSION_AUTH_TOKEN",
@@ -35,7 +35,7 @@ const GHA_SUBPROCESS_SCRUB = [
 	"AZURE_CLIENT_SECRET",
 	"AZURE_CLIENT_CERTIFICATE_PATH",
 
-	// GitHub Actions OIDC — consumed by the action's JS before claude spawns;
+	// GitHub Actions OIDC — consumed by the action's JS before the agent spawns;
 	// leaking these allows minting an App installation token → repo takeover
 	"ACTIONS_ID_TOKEN_REQUEST_TOKEN",
 	"ACTIONS_ID_TOKEN_REQUEST_URL",
@@ -44,8 +44,8 @@ const GHA_SUBPROCESS_SCRUB = [
 	"ACTIONS_RUNTIME_TOKEN",
 	"ACTIONS_RUNTIME_URL",
 
-	// claude-code-action-specific duplicates — action JS consumes these during
-	// prepare, before spawning claude. ALL_INPUTS contains anthropic_api_key as JSON.
+	// fusion-code-action-specific duplicates — action JS consumes these during
+	// prepare, before spawning the agent. ALL_INPUTS contains anthropic_api_key as JSON.
 	"ALL_INPUTS",
 	"OVERRIDE_GITHUB_TOKEN",
 	"DEFAULT_WORKFLOW_TOKEN",
@@ -57,7 +57,7 @@ const GHA_SUBPROCESS_SCRUB = [
  * spawning subprocesses (Bash tool, shell snapshot, MCP stdio servers, LSP
  * servers, shell hooks).
  *
- * Gated on FUSION_CODE_SUBPROCESS_ENV_SCRUB. claude-code-action sets this
+ * Gated on FUSION_CODE_SUBPROCESS_ENV_SCRUB. fusion-code-action sets this
  * automatically when `allowed_non_write_users` is configured — the flag that
  * exposes a workflow to untrusted content (prompt injection surface).
  */
@@ -84,7 +84,7 @@ export function subprocessEnv(): NodeJS.ProcessEnv {
 	const proxyEnv = _getUpstreamProxyEnv?.() ?? {};
 
 	// Scrub secrets by DEFAULT (P0-4). Previously only scrubbed when
-	// FUSION_CODE_SUBPROCESS_ENV_SCRUB=1 (set only by claude-code-action in GHA),
+	// FUSION_CODE_SUBPROCESS_ENV_SCRUB=1 (set only by fusion-code-action in GHA),
 	// so local/self-hosted installs leaked FUSION_CLIENT_KEY/OAuth/cloud creds into
 	// every Bash/MCP/LSP/hook subprocess. Now scrub unless explicit passthrough.
 	// FUSION_CODE_SUBPROCESS_ENV_PASSTHROUGH=1 opts out (legacy unscrubbed env).
