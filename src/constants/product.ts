@@ -1,4 +1,4 @@
-// #220: upstream claude.com product URL removed — points to this repo (the AGPL source is right here).
+// #220: upstream claude.com product URL removed — points to this repo.
 export const PRODUCT_URL = "https://github.com/dahai80/fusion-code";
 
 // Fusion-Code Remote session URLs
