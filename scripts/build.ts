@@ -314,7 +314,8 @@ for (const file of playwrightFiles) {
 	if (!existsSync(file)) continue;
 	const src = await Bun.file(file).text();
 	let patched = src;
-	for (const [from, to] of brandReplacements) patched = patched.split(from).join(to);
+	for (const [from, to] of brandReplacements)
+		patched = patched.split(from).join(to);
 	patched = patched.split('".claude", "skills"').join('".fusion", "skills"');
 	if (patched !== src) {
 		await Bun.write(file, patched);
