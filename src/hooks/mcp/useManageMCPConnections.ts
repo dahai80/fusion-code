@@ -178,7 +178,7 @@ export function useManageMCPConnections(
 			// ship without this. Checked at mount; mid-session flips need restart.
 			// If off, callbacks never go into AppState → interactiveHandler sees
 			// undefined → never sends → intercept has nothing pending → "yes tbxkq"
-			// flows to Claude as normal chat. One gate, full disable.
+			// flows to Fusion-Code as normal chat. One gate, full disable.
 			if (!isChannelPermissionRelayEnabled()) return;
 			setAppState((prev) => {
 				if (prev.channelPermissionCallbacks === callbacks) return prev;
@@ -864,7 +864,7 @@ export function useManageMCPConnections(
 		let cancelled = false;
 
 		async function loadAndConnectMcpConfigs() {
-			// claude.ai MCP connectors removed with the cloud account stack —
+			// the web app MCP connectors removed with the cloud account stack —
 			// single-phase local loading only.
 			const { servers: fusionCodeConfigs, errors: mcpErrors } =
 				isStrictMcpConfig

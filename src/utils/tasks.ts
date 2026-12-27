@@ -98,7 +98,7 @@ export type Task = z.infer<ReturnType<typeof TaskSchema>>;
 // High water mark file name - stores the maximum task ID ever assigned
 const HIGH_WATER_MARK_FILE = ".highwatermark";
 
-// Lock options: retry with backoff so concurrent callers (multiple Claudes
+// Lock options: retry with backoff so concurrent callers (multiple agent instances
 // in a swarm) wait for the lock instead of failing immediately. The sync
 // lockSync API blocked the event loop; the async API needs explicit retries
 // to achieve the same serialization semantics.
@@ -149,7 +149,7 @@ export function isTodoV2Enabled(): boolean {
  * Resets the task list for a new swarm - clears any existing tasks.
  * Writes a high water mark file to prevent ID reuse after reset.
  * Should be called when a new swarm is created to ensure task numbering starts at 1.
- * Uses file locking to prevent race conditions when multiple Claudes run in parallel.
+ * Uses file locking to prevent race conditions when multiple agent instances run in parallel.
  */
 export async function resetTaskList(taskListId: string): Promise<void> {
 	const dir = getTasksDir(taskListId);

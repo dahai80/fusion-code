@@ -467,7 +467,7 @@ function configureEffortParams(
 // Stainless SDK types don't yet include task_budget on BetaOutputConfig, so we
 // define the wire shape locally and cast. The API validates on receipt; see
 // api/api/schemas/messages/request/output_config.py:12-39 in the monorepo.
-// Beta: task-budgets-2026-03-13 (EAP, claude-strudel-eap only as of Mar 2026).
+// Beta: task-budgets-2026-03-13 (EAP, the agent-strudel-eap only as of Mar 2026).
 type TaskBudgetParam = {
 	type: "tokens";
 	total: number;
@@ -2319,7 +2319,7 @@ async function* queryModel(
 										max_tokens: maxOutputTokens,
 									});
 									yield createAssistantAPIErrorMessage({
-										content: `${API_ERROR_MESSAGE_PREFIX}: Claude's response exceeded the ${
+										content: `${API_ERROR_MESSAGE_PREFIX}: Fusion-Code's response exceeded the ${
 											maxOutputTokens
 										} output token maximum. To configure this behavior, set the FUSION_CODE_MAX_OUTPUT_TOKENS environment variable.`,
 										apiError: { status: 400, message: "max_output_tokens" }, // log: wrap string in proper apiError object
@@ -3608,7 +3608,7 @@ export function getMaxOutputTokensForModel(model: string): number {
 	// = 4,911 tokens; 32k/64k defaults over-reserve 8-16× slot capacity.
 	// Requests hitting the cap get one clean retry at 64k (query.ts
 	// max_output_tokens_escalate). Math.min keeps models with lower native
-	// defaults (e.g. claude-3-opus at 4k) at their native value. Applied
+	// defaults (e.g. opus-3 at 4k) at their native value. Applied
 	// before the env-var override so FUSION_CODE_MAX_OUTPUT_TOKENS still wins.
 	const defaultTokens = isMaxTokensCapEnabled()
 		? Math.min(maxOutputTokens.default, CAPPED_DEFAULT_MAX_TOKENS)

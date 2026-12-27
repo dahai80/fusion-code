@@ -256,7 +256,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				compatibility: import("zod").ZodOptional<
 					import("zod").ZodObject<
 						{
-							claude_desktop: import("zod").ZodOptional<
+							fusion_desktop: import("zod").ZodOptional<
 								import("zod").ZodString
 							>;
 							platforms: import("zod").ZodOptional<
@@ -287,7 +287,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 						"strict",
 						import("zod").ZodTypeAny,
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -297,7 +297,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 								| undefined;
 						},
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -428,7 +428,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -519,7 +519,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -611,7 +611,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -702,7 +702,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -982,7 +982,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				compatibility: import("zod").ZodOptional<
 					import("zod").ZodObject<
 						{
-							claude_desktop: import("zod").ZodOptional<
+							fusion_desktop: import("zod").ZodOptional<
 								import("zod").ZodString
 							>;
 							platforms: import("zod").ZodOptional<
@@ -1013,7 +1013,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 						"strict",
 						import("zod").ZodTypeAny,
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1023,7 +1023,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 								| undefined;
 						},
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1154,7 +1154,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1246,7 +1246,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1339,7 +1339,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -1431,7 +1431,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -1754,7 +1754,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				compatibility: import("zod").ZodOptional<
 					import("zod").ZodObject<
 						{
-							claude_desktop: import("zod").ZodOptional<
+							fusion_desktop: import("zod").ZodOptional<
 								import("zod").ZodString
 							>;
 							platforms: import("zod").ZodOptional<
@@ -1785,7 +1785,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 						"strict",
 						import("zod").ZodTypeAny,
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1795,7 +1795,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 								| undefined;
 						},
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1935,7 +1935,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2041,7 +2041,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2148,7 +2148,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -2254,7 +2254,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -2591,7 +2591,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				compatibility: import("zod").ZodOptional<
 					import("zod").ZodObject<
 						{
-							claude_desktop: import("zod").ZodOptional<
+							fusion_desktop: import("zod").ZodOptional<
 								import("zod").ZodString
 							>;
 							platforms: import("zod").ZodOptional<
@@ -2622,7 +2622,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 						"strict",
 						import("zod").ZodTypeAny,
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2632,7 +2632,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 								| undefined;
 						},
 						{
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2772,7 +2772,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2878,7 +2878,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2985,7 +2985,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -3091,7 +3091,7 @@ export declare const VERSIONED_MANIFEST_SCHEMAS: {
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {

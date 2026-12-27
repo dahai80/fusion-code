@@ -130,7 +130,7 @@ export type ProjectConfig = {
 		sessionId: string;
 		hookBased?: boolean;
 	};
-	/** Spawn mode for `claude remote-control` multi-session. Set by first-run dialog or `w` toggle. */
+	/** Spawn mode for `the agent remote-control` multi-session. Set by first-run dialog or `w` toggle. */
 	remoteControlSpawnMode?: "same-dir" | "worktree";
 };
 
@@ -198,7 +198,7 @@ export type GlobalConfig = {
 	// Tracks the last version that reset onboarding, used with MIN_VERSION_REQUIRING_ONBOARDING_RESET
 	lastOnboardingVersion?: string;
 	mcpServers?: Record<string, McpServerConfig>;
-	// claude.ai MCP connectors that have successfully connected at least once.
+	// the web app MCP connectors that have successfully connected at least once.
 	// Used to gate "connector unavailable" / "needs auth" startup notifications:
 	// a connector the user has actually used is worth flagging when it breaks,
 	// but an org-configured connector that's been needs-auth since day one is
@@ -378,7 +378,7 @@ export type GlobalConfig = {
 	// First start time tracking
 	firstStartTime?: string; // ISO timestamp when Fusion-Code was first started on this machine
 
-	messageIdleNotifThresholdMs: number; // How long the user has to have been idle to get a notification that Claude is done generating
+	messageIdleNotifThresholdMs: number; // How long the user has to have been idle to get a notification that Fusion-Code is done generating
 
 	githubActionSetupCount?: number; // Number of times the user has set up the GitHub Action
 	slackAppInstallCount?: number; // Number of times the user has clicked to install the Slack app
@@ -503,7 +503,7 @@ export type GlobalConfig = {
 	lspRecommendationNeverPlugins?: string[]; // Plugin IDs to never suggest
 	lspRecommendationIgnoredCount?: number; // Track ignored recommendations (stops after 5)
 
-	// Fusion-Code hint protocol state (<claude-code-hint /> tags from CLIs/SDKs).
+	// Fusion-Code hint protocol state (<fusion-code-hint /> tags from CLIs/SDKs).
 	// Nested by hint type so future types (docs, mcp, ...) slot in without new
 	// top-level keys.
 	fusionCodeHints?: {
@@ -560,7 +560,7 @@ export type GlobalConfig = {
 
 	// Disk cache for /api/fusion_code/organizations/metrics_enabled.
 	// Org-level settings change rarely; persisting across processes avoids a
-	// cold API call on every `claude -p` invocation.
+	// cold API call on every `the agent -p` invocation.
 	metricsStatusCache?: {
 		enabled: boolean;
 		timestamp: number;

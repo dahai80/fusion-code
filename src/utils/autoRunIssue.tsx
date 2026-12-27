@@ -111,10 +111,10 @@ export function shouldAutoRunIssue(reason: AutoRunIssueReason): boolean {
 
 /**
  * Returns the appropriate command to auto-run based on the reason
- * ANT-ONLY: good-claude command only exists in ant builds
+ * ANT-ONLY: good-the agent command only exists in ant builds
  */
 export function getAutoRunCommand(_reason: AutoRunIssueReason): string {
-	// /issue and /good-claude commands removed - cloud-only
+	// /issue and /good-the agent commands removed - cloud-only
 	return "";
 }
 

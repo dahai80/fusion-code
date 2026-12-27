@@ -6,7 +6,7 @@ const projectInit = {
 	description:
 		"Detect project stack and generate onboarding configuration plan",
 	supportsNonInteractive: true,
-	argumentHint: "[--target claude|cursor] [--dry-run]",
+	argumentHint: "[--target the agent|cursor] [--dry-run]",
 	load: () => import("./projectInit.js"),
 } satisfies Command;
 

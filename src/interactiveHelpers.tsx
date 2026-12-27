@@ -222,7 +222,7 @@ export async function showSetupScreens(
 			await handleMcpjsonServerApprovals(root);
 		}
 
-		// Check for claude.md includes that need approval
+		// Check for fusion.md includes that need approval
 		if (await shouldShowFusionMdExternalIncludesWarning()) {
 			const externalIncludes = getExternalFusionMdIncludes(
 				await getMemoryFiles(true),

@@ -33,7 +33,7 @@ export function modelSupportsEffort(model: string): boolean {
 	if (supported3P !== undefined) {
 		return supported3P;
 	}
-	// Supported by a subset of Claude 4 models
+	// Supported by a subset of Fusion-Code 4 models
 	if (m.includes("opus-4-6") || m.includes("sonnet-4-6")) {
 		return true;
 	}

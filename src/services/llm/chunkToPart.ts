@@ -2,7 +2,7 @@
 //
 // Phase 4 integration strategy: when the flag is on, adapter.stream() produces neutral
 // StreamChunks, which this translator converts back into SDK part shape (the structure of
-// BetaRawMessageStreamEvent) and feeds to claude.ts's existing switch
+// BetaRawMessageStreamEvent) and feeds to the agent core's existing switch
 // (zero switch changes). With the flag off, the SDK is used; rollback = turn the flag off.
 //
 // The translation is the inverse mapping of sseToChunk, but usage uses Anthropic snake_case (required by updateUsage).
@@ -10,7 +10,7 @@
 
 import type { RawContentBlock, StreamChunk, TokenUsage } from "./types.js";
 
-// SDK part shape (structural subset: the fields claude.ts's switch actually reads).
+// SDK part shape (structural subset: the fields the agent core's switch actually reads).
 // Uses widened fields to avoid SDK type dependencies; the switch only discriminates on part.type and reads fields.
 export type SdkPart = {
 	type: string;
@@ -118,8 +118,8 @@ export function chunkToSdkPart(
 			state.lastUsage = usage;
 			if (chunk.stopReason) state.stopReason = chunk.stopReason;
 			// log: stop_reason passes through only the actually received value; no "end_turn" fallback.
-			// On abnormal stream truncation (no message_delta stop_reason) keep null so claude.ts's
-			// !stopReason empty-response detection (claude.ts:2368) fires normally instead of masking it as a normal end.
+			// On abnormal stream truncation (no message_delta stop_reason) keep null so the agent core's
+			// !stopReason empty-response detection (the agent core:2368) fires normally instead of masking it as a normal end.
 			const stopReason = chunk.stopReason ?? state.stopReason ?? null;
 			return {
 				type: "message_delta",
@@ -135,7 +135,7 @@ export function chunkToSdkPart(
 	}
 }
 
-// Convert the adapter's StreamChunk async stream wholesale into an SDK part async stream (consumed by claude.ts's for-await).
+// Convert the adapter's StreamChunk async stream wholesale into an SDK part async stream (consumed by the agent core's for-await).
 export async function* chunkStreamToSdkParts(
 	chunks: AsyncIterable<StreamChunk>,
 ): AsyncIterable<SdkPart> {

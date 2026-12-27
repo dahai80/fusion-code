@@ -1,6 +1,6 @@
 // LLM adapter seam — main-loop integration functions
 //
-// claude.ts calls streamViaSeam inside its withRetry callback, replacing
+// the agent core calls streamViaSeam inside its withRetry callback, replacing
 // anthropic.beta.messages.create({stream:true}). This function receives the
 // already-built Anthropic params (produced by paramsFromContext), directly
 // POSTs /v1/messages, and converts SSE -> StreamChunk -> SDK part, returning
@@ -92,7 +92,7 @@ export type SeamStreamResult = {
 // Returns { stream, requestId, response }:
 //   - stream: async iterator of SDK parts, structurally compatible with
 //     Stream<BetaRawMessageStreamEvent>
-//   - requestId / response: for the caller (claude.ts) to fill
+//   - requestId / response: for the caller (the agent core) to fill
 //     streamRequestId/streamResponse, preserving the old SDK .withResponse()
 //     request_id tracking and body-cancellation capability.
 export async function streamViaSeam(
@@ -187,7 +187,7 @@ export async function streamViaSeam(
 	let streamError: unknown;
 
 	// P1.3: OTel LLM span at the single seam chokepoint — every streaming
-	// caller (claude.ts main loop, LlmClient.streamMessages) gets exactly one
+	// caller (the agent core main loop, LlmClient.streamMessages) gets exactly one
 	// span per HTTP POST, with GenAI token usage from the stream events.
 	// Default-off (FUSION_CODE_OTEL_ENDPOINT); off = passthrough, byte-identical.
 	const otelEnabled = isOtelTracingEnabled();

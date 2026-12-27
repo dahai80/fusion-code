@@ -89,8 +89,8 @@ export async function setupShellCompletion(theme: ThemeName): Promise<string> {
 	// Generate the completion script by writing directly to the cache file.
 	// Using --output avoids piping through stdout where process.exit() can
 	// truncate output before the pipe buffer drains.
-	const claudeBin = process.argv[1] || "fusion-code";
-	const result = await execFileNoThrow(claudeBin, [
+	const fusionBin = process.argv[1] || "fusion-code";
+	const result = await execFileNoThrow(fusionBin, [
 		"completion",
 		shell.shellFlag,
 		"--output",
@@ -135,7 +135,7 @@ export async function setupShellCompletion(theme: ThemeName): Promise<string> {
 
 /**
  * Regenerate cached shell completion scripts in ~/.fusion-code/.
- * Called after `claude update` so completions stay in sync with the new binary.
+ * Called after `fusion-code update` so completions stay in sync with the new binary.
  */
 export async function regenerateCompletionCache(): Promise<void> {
 	const shell = detectShell();
@@ -145,8 +145,8 @@ export async function regenerateCompletionCache(): Promise<void> {
 
 	logForDebugging(`update: Regenerating ${shell.name} completion cache`);
 
-	const claudeBin = process.argv[1] || "fusion-code";
-	const result = await execFileNoThrow(claudeBin, [
+	const fusionBin = process.argv[1] || "fusion-code";
+	const result = await execFileNoThrow(fusionBin, [
 		"completion",
 		shell.shellFlag,
 		"--output",

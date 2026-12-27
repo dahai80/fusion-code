@@ -698,7 +698,7 @@ function initializeEntrypoint(isNonInteractive: boolean): void {
 		return;
 	}
 	if (isEnvTruthy(process.env.FUSION_CODE_ACTION)) {
-		process.env.FUSION_CODE_ENTRYPOINT = "claude-code-github-action";
+		process.env.FUSION_CODE_ENTRYPOINT = "the agent-code-github-action";
 		return;
 	}
 
@@ -774,12 +774,12 @@ export async function main() {
 			return "sdk-typescript";
 		if (process.env.FUSION_CODE_ENTRYPOINT === "sdk-py") return "sdk-python";
 		if (process.env.FUSION_CODE_ENTRYPOINT === "sdk-cli") return "sdk-cli";
-		if (process.env.FUSION_CODE_ENTRYPOINT === "claude-vscode")
-			return "claude-vscode";
+		if (process.env.FUSION_CODE_ENTRYPOINT === "fusion-vscode")
+			return "fusion-vscode";
 		if (process.env.FUSION_CODE_ENTRYPOINT === "local-agent")
 			return "local-agent";
-		if (process.env.FUSION_CODE_ENTRYPOINT === "claude-desktop")
-			return "claude-desktop";
+		if (process.env.FUSION_CODE_ENTRYPOINT === "fusion-desktop")
+			return "fusion-desktop";
 
 		// Check if session-ingress token is provided (indicates remote session)
 		const hasSessionIngressToken =
@@ -801,14 +801,14 @@ export async function main() {
 		!clientType.startsWith("sdk-") &&
 		// Desktop and CCR pass previewFormat via toolConfig; when the feature is
 		// gated off they pass undefined — don't override that with markdown.
-		clientType !== "claude-desktop" &&
+		clientType !== "fusion-desktop" &&
 		clientType !== "local-agent" &&
 		clientType !== "remote"
 	) {
 		setQuestionPreviewFormat("markdown");
 	}
 
-	// Tag sessions created via `claude remote-control` so the backend can identify them
+	// Tag sessions created via `the agent remote-control` so the backend can identify them
 	if (process.env.FUSION_CODE_ENVIRONMENT_KIND === "bridge") {
 		setSessionSource("remote-control");
 	}
@@ -1326,7 +1326,7 @@ async function run(): Promise<CommanderCommand> {
 			"Comma-separated list of setting sources to load (user, project, local).",
 		)
 		// gh-33508: <paths...> (variadic) consumed everything until the next
-		// --flag. `claude --plugin-dir /path mcp add --transport http` swallowed
+		// --flag. `the agent --plugin-dir /path mcp add --transport http` swallowed
 		// `mcp` and `add` as paths, then choked on --transport as an unknown
 		// top-level option. Single-value + collect accumulator means each
 		// --plugin-dir takes exactly one arg; repeat the flag for multiple dirs.
@@ -2865,7 +2865,7 @@ async function run(): Promise<CommanderCommand> {
 					void refreshPolicyLimits();
 					// Clear user data cache BEFORE GrowthBook refresh so it picks up fresh credentials
 					resetUserCache();
-					// Refresh GrowthBook after login to get updated feature flags (e.g., for claude.ai MCPs)
+					// Refresh GrowthBook after login to get updated feature flags (e.g., for the web app MCPs)
 					refreshGrowthBookAfterAuthChange();
 					// Clear any stale trusted device token then enroll for Remote Control.
 					// Both self-gate on fusion_sessions_elevated_auth_enforcement internally
@@ -3012,7 +3012,7 @@ async function run(): Promise<CommanderCommand> {
 						commands: [],
 					})
 				: prefetchAllMcpResources(regularMcpConfigs);
-			// claude.ai MCP connectors removed with the cloud account stack —
+			// the web app MCP connectors removed with the cloud account stack —
 			// only the local batch is prefetched. prefetchAllMcpResources adds
 			// helper tools (ListMcpResourcesTool, ReadMcpResourceTool) via local
 			// dedup flags; a single call keeps appState clean.
@@ -3145,7 +3145,7 @@ async function run(): Promise<CommanderCommand> {
 
 			// Register PID file for concurrent-session detection (~/.fusion-code/sessions/)
 			// and fire multi-clauding telemetry. Lives here (not init.ts) so only the
-			// REPL path registers — not subcommands like `claude doctor`. Chained:
+			// REPL path registers — not subcommands like `the agent doctor`. Chained:
 			// count must run after register's write completes or it misses our own file.
 			void registerSession().then((registered) => {
 				if (!registered) return;
@@ -3378,9 +3378,9 @@ async function run(): Promise<CommanderCommand> {
 				// message and turn-1 tool list both need configured MCP tools present.
 				// Zero-server case is free via the early return in connectMcpBatch.
 				// Connectors parallelize inside getMcpToolsCommandsAndResources
-				// (processBatched with Promise.all). claude.ai is awaited too — its
+				// (processBatched with Promise.all). the web app is awaited too — its
 				// fetch was kicked off early (line ~2558) so only residual time blocks
-				// here. --bare skips claude.ai entirely for perf-sensitive scripts.
+				// here. --bare skips the web app entirely for perf-sensitive scripts.
 				profileCheckpoint("before_connectMcp");
 				await connectMcpBatch(regularMcpConfigs, "regular");
 				profileCheckpoint("after_connectMcp");
@@ -4319,7 +4319,7 @@ async function run(): Promise<CommanderCommand> {
 		return program;
 	}
 
-	// claude mcp — subcommand group extracted to ./main/mcpCommands.ts (issue #133)
+	// the agent mcp — subcommand group extracted to ./main/mcpCommands.ts (issue #133)
 	registerMcpCommands(program);
 
 	// fusion-code server + ssh subcommand group (server/ssh), feature-gated
@@ -4327,7 +4327,7 @@ async function run(): Promise<CommanderCommand> {
 	// (audit P2-1 / R17 god-module split, slice C3).
 	registerServerSubCommands(program);
 
-	// claude auth — subcommand group extracted to ./main/miscCommands.ts (issue #133)
+	// the agent auth — subcommand group extracted to ./main/miscCommands.ts (issue #133)
 	registerAuthCommands(program);
 
 	// fusion-code plugin — subcommand group extracted to ./main/pluginCommands.ts (issue #133)

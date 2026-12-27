@@ -168,7 +168,7 @@ export function getClientSurface(): string {
 
 /**
  * Build a surface key that includes the model name.
- * Format: "surface/model" (e.g., "cli/claude-sonnet")
+ * Format: "surface/model" (e.g., "cli/the agent-sonnet")
  */
 export function buildSurfaceKey(surface: string, model: ModelName): string {
 	return `${surface}/${getCanonicalName(model)}`;
@@ -332,7 +332,7 @@ export async function getFileMtime(filePath: string): Promise<number> {
 }
 
 /**
- * Track a file modification by Claude.
+ * Track a file modification by Fusion-Code.
  * Called after Edit/Write tool completes.
  */
 export function trackFileModification(

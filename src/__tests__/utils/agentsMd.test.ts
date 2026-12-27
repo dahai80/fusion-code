@@ -45,7 +45,7 @@ describe("AGENTS.md precedence (portable loader)", () => {
     test("AGENTS.md wins over FUSION.md in the same directory (no double-merge)", async () => {
         const dir = makeDir();
         writeFileSync(join(dir, "AGENTS.md"), "# From agents\n");
-        writeFileSync(join(dir, "FUSION.md"), "# From claude\n");
+        writeFileSync(join(dir, "FUSION.md"), "# From the agent\n");
         const files = await getMemoryFilesPortable(dir);
         expect(files.some((f) => f.path === join(dir, "AGENTS.md"))).toBe(true);
         expect(files.some((f) => f.path === join(dir, "FUSION.md"))).toBe(false);
@@ -63,7 +63,7 @@ describe("AGENTS.md precedence (portable loader)", () => {
         const root = makeDir();
         const sub = join(root, "packages", "app");
         mkdirSync(sub, { recursive: true });
-        writeFileSync(join(root, "FUSION.md"), "# Root claude\n");
+        writeFileSync(join(root, "FUSION.md"), "# Root the agent\n");
         writeFileSync(join(sub, "AGENTS.md"), "# Sub agents\n");
         const files = await getMemoryFilesPortable(sub);
         expect(files.some((f) => f.path === join(root, "FUSION.md"))).toBe(true);
@@ -86,7 +86,7 @@ describe("AGENTS.md precedence (main loader)", () => {
     test("nested-directory loader prefers AGENTS.md, falls back to FUSION.md", async () => {
         const agentsDir = makeDir();
         writeFileSync(join(agentsDir, "AGENTS.md"), "# Agents main\n");
-        writeFileSync(join(agentsDir, "FUSION.md"), "# Claude main\n");
+        writeFileSync(join(agentsDir, "FUSION.md"), "# Fusion-Code main\n");
         const agentsFiles = await getMemoryFilesForNestedDirectory(
             agentsDir,
             agentsDir,

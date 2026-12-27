@@ -31,8 +31,8 @@ type DeprecationEntry = {
  * To add a new deprecated model, add an entry to this object.
  */
 const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
-	"claude-3-opus": {
-		modelName: "Claude 3 Opus",
+	"opus-3": {
+		modelName: "Fusion-Code 3 Opus",
 		retirementDates: {
 			firstParty: "January 5, 2026",
 			foundry: "January 5, 2026",
@@ -42,8 +42,8 @@ const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
 			vertex: null,
 		},
 	},
-	"claude-3-7-sonnet": {
-		modelName: "Claude 3.7 Sonnet",
+	"sonnet-3-7": {
+		modelName: "Fusion-Code 3.7 Sonnet",
 		retirementDates: {
 			firstParty: "February 19, 2026",
 			foundry: "February 19, 2026",
@@ -53,8 +53,8 @@ const DEPRECATED_MODELS: Record<string, DeprecationEntry> = {
 			vertex: null,
 		},
 	},
-	"claude-3-5-haiku": {
-		modelName: "Claude 3.5 Haiku",
+	"haiku-3-5": {
+		modelName: "Fusion-Code 3.5 Haiku",
 		retirementDates: {
 			firstParty: "February 19, 2026",
 			foundry: null,

@@ -480,7 +480,7 @@ function handleRemoteAuthFailure(
 	const label: Record<typeof transportType, string> = {
 		sse: "SSE",
 		http: "HTTP",
-		"fusionai-proxy": "claude.ai proxy",
+		"fusionai-proxy": "cloud proxy",
 	};
 	logMCPDebug(
 		name,

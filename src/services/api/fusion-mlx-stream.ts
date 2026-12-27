@@ -281,7 +281,7 @@ export async function* transformMLXStreamToMessages(
 		: createInitialState(model);
 
 	// stateRef side-channel: state is a const ref; processChunk mutates its fields in place, keeping object identity stable.
-	// After one-time attach, claude.ts reads stateRef.current on drop to get the live state (including all accumulated changes).
+	// After one-time attach, the agent core reads stateRef.current on drop to get the live state (including all accumulated changes).
 	// undefined -> not attached (byte-identical original behavior).
 	if (stateRef) stateRef.current = state;
 
@@ -289,7 +289,7 @@ export async function* transformMLXStreamToMessages(
 		throw new Error("MLX stream response has no body");
 	}
 
-	// Emit message_start — skipped when resuming from seed (claude.ts already holds this turn's message_start;
+	// Emit message_start — skipped when resuming from seed (the agent core already holds this turn's message_start;
 	// a resumed one would carry a new message_id + zero usage, overwriting partialMessage, and mergeResumedStream would drop it again).
 	if (!seedState) {
 		yield {

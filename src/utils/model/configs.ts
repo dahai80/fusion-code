@@ -21,73 +21,73 @@ export const FUSION_MLX_CODE_CONFIG = {
 	fusionMlx: "code", // fusion-mlx code-specific model
 } as const satisfies ModelConfig;
 
-// @[MODEL LAUNCH]: Add a new CLAUDE_*_CONFIG constant here. Double check the correct model strings
+// @[MODEL LAUNCH]: Add a new model CONFIG constant here. Double check the correct model strings
 // here since the pattern may change.
 
-export const CLAUDE_3_7_SONNET_CONFIG = {
-	firstParty: "claude-3-7-sonnet-20250219",
-	foundry: "claude-3-7-sonnet",
-	openai: "claude-3-7-sonnet-20250219",
+export const SONNET_3_7_CONFIG = {
+	firstParty: "sonnet-3-7-20250219",
+	foundry: "sonnet-3-7",
+	openai: "sonnet-3-7-20250219",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_3_5_V2_SONNET_CONFIG = {
-	firstParty: "claude-3-5-sonnet-20241022",
-	foundry: "claude-3-5-sonnet",
-	openai: "claude-3-5-sonnet-20241022",
+export const SONNET_3_5_V2_CONFIG = {
+	firstParty: "sonnet-3-5-20241022",
+	foundry: "sonnet-3-5",
+	openai: "sonnet-3-5-20241022",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_3_5_HAIKU_CONFIG = {
-	firstParty: "claude-3-5-haiku-20241022",
-	foundry: "claude-3-5-haiku",
-	openai: "claude-3-5-haiku-20241022",
+export const HAIKU_3_5_CONFIG = {
+	firstParty: "haiku-3-5-20241022",
+	foundry: "haiku-3-5",
+	openai: "haiku-3-5-20241022",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_HAIKU_4_5_CONFIG = {
-	firstParty: "claude-haiku-4-5-20251001",
-	foundry: "claude-haiku-4-5",
-	openai: "claude-haiku-4-5-20251001",
+export const HAIKU_4_5_CONFIG = {
+	firstParty: "haiku-4-5-20251001",
+	foundry: "haiku-4-5",
+	openai: "haiku-4-5-20251001",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_SONNET_4_CONFIG = {
-	firstParty: "claude-sonnet-4-20250514",
-	foundry: "claude-sonnet-4",
-	openai: "claude-sonnet-4-20250514",
+export const SONNET_4_CONFIG = {
+	firstParty: "sonnet-4-20250514",
+	foundry: "sonnet-4",
+	openai: "sonnet-4-20250514",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_SONNET_4_5_CONFIG = {
-	firstParty: "claude-sonnet-4-5-20250929",
-	foundry: "claude-sonnet-4-5",
-	openai: "claude-sonnet-4-5-20250929",
+export const SONNET_4_5_CONFIG = {
+	firstParty: "sonnet-4-5-20250929",
+	foundry: "sonnet-4-5",
+	openai: "sonnet-4-5-20250929",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_OPUS_4_CONFIG = {
-	firstParty: "claude-opus-4-20250514",
-	foundry: "claude-opus-4",
-	openai: "claude-opus-4-20250514",
+export const OPUS_4_CONFIG = {
+	firstParty: "opus-4-20250514",
+	foundry: "opus-4",
+	openai: "opus-4-20250514",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_OPUS_4_1_CONFIG = {
-	firstParty: "claude-opus-4-1-20250805",
-	foundry: "claude-opus-4-1",
-	openai: "claude-opus-4-1-20250805",
+export const OPUS_4_1_CONFIG = {
+	firstParty: "opus-4-1-20250805",
+	foundry: "opus-4-1",
+	openai: "opus-4-1-20250805",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_OPUS_4_5_CONFIG = {
-	firstParty: "claude-opus-4-5-20251101",
-	foundry: "claude-opus-4-5",
-	openai: "claude-opus-4-5-20251101",
+export const OPUS_4_5_CONFIG = {
+	firstParty: "opus-4-5-20251101",
+	foundry: "opus-4-5",
+	openai: "opus-4-5-20251101",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_OPUS_4_6_CONFIG = {
-	firstParty: "claude-opus-4-6",
-	foundry: "claude-opus-4-6",
-	openai: "claude-opus-4-6",
+export const OPUS_4_6_CONFIG = {
+	firstParty: "opus-4-6",
+	foundry: "opus-4-6",
+	openai: "opus-4-6",
 } as const satisfies ModelConfig;
 
-export const CLAUDE_SONNET_4_6_CONFIG = {
-	firstParty: "claude-sonnet-4-6",
-	foundry: "claude-sonnet-4-6",
-	openai: "claude-sonnet-4-6",
+export const SONNET_4_6_CONFIG = {
+	firstParty: "sonnet-4-6",
+	foundry: "sonnet-4-6",
+	openai: "sonnet-4-6",
 } as const satisfies ModelConfig;
 
 // OpenAI Codex models
@@ -111,17 +111,17 @@ export const GPT_5_4_MINI_CONFIG = {
 
 // @[MODEL LAUNCH]: Register the new config here.
 export const ALL_MODEL_CONFIGS = {
-	haiku35: CLAUDE_3_5_HAIKU_CONFIG,
-	haiku45: CLAUDE_HAIKU_4_5_CONFIG,
-	sonnet35: CLAUDE_3_5_V2_SONNET_CONFIG,
-	sonnet37: CLAUDE_3_7_SONNET_CONFIG,
-	sonnet40: CLAUDE_SONNET_4_CONFIG,
-	sonnet45: CLAUDE_SONNET_4_5_CONFIG,
-	sonnet46: CLAUDE_SONNET_4_6_CONFIG,
-	opus40: CLAUDE_OPUS_4_CONFIG,
-	opus41: CLAUDE_OPUS_4_1_CONFIG,
-	opus45: CLAUDE_OPUS_4_5_CONFIG,
-	opus46: CLAUDE_OPUS_4_6_CONFIG,
+	haiku35: HAIKU_3_5_CONFIG,
+	haiku45: HAIKU_4_5_CONFIG,
+	sonnet35: SONNET_3_5_V2_CONFIG,
+	sonnet37: SONNET_3_7_CONFIG,
+	sonnet40: SONNET_4_CONFIG,
+	sonnet45: SONNET_4_5_CONFIG,
+	sonnet46: SONNET_4_6_CONFIG,
+	opus40: OPUS_4_CONFIG,
+	opus41: OPUS_4_1_CONFIG,
+	opus45: OPUS_4_5_CONFIG,
+	opus46: OPUS_4_6_CONFIG,
 	// OpenAI Codex models
 	gpt54: GPT_5_4_CONFIG,
 	gpt53codex: GPT_5_3_CODEX_CONFIG,
@@ -133,7 +133,7 @@ export const ALL_MODEL_CONFIGS = {
 
 export type ModelKey = keyof typeof ALL_MODEL_CONFIGS;
 
-/** Union of all canonical first-party model IDs, e.g. 'claude-opus-4-6' | 'claude-sonnet-4-5-20250929' | … */
+/** Union of all canonical first-party model IDs, e.g. 'opus-4-6' | 'sonnet-4-5-20250929' | … */
 export type CanonicalModelId =
 	(typeof ALL_MODEL_CONFIGS)[ModelKey]["firstParty"];
 

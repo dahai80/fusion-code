@@ -255,7 +255,7 @@ export declare const McpbManifestServerSchema: z.ZodObject<
 >;
 export declare const McpbManifestCompatibilitySchema: z.ZodObject<
 	{
-		claude_desktop: z.ZodOptional<z.ZodString>;
+		fusion_desktop: z.ZodOptional<z.ZodString>;
 		platforms: z.ZodOptional<
 			z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 		>;
@@ -281,7 +281,7 @@ export declare const McpbManifestCompatibilitySchema: z.ZodObject<
 	"strict",
 	z.ZodTypeAny,
 	{
-		claude_desktop?: string | undefined;
+		fusion_desktop?: string | undefined;
 		platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 		runtimes?:
 			| {
@@ -291,7 +291,7 @@ export declare const McpbManifestCompatibilitySchema: z.ZodObject<
 			| undefined;
 	},
 	{
-		claude_desktop?: string | undefined;
+		fusion_desktop?: string | undefined;
 		platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 		runtimes?:
 			| {
@@ -608,7 +608,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 			compatibility: z.ZodOptional<
 				z.ZodObject<
 					{
-						claude_desktop: z.ZodOptional<z.ZodString>;
+						fusion_desktop: z.ZodOptional<z.ZodString>;
 						platforms: z.ZodOptional<
 							z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 						>;
@@ -634,7 +634,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 					"strict",
 					z.ZodTypeAny,
 					{
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -644,7 +644,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 							| undefined;
 					},
 					{
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -775,7 +775,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -867,7 +867,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 			license?: string | undefined;
 			compatibility?:
 				| {
-						claude_desktop?: string | undefined;
+						fusion_desktop?: string | undefined;
 						platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 						runtimes?:
 							| {
@@ -960,7 +960,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 		license?: string | undefined;
 		compatibility?:
 			| {
-					claude_desktop?: string | undefined;
+					fusion_desktop?: string | undefined;
 					platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 					runtimes?:
 						| {
@@ -1052,7 +1052,7 @@ export declare const McpbManifestSchema: z.ZodEffects<
 		license?: string | undefined;
 		compatibility?:
 			| {
-					claude_desktop?: string | undefined;
+					fusion_desktop?: string | undefined;
 					platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 					runtimes?:
 						| {

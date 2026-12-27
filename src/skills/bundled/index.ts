@@ -69,11 +69,11 @@ export function initBundledSkills(): void {
 		// the skill's own isEnabled callback decides visibility.
 		registerLoopSkill();
 	}
-	// claudeApi.js (BUILDING_CLAUDE_APPS) block removed: the skill's
-	// claudeApiContent.ts statically imports 26 `./claude-api/*.md` files from a
+	// agentApi.js (BUILDING_FUSION_APPS) block removed: the skill's
+	// agentApiContent.ts statically imports 26 `./agent-api/*.md` files from a
 	// vendored doc tree that was never committed. Dead in shipped builds
-	// (BUILDING_CLAUDE_APPS off → DCE) but the unresolved imports break
-	// dev-full. claudeApi.ts/claudeApiContent.ts deleted alongside. Restore the
+	// (BUILDING_FUSION_APPS off → DCE) but the unresolved imports break
+	// dev-full. agentApi.ts/agentApiContent.ts deleted alongside. Restore the
 	// block + those files if/when the doc tree is actually committed.
 	if (feature("RUN_SKILL_GENERATOR")) {
 		/* eslint-disable @typescript-eslint/no-require-imports */

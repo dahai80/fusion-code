@@ -64,12 +64,12 @@ describe("MlxCapabilityProvider", () => {
 describe("FirstPartyCapabilityProvider", () => {
 	test("known structured-output model ids return true", () => {
 		for (const m of [
-			"claude-sonnet-4-6",
-			"claude-sonnet-4-5",
-			"claude-opus-4-1",
-			"claude-opus-4-5",
-			"claude-opus-4-6",
-			"claude-haiku-4-5",
+			"sonnet-4-6",
+			"sonnet-4-5",
+			"opus-4-1",
+			"opus-4-5",
+			"opus-4-6",
+			"haiku-4-5",
 		]) {
 			const cap = new FirstPartyCapabilityProvider(m);
 			expect(cap.supportsStructuredOutput(), m).toBe(true);
@@ -78,28 +78,28 @@ describe("FirstPartyCapabilityProvider", () => {
 	});
 
 	test("non-structured model ids return false", () => {
-		const cap = new FirstPartyCapabilityProvider("claude-sonnet-4");
+		const cap = new FirstPartyCapabilityProvider("sonnet-4");
 		expect(cap.supportsStructuredOutput()).toBe(false);
 	});
 
-	test("thinking: non-claude-3 models true, claude-3- false", () => {
+	test("thinking: non-the agent-3 models true, the agent-3- false", () => {
 		expect(
-			new FirstPartyCapabilityProvider("claude-sonnet-4-6").supportsThinking(),
+			new FirstPartyCapabilityProvider("sonnet-4-6").supportsThinking(),
 		).toBe(true);
 		expect(
-			new FirstPartyCapabilityProvider("claude-3-haiku").supportsThinking(),
+			new FirstPartyCapabilityProvider("haiku-3").supportsThinking(),
 		).toBe(false);
 	});
 
 	test("maxOutputTokens mirrors static table", () => {
 		expect(
-			new FirstPartyCapabilityProvider("claude-opus-4-6").maxOutputTokens(),
+			new FirstPartyCapabilityProvider("opus-4-6").maxOutputTokens(),
 		).toBe(128_000);
 		expect(
-			new FirstPartyCapabilityProvider("claude-sonnet-4-6").maxOutputTokens(),
+			new FirstPartyCapabilityProvider("sonnet-4-6").maxOutputTokens(),
 		).toBe(128_000);
 		expect(
-			new FirstPartyCapabilityProvider("claude-3-opus").maxOutputTokens(),
+			new FirstPartyCapabilityProvider("opus-3").maxOutputTokens(),
 		).toBe(4_096);
 	});
 
@@ -109,7 +109,7 @@ describe("FirstPartyCapabilityProvider", () => {
 		expect(cap.supportsToolCalling()).toBe(true);
 		// Unknown id not in structured allowlist → false (conservative).
 		expect(cap.supportsStructuredOutput()).toBe(false);
-		// Unknown non-claude-3 id → thinking true (1P branch: !claude-3-).
+		// Unknown non-the agent-3 id → thinking true (1P branch: !the agent-3-).
 		expect(cap.supportsThinking()).toBe(true);
 		expect(cap.maxInputTokens()).toBe(200_000);
 		// No table hit → default max output.
@@ -118,8 +118,8 @@ describe("FirstPartyCapabilityProvider", () => {
 });
 
 describe("GatewayCapabilityProvider", () => {
-	test("foundry: structured true, thinking = !claude-3-", () => {
-		const cap = new GatewayCapabilityProvider("claude-sonnet-4-6", "foundry");
+	test("foundry: structured true, thinking = !the agent-3-", () => {
+		const cap = new GatewayCapabilityProvider("sonnet-4-6", "foundry");
 		expect(cap.provider).toBe("foundry");
 		expect(cap.supportsStructuredOutput()).toBe(true);
 		expect(cap.supportsThinking()).toBe(true);
@@ -128,18 +128,18 @@ describe("GatewayCapabilityProvider", () => {
 
 	test("bedrock: structured false, thinking only sonnet-4/opus-4", () => {
 		const bedrockSonnet = new GatewayCapabilityProvider(
-			"claude-sonnet-4",
+			"sonnet-4",
 			"bedrock",
 		);
 		expect(bedrockSonnet.supportsStructuredOutput()).toBe(false);
 		expect(bedrockSonnet.supportsThinking()).toBe(true);
 
-		const bedrock3 = new GatewayCapabilityProvider("claude-3-haiku", "bedrock");
+		const bedrock3 = new GatewayCapabilityProvider("haiku-3", "bedrock");
 		expect(bedrock3.supportsThinking()).toBe(false);
 	});
 
 	test("vertex: structured false, thinking only sonnet-4/opus-4", () => {
-		const cap = new GatewayCapabilityProvider("claude-opus-4", "vertex");
+		const cap = new GatewayCapabilityProvider("opus-4", "vertex");
 		expect(cap.supportsStructuredOutput()).toBe(false);
 		expect(cap.supportsThinking()).toBe(true);
 		expect(cap.maxInputTokens()).toBe(200_000);
@@ -183,7 +183,7 @@ describe("createLlmCapability factory", () => {
 	});
 
 	test("firstParty (FUSION_CLIENT_KEY set) → FirstPartyCapabilityProvider", async () => {
-		const cap = await createLlmCapability("claude-sonnet-4-6");
+		const cap = await createLlmCapability("sonnet-4-6");
 		expect(cap.provider).toBe("firstParty");
 		expect(cap.supportsStructuredOutput()).toBe(true);
 	});
@@ -193,7 +193,7 @@ describe("createLlmCapability factory", () => {
 		delete process.env.FUSION_CLIENT_KEY;
 		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_CODE_USE_FOUNDRY = "1";
-		const cap = await createLlmCapability("claude-sonnet-4-6");
+		const cap = await createLlmCapability("sonnet-4-6");
 		expect(cap.provider).toBe("foundry");
 		expect(cap.supportsStructuredOutput()).toBe(true);
 	});
@@ -201,22 +201,22 @@ describe("createLlmCapability factory", () => {
 
 describe("createCtx envelope", () => {
 	test("carries llm + cwd + sessionId (firstParty)", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp/proj", "sess-1");
+		const ctx = await createCtx("sonnet-4-6", "/tmp/proj", "sess-1");
 		expect(ctx.llm.provider).toBe("firstParty");
-		expect(ctx.llm.modelId).toBe("claude-sonnet-4-6");
+		expect(ctx.llm.modelId).toBe("sonnet-4-6");
 		expect(ctx.cwd).toBe("/tmp/proj");
 		expect(ctx.sessionId).toBe("sess-1");
 	});
 
 	test("llm capability reads via ctx.llm", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "s");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "s");
 		expect(ctx.llm.supportsStructuredOutput()).toBe(true);
 		expect(ctx.llm.supportsThinking()).toBe(true);
 		expect(ctx.llm.supportsToolCalling()).toBe(true);
 	});
 
 	test("ctx.llm.modelId matches input (seam guard parity)", async () => {
-		const model = "claude-3-haiku";
+		const model = "haiku-3";
 		const ctx = await createCtx(model, "/tmp", "s");
 		// consumer guard `ctx.llm.modelId === model` must hold for seam use.
 		expect(ctx.llm.modelId).toBe(model);
@@ -226,7 +226,7 @@ describe("createCtx envelope", () => {
 
 describe("createCtx fs/tools/exec seams (PR #4)", () => {
 	test("ctx.fs populated (LocalFsCapability, provider local)", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-fs");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-fs");
 		expect(ctx.fs).toBeDefined();
 		expect(ctx.fs.provider).toBe("local");
 	});
@@ -237,7 +237,7 @@ describe("createCtx fs/tools/exec seams (PR #4)", () => {
 		const { join } = await import("node:path");
 		const dir = await mkdtemp(join(tmpdir(), "ctx-seam-"));
 		try {
-			const ctx = await createCtx("claude-sonnet-4-6", dir, "sess-fs-io");
+			const ctx = await createCtx("sonnet-4-6", dir, "sess-fs-io");
 			const path = join(dir, "seam.txt");
 			await ctx.fs.write(path, "seam-data");
 			expect(await ctx.fs.read(path)).toBe("seam-data");
@@ -247,7 +247,7 @@ describe("createCtx fs/tools/exec seams (PR #4)", () => {
 	});
 
 	test("ctx.tools populated (BaseToolsCapability, provider base)", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-tools");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-tools");
 		expect(ctx.tools).toBeDefined();
 		expect(ctx.tools.provider).toBe("base");
 		// Bash always enabled → list non-empty.
@@ -255,25 +255,25 @@ describe("createCtx fs/tools/exec seams (PR #4)", () => {
 	});
 
 	test("ctx.tools.getTool('Bash') defined via seam", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-tools2");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-tools2");
 		expect(ctx.tools.getTool("Bash")?.name).toBe("Bash");
 	});
 
 	test("ctx.exec undefined when FUSION_CODE_CTX_EXEC_ENABLED off (byte-identical default)", async () => {
 		delete process.env.FUSION_CODE_CTX_EXEC_ENABLED;
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-exec-off");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-exec-off");
 		expect(ctx.exec).toBeUndefined();
 	});
 
 	test("ctx.sandbox undefined by default (not injected)", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-sandbox");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-sandbox");
 		expect(ctx.sandbox).toBeUndefined();
 	});
 
 	test("ctx.exec defined when FUSION_CODE_CTX_EXEC_ENABLED=1", async () => {
 		process.env.FUSION_CODE_CTX_EXEC_ENABLED = "1";
 		try {
-			const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-exec-on");
+			const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-exec-on");
 			expect(ctx.exec).toBeDefined();
 			// backend picks executor if routable, else in-process — both valid.
 			expect(["in-process", "executor"]).toContain(ctx.exec?.backend);
@@ -289,42 +289,42 @@ describe("createCtx fs/tools/exec seams (PR #4)", () => {
 // because every existing caller passes no ctx.
 describe("modelSupportsISP / modelSupportsContextManagement ctx seam (G1)", () => {
 	test("no ctx = canonical baseline (firstParty sonnet-4 → true)", () => {
-		// FUSION_CLIENT_KEY set in beforeEach → firstParty. claude-3-haiku → claude-3- → false.
-		expect(modelSupportsISP("claude-sonnet-4-6")).toBe(true);
-		expect(modelSupportsISP("claude-3-haiku")).toBe(false);
-		expect(modelSupportsContextManagement("claude-sonnet-4-6")).toBe(true);
-		expect(modelSupportsContextManagement("claude-3-haiku")).toBe(false);
+		// FUSION_CLIENT_KEY set in beforeEach → firstParty. haiku-3 → the agent-3- → false.
+		expect(modelSupportsISP("sonnet-4-6")).toBe(true);
+		expect(modelSupportsISP("haiku-3")).toBe(false);
+		expect(modelSupportsContextManagement("sonnet-4-6")).toBe(true);
+		expect(modelSupportsContextManagement("haiku-3")).toBe(false);
 	});
 
 	test("ctx matching modelId = provider value (delegates to capability)", async () => {
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-isp");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-isp");
 		expect(ctx.llm.supportsISP()).toBe(true);
 		expect(ctx.llm.supportsContextManagement()).toBe(true);
 		// Seam: passing the matching ctx returns the capability value.
-		expect(modelSupportsISP("claude-sonnet-4-6", ctx)).toBe(true);
-		expect(modelSupportsContextManagement("claude-sonnet-4-6", ctx)).toBe(true);
+		expect(modelSupportsISP("sonnet-4-6", ctx)).toBe(true);
+		expect(modelSupportsContextManagement("sonnet-4-6", ctx)).toBe(true);
 
-		const ctxHaiku = await createCtx("claude-3-haiku", "/tmp", "sess-isp-h");
-		expect(modelSupportsISP("claude-3-haiku", ctxHaiku)).toBe(false);
-		expect(modelSupportsContextManagement("claude-3-haiku", ctxHaiku)).toBe(
+		const ctxHaiku = await createCtx("haiku-3", "/tmp", "sess-isp-h");
+		expect(modelSupportsISP("haiku-3", ctxHaiku)).toBe(false);
+		expect(modelSupportsContextManagement("haiku-3", ctxHaiku)).toBe(
 			false,
 		);
 	});
 
 	test("ctx modelId mismatch = fallback to canonical (guard fires)", async () => {
-		// ctx built for sonnet-4-6, but queried model is claude-3-haiku → guard
+		// ctx built for sonnet-4-6, but queried model is haiku-3 → guard
 		// `ctx.llm.modelId === model` fails → falls through to canonical path.
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-mismatch");
-		expect(modelSupportsISP("claude-3-haiku", ctx)).toBe(false);
-		expect(modelSupportsContextManagement("claude-3-haiku", ctx)).toBe(false);
-		// And the reverse: ctx for claude-3-haiku, queried sonnet-4-6 → canonical true.
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-mismatch");
+		expect(modelSupportsISP("haiku-3", ctx)).toBe(false);
+		expect(modelSupportsContextManagement("haiku-3", ctx)).toBe(false);
+		// And the reverse: ctx for haiku-3, queried sonnet-4-6 → canonical true.
 		const ctxHaiku = await createCtx(
-			"claude-3-haiku",
+			"haiku-3",
 			"/tmp",
 			"sess-mismatch2",
 		);
-		expect(modelSupportsISP("claude-sonnet-4-6", ctxHaiku)).toBe(true);
-		expect(modelSupportsContextManagement("claude-sonnet-4-6", ctxHaiku)).toBe(
+		expect(modelSupportsISP("sonnet-4-6", ctxHaiku)).toBe(true);
+		expect(modelSupportsContextManagement("sonnet-4-6", ctxHaiku)).toBe(
 			true,
 		);
 	});

@@ -50,7 +50,7 @@ Based on detected stack, propose:
 Confirm before writing any files.`;
 
 export const call: LocalCommandCall = async (args, _context) => {
-	const target = args.trim() || "claude";
+	const target = args.trim() || "the agent";
 	console.log(`[project-init] detecting stack for ${target} onboarding`);
 
 	return {

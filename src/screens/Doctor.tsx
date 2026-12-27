@@ -103,7 +103,7 @@ export function Doctor(t0) {
 			},
 			{
 				name: "FUSION_CODE_MAX_OUTPUT_TOKENS",
-				...getModelMaxOutputTokens("claude-opus-4-6"),
+				...getModelMaxOutputTokens("opus-4-6"),
 			},
 		];
 		t4 = envVars.map(_temp8).filter(_temp9);

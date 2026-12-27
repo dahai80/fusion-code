@@ -12,7 +12,7 @@ function modelBelongsToFamily(model: string, family: string): boolean {
 	if (model.includes(family)) {
 		return true;
 	}
-	// Resolve aliases like "best" → "claude-opus-4-6" to check family membership
+	// Resolve aliases like "best" → "opus-4-6" to check family membership
 	if (isModelAlias(model)) {
 		const resolved = parseUserSpecifiedModel(model).toLowerCase();
 		return resolved.includes(family);
@@ -23,7 +23,7 @@ function modelBelongsToFamily(model: string, family: string): boolean {
 /**
  * Check if a model name starts with a prefix at a segment boundary.
  * The prefix must match up to the end of the name or a "-" separator.
- * e.g. "claude-opus-4-5" matches "claude-opus-4-5-20251101" but not "claude-opus-4-50".
+ * e.g. "opus-4-5" matches "opus-4-5-20251101" but not "opus-4-50".
  */
 function prefixMatchesModel(modelName: string, prefix: string): boolean {
 	if (!modelName.startsWith(prefix)) {
@@ -34,8 +34,8 @@ function prefixMatchesModel(modelName: string, prefix: string): boolean {
 
 /**
  * Check if a model matches a version-prefix entry in the allowlist.
- * Supports shorthand like "opus-4-5" (mapped to "claude-opus-4-5") and
- * full prefixes like "claude-opus-4-5". Resolves input aliases before matching.
+ * Supports shorthand like "opus-4-5" (mapped to "opus-4-5") and
+ * full prefixes like "opus-4-5". Resolves input aliases before matching.
  */
 function modelMatchesVersionPrefix(model: string, entry: string): boolean {
 	// Resolve the input model to a full name if it's an alias
@@ -43,14 +43,14 @@ function modelMatchesVersionPrefix(model: string, entry: string): boolean {
 		? parseUserSpecifiedModel(model).toLowerCase()
 		: model;
 
-	// Try the entry as-is (e.g. "claude-opus-4-5")
+	// Try the entry as-is (e.g. "opus-4-5")
 	if (prefixMatchesModel(resolvedModel, entry)) {
 		return true;
 	}
-	// Try with "claude-" prefix (e.g. "opus-4-5" → "claude-opus-4-5")
+	// Try with "the agent-" prefix (e.g. "opus-4-5" → "opus-4-5")
 	if (
-		!entry.startsWith("claude-") &&
-		prefixMatchesModel(resolvedModel, `claude-${entry}`)
+		!entry.startsWith("the agent-") &&
+		prefixMatchesModel(resolvedModel, `the agent-${entry}`)
 	) {
 		return true;
 	}
@@ -72,7 +72,7 @@ function familyHasSpecificEntries(
 			continue;
 		}
 		// Check if entry is a version-qualified variant of this family
-		// e.g., "opus-4-5" or "claude-opus-4-5-20251101" for the "opus" family
+		// e.g., "opus-4-5" or "opus-4-5-20251101" for the "opus" family
 		// Must match at a segment boundary (followed by '-' or end) to avoid
 		// false positives like "opusplan" matching "opus"
 		const idx = entry.indexOf(family);
@@ -95,8 +95,8 @@ function familyHasSpecificEntries(
  * 1. Family aliases ("opus", "sonnet", "haiku") — wildcard for the entire family,
  *    UNLESS more specific entries for that family also exist (e.g., "opus-4-5").
  *    In that case, the family wildcard is ignored and only the specific entries apply.
- * 2. Version prefixes ("opus-4-5", "claude-opus-4-5") — any build of that version
- * 3. Full model IDs ("claude-opus-4-5-20251101") — exact match only
+ * 2. Version prefixes ("opus-4-5", "opus-4-5") — any build of that version
+ * 3. Full model IDs ("opus-4-5-20251101") — exact match only
  */
 export function isModelAllowed(model: string): boolean {
 	// Fusion-MLX local mode: allow all models (models are provided dynamically by the local engine)
@@ -164,8 +164,8 @@ export function isModelAllowed(model: string): boolean {
 		}
 	}
 
-	// Version-prefix matching: "opus-4-5" or "claude-opus-4-5" matches
-	// "claude-opus-4-5-20251101" at a segment boundary
+	// Version-prefix matching: "opus-4-5" or "opus-4-5" matches
+	// "opus-4-5-20251101" at a segment boundary
 	for (const entry of normalizedAllowlist) {
 		if (!isModelFamilyAlias(entry) && !isModelAlias(entry)) {
 			if (modelMatchesVersionPrefix(normalizedModel, entry)) {

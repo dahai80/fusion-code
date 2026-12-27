@@ -179,7 +179,7 @@ function getIntensity(
 	return 1;
 }
 
-// Claude orange color (hex #da7756)
+// Fusion-Code orange color (hex #da7756)
 const heatOrange = chalk.hex("#da7756");
 
 function getHeatmapChar(intensity: number): string {

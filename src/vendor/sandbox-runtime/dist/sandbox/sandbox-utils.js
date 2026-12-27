@@ -31,14 +31,14 @@ export const DANGEROUS_DIRECTORIES = ['.git', '.vscode', '.idea'];
 export function getDangerousDirectories() {
     return [
         ...DANGEROUS_DIRECTORIES.filter(d => d !== '.git'),
-        '.claude/commands',
-        '.claude/agents',
+        '.fusion/commands',
+        '.fusion/agents',
     ];
 }
 /**
  * Normalizes a path for case-insensitive comparison.
  * This prevents bypassing security checks using mixed-case paths on case-insensitive
- * filesystems (macOS/Windows) like `.cLauDe/Settings.locaL.json`.
+ * filesystems (macOS/Windows) like `.fusion/Settings.Local.json`.
  *
  * We always normalize to lowercase regardless of platform for consistent security.
  * @param path The path to normalize
@@ -86,7 +86,7 @@ export function isSymlinkOutsideBoundary(originalPath, resolvedPath) {
     }
     // Handle macOS /tmp -> /private/tmp canonical resolution
     // This is a legitimate system symlink that should be allowed
-    // /tmp/claude -> /private/tmp/claude is OK
+    // /tmp/fusion -> /private/tmp/fusion is OK
     // /var/folders/... -> /private/var/folders/... is OK
     if (normalizedOriginal.startsWith('/tmp/') &&
         normalizedResolved === '/private' + normalizedOriginal) {
@@ -116,12 +116,12 @@ export function isSymlinkOutsideBoundary(originalPath, resolvedPath) {
         return true;
     }
     // If original path starts with resolved path, the resolved path is an ancestor
-    // e.g., /tmp/claude -> /tmp means the symlink points to a broader scope
+    // e.g., /tmp/fusion -> /tmp means the symlink points to a broader scope
     if (normalizedOriginal.startsWith(normalizedResolved + '/')) {
         return true;
     }
     // Also check the canonical form of the original path for macOS
-    // e.g., /tmp/claude should also be checked as /private/tmp/claude
+    // e.g., /tmp/fusion should also be checked as /private/tmp/fusion
     let canonicalOriginal = normalizedOriginal;
     if (normalizedOriginal.startsWith('/tmp/')) {
         canonicalOriginal = '/private' + normalizedOriginal;
@@ -138,7 +138,7 @@ export function isSymlinkOutsideBoundary(originalPath, resolvedPath) {
     // 1. Start with the original path (deeper/same) - already covered by returning false below
     // 2. Start with the canonical original (deeper/same under canonical form)
     // 3. BE the canonical form of the original (e.g., /tmp/x -> /private/tmp/x)
-    // Any other resolution (e.g., /tmp/claude -> /Users/dworken) is outside expected bounds
+    // Any other resolution (e.g., /tmp/fusion -> /Users/dworken) is outside expected bounds
     const resolvedStartsWithOriginal = normalizedResolved.startsWith(normalizedOriginal + '/');
     const resolvedStartsWithCanonical = canonicalOriginal !== normalizedOriginal &&
         normalizedResolved.startsWith(canonicalOriginal + '/');
@@ -244,10 +244,10 @@ export function getDefaultWritePaths() {
         '/dev/tty',
         '/dev/dtracehelper',
         '/dev/autofs_nowait',
-        '/tmp/claude',
-        '/private/tmp/claude',
+        '/tmp/fusion',
+        '/private/tmp/fusion',
         path.join(homeDir, '.npm/_logs'),
-        path.join(homeDir, '.claude/debug'),
+        path.join(homeDir, '.fusion/debug'),
     ];
     return recommendedPaths;
 }
@@ -255,8 +255,8 @@ export function getDefaultWritePaths() {
  * Generate proxy environment variables for sandboxed processes
  */
 export function generateProxyEnvVars(httpProxyPort, socksProxyPort) {
-    // Respect CLAUDE_TMPDIR if set, otherwise default to /tmp/claude
-    const tmpdir = process.env.CLAUDE_TMPDIR || '/tmp/claude';
+    // Respect FUSION_TMPDIR if set, otherwise default to /tmp/fusion
+    const tmpdir = process.env.FUSION_TMPDIR || '/tmp/fusion';
     const envVars = [`SANDBOX_RUNTIME=1`, `TMPDIR=${tmpdir}`];
     // If no proxy ports provided, return minimal env vars
     if (!httpProxyPort && !socksProxyPort) {

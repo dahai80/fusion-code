@@ -24,7 +24,7 @@ function MemoryCommand({
 }): React.ReactNode {
 	const handleSelectMemoryFile = async (memoryPath: string) => {
 		try {
-			// Create claude directory if it doesn't exist (idempotent with recursive)
+			// Create the agent directory if it doesn't exist (idempotent with recursive)
 			if (memoryPath.includes(getFusionConfigHomeDir())) {
 				await mkdir(getFusionConfigHomeDir(), {
 					recursive: true,
