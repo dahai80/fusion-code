@@ -334,6 +334,58 @@ class Tb2AdapterTest(unittest.TestCase):
         self.assertFalse(context.metadata["timed_out"])
         self.assertEqual(context.n_input_tokens, 12)
 
+    def test_outer_cancellation_still_records_process_evidence(self):
+        module = self.load_agent_module()
+        captured = {}
+
+        async def fake_exec(binary, *args, **kwargs):
+            captured["proc"] = await real_exec(
+                sys.executable, "-I", "-c",
+                "import sys, time; sys.stdin.buffer.read(); time.sleep(30)",
+                stdin=asyncio.subprocess.PIPE,
+                stdout=kwargs["stdout"],
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            return captured["proc"]
+
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            mirror = temp_path / "mirror"
+            mirror.mkdir()
+            environment = {
+                "FUSION_CODE_TB2_MIRROR_DIR": str(mirror),
+                "FUSION_CODE_TB2_MAX_DURATION_S": "60",
+                "FUSION_CODE_TB2_AGENT_TIMEOUT_S": "60",
+                "BENCH_STOPLOSS_POLL_S": "0.1",
+            }
+            with patch.dict(os.environ, environment, clear=True), \
+                    patch("asyncio.create_subprocess_exec", side_effect=fake_exec), \
+                    patch.object(module.FusionCodeExternal, "_resolve_container", return_value="container"), \
+                    patch.object(module.FusionCodeExternal, "_write_exec_wrapper", return_value="wrapper"), \
+                    patch.object(module.FusionCodeExternal, "_engine_env", return_value={}), \
+                    patch.object(module.FusionCodeExternal, "_stoploss_config", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_copy_l2_manifest", return_value=None), \
+                    patch.object(module.FusionCodeExternal, "_cleanup_exec_processes", new=unittest.mock.AsyncMock()):
+                agent = module.FusionCodeExternal()
+                agent.model_name = "test-model"
+                agent.logs_dir = temp_path / "logs"
+                agent.logs_dir.mkdir()
+                context = FakeContext()
+
+                async def scenario():
+                    task = asyncio.create_task(agent.run("instruction", object(), context))
+                    while "proc" not in captured or captured["proc"].returncode is not None:
+                        await asyncio.sleep(0.05)
+                    await asyncio.sleep(0.3)
+                    task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await task
+
+                asyncio.run(scenario())
+        self.assertTrue(context.metadata["timed_out"])
+        self.assertIsInstance(context.metadata["process_exit_code"], int)
+        self.assertNotEqual(context.metadata["process_exit_code"], 0)
+
     def test_external_agent_keeps_hook_stderr_out_of_jsonl(self):
         module = self.load_agent_module()
         captured = {}
