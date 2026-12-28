@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { findSecrets, outOfScopeFiles } from "src/services/unattendedRun/scope.js";
+import {
+	findSecrets,
+	outOfScopeFiles,
+} from "src/services/unattendedRun/scope.js";
 
 const node = {
 	id: "n1",
@@ -36,11 +39,11 @@ describe("outOfScopeFiles", () => {
 
 describe("findSecrets", () => {
 	test("added private key block is flagged", () => {
-		const hits = findSecrets([
-			"@@ -1,2 +1,3 @@",
-			" context",
-			"+-----BEGIN RSA PRIVATE KEY-----",
-		].join("\n"));
+		const hits = findSecrets(
+			["@@ -1,2 +1,3 @@", " context", "+-----BEGIN RSA PRIVATE KEY-----"].join(
+				"\n",
+			),
+		);
 		expect(hits).toHaveLength(1);
 		expect(hits[0].kind).toContain("private key");
 	});
@@ -58,7 +61,10 @@ describe("findSecrets", () => {
 
 	test("aws and jwt patterns flagged", () => {
 		const hits = findSecrets(
-			["+id=AKIAIOSFODNN7EXAMPLE", "+token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig"].join("\n"),
+			[
+				"+id=AKIAIOSFODNN7EXAMPLE",
+				"+token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig",
+			].join("\n"),
 		);
 		expect(hits.map((h) => h.kind)).toEqual(["AWS access key id", "JWT"]);
 	});

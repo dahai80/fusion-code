@@ -52,7 +52,9 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 // Scans added/modified diff content for credential-shaped strings.
-export function findSecrets(diffText: string): Array<{ kind: string; line: string }> {
+export function findSecrets(
+	diffText: string,
+): Array<{ kind: string; line: string }> {
 	const hits: Array<{ kind: string; line: string }> = [];
 	for (const line of diffText.split("\n")) {
 		// only inspect content that the change adds

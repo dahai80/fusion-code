@@ -31,7 +31,11 @@ export function validatePlan(plan: RunPlan): PlanValidationResult {
 	}
 	const seen = new Set<string>();
 	for (const node of nodes) {
-		if (!node || typeof node.id !== "string" || !NODE_ID_PATTERN.test(node.id)) {
+		if (
+			!node ||
+			typeof node.id !== "string" ||
+			!NODE_ID_PATTERN.test(node.id)
+		) {
 			errors.push(`invalid node id: ${JSON.stringify((node as PlanNode)?.id)}`);
 			continue;
 		}
@@ -85,7 +89,9 @@ export function validatePlan(plan: RunPlan): PlanValidationResult {
 		}
 	}
 	if (errors.length > 0) {
-		logForDebugging(`unattendedRun plan rejected: ${errors.length} field errors`);
+		logForDebugging(
+			`unattendedRun plan rejected: ${errors.length} field errors`,
+		);
 		return { ok: false, errors };
 	}
 	const cycle = findCycle(nodes);

@@ -69,13 +69,13 @@ export function isMarketplaceAutoUpdate(
  * Matches names containing variations like:
  * - "official" combined with the org name (e.g., "official-fusion-plugins")
  * - org name combined with "official" (e.g., "fusion-official")
- * - Names starting with "anthropic" or "the agent" followed by official-sounding terms
- *   like "marketplace", "plugins" (e.g., "anthropic-marketplace-new", "the agent-plugins-v2")
+ * - Names starting with "anthropic" or "claude" followed by official-sounding terms
+ *   like "marketplace", "plugins" (e.g., "anthropic-marketplace-new", "claude-plugins-v2")
  *
  * The pattern is case-insensitive.
  */
 export const BLOCKED_OFFICIAL_NAME_PATTERN =
-	/(?:official[^a-z0-9]*(anthropic|the agent)|(?:anthropic|the agent)[^a-z0-9]*official|^(?:anthropic|the agent)[^a-z0-9]*(marketplace|plugins|official))/i;
+	/(?:official[^a-z0-9]*(anthropic|claude)|(?:anthropic|claude)[^a-z0-9]*official|^(?:anthropic|claude)[^a-z0-9]*(marketplace|plugins|official))/i;
 
 /**
  * Pattern to detect non-ASCII characters that could be used for homograph attacks.
