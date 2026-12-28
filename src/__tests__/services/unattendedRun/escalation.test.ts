@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
-	normalizeErrorFingerprint,
 	newEscalationState,
 	nextEscalationDecision,
+	normalizeErrorFingerprint,
 } from "src/services/unattendedRun/escalation.js";
 
 describe("normalizeErrorFingerprint", () => {
@@ -38,7 +38,9 @@ describe("nextEscalationDecision", () => {
 
 	test("two consecutive identical operational errors escalate exactly once", () => {
 		const state = newEscalationState();
-		expect(nextEscalationDecision(state, "fp1", "operational").escalate).toBe(false);
+		expect(nextEscalationDecision(state, "fp1", "operational").escalate).toBe(
+			false,
+		);
 		const second = nextEscalationDecision(state, "fp1", "operational");
 		expect(second.escalate).toBe(true);
 		const third = nextEscalationDecision(state, "fp1", "operational");
@@ -48,9 +50,15 @@ describe("nextEscalationDecision", () => {
 
 	test("alternating fingerprints never escalate", () => {
 		const state = newEscalationState();
-		expect(nextEscalationDecision(state, "a", "operational").escalate).toBe(false);
-		expect(nextEscalationDecision(state, "b", "operational").escalate).toBe(false);
-		expect(nextEscalationDecision(state, "a", "operational").escalate).toBe(false);
+		expect(nextEscalationDecision(state, "a", "operational").escalate).toBe(
+			false,
+		);
+		expect(nextEscalationDecision(state, "b", "operational").escalate).toBe(
+			false,
+		);
+		expect(nextEscalationDecision(state, "a", "operational").escalate).toBe(
+			false,
+		);
 	});
 
 	test("security denial never escalates regardless of repetition", () => {

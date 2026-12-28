@@ -80,10 +80,7 @@ export function createLedger(runId: string, planSha256: string): RunLedger {
 	};
 }
 
-export function ensureNode(
-	ledger: RunLedger,
-	nodeId: string,
-): NodeLedgerEntry {
+export function ensureNode(ledger: RunLedger, nodeId: string): NodeLedgerEntry {
 	let entry = ledger.nodes[nodeId];
 	if (!entry) {
 		entry = { status: "pending", attempts: 0, updatedAt: nowIso() };

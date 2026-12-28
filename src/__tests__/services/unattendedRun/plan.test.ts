@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { planExecutionOrder, validatePlan } from "src/services/unattendedRun/plan.js";
+import {
+	planExecutionOrder,
+	validatePlan,
+} from "src/services/unattendedRun/plan.js";
 
-function node(overrides: Partial<Parameters<typeof validatePlan>[0]["nodes"][number]> = {}) {
+function node(
+	overrides: Partial<Parameters<typeof validatePlan>[0]["nodes"][number]> = {},
+) {
 	return {
 		id: "node-1",
 		title: "do a thing",
@@ -15,10 +20,7 @@ function node(overrides: Partial<Parameters<typeof validatePlan>[0]["nodes"][num
 describe("validatePlan", () => {
 	test("accepts a well-formed plan", () => {
 		const plan = {
-			nodes: [
-				node(),
-				node({ id: "node-2", dependsOn: ["node-1"] }),
-			],
+			nodes: [node(), node({ id: "node-2", dependsOn: ["node-1"] })],
 		};
 		expect(validatePlan(plan)).toEqual({ ok: true });
 	});
