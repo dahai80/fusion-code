@@ -76,6 +76,8 @@ const ALLOWLIST: Array<[RegExp, string]> = [
 	[/Anthropic-protocol/, "protocol prose"],
 	// insights friction-type key kept for old analytics event compatibility
 	[/claude_got_blocked/, "legacy analytics key"],
+	// Marketplace impersonation blocklist — must name the vendor it blocks
+	[/BLOCKED_OFFICIAL_NAME_PATTERN/, "impersonation blocklist"],
 ];
 
 function isExcluded(path: string): boolean {

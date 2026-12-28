@@ -199,6 +199,18 @@ export type QueryEngineConfig = {
 };
 
 /**
+ * Terminal result-event subtype for a turn. An API-error terminal turn (e.g.
+ * request timeout after retries are exhausted) must never surface as
+ * subtype "success" with is_error: true — benchmark gates and SDK consumers
+ * classify on subtype, and a contradictory pair makes evidence unusable.
+ */
+export function terminalResultEventSubtype(
+	isApiError: boolean,
+): "success" | "error_during_execution" {
+	return isApiError ? "error_during_execution" : "success";
+}
+
+/**
  * QueryEngine owns the query lifecycle and session state for a conversation.
  * It extracts the core logic from ask() into a standalone class that can be
  * used by both the headless/SDK path and (in a future phase) the REPL.
@@ -1429,6 +1441,12 @@ export class QueryEngine {
 				textResult = lastContent.text;
 			}
 			isApiError = Boolean(result.isApiErrorMessage);
+			if (isApiError) {
+				// The synthetic API-error text (e.g. "Request timed out") is a
+				// transport failure, not the model's answer — never leak it as
+				// the turn result.
+				textResult = "";
+			}
 		}
 
 		// ar-plan PR #7 (S2.1): capture turn result uuid for turn_end shadow
@@ -1444,7 +1462,7 @@ export class QueryEngine {
 		);
 		yield {
 			type: "result",
-			subtype: "success",
+			subtype: terminalResultEventSubtype(isApiError),
 			is_error: isApiError,
 			duration_ms: Date.now() - startTime,
 			duration_api_ms: getTotalAPIDuration(),
