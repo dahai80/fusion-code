@@ -227,7 +227,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					compatibility: z.ZodOptional<
 						z.ZodObject<
 							{
-								claude_desktop: z.ZodOptional<z.ZodString>;
+								fusion_desktop: z.ZodOptional<z.ZodString>;
 								platforms: z.ZodOptional<
 									z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 								>;
@@ -253,7 +253,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 							"strict",
 							z.ZodTypeAny,
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -263,7 +263,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 									| undefined;
 							},
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -394,7 +394,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -485,7 +485,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -577,7 +577,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -668,7 +668,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -919,7 +919,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					compatibility: z.ZodOptional<
 						z.ZodObject<
 							{
-								claude_desktop: z.ZodOptional<z.ZodString>;
+								fusion_desktop: z.ZodOptional<z.ZodString>;
 								platforms: z.ZodOptional<
 									z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 								>;
@@ -945,7 +945,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 							"strict",
 							z.ZodTypeAny,
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -955,7 +955,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 									| undefined;
 							},
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1086,7 +1086,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1178,7 +1178,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1271,7 +1271,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1363,7 +1363,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -1657,7 +1657,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					compatibility: z.ZodOptional<
 						z.ZodObject<
 							{
-								claude_desktop: z.ZodOptional<z.ZodString>;
+								fusion_desktop: z.ZodOptional<z.ZodString>;
 								platforms: z.ZodOptional<
 									z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 								>;
@@ -1683,7 +1683,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 							"strict",
 							z.ZodTypeAny,
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1693,7 +1693,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 									| undefined;
 							},
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1827,7 +1827,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -1933,7 +1933,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -2040,7 +2040,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2146,7 +2146,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2454,7 +2454,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					compatibility: z.ZodOptional<
 						z.ZodObject<
 							{
-								claude_desktop: z.ZodOptional<z.ZodString>;
+								fusion_desktop: z.ZodOptional<z.ZodString>;
 								platforms: z.ZodOptional<
 									z.ZodArray<z.ZodEnum<["darwin", "win32", "linux"]>, "many">
 								>;
@@ -2480,7 +2480,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 							"strict",
 							z.ZodTypeAny,
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -2490,7 +2490,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 									| undefined;
 							},
 							{
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -2624,7 +2624,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -2730,7 +2730,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 					license?: string | undefined;
 					compatibility?:
 						| {
-								claude_desktop?: string | undefined;
+								fusion_desktop?: string | undefined;
 								platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 								runtimes?:
 									| {
@@ -2837,7 +2837,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {
@@ -2943,7 +2943,7 @@ export declare const McpbManifestSchema: z.ZodUnion<
 				license?: string | undefined;
 				compatibility?:
 					| {
-							claude_desktop?: string | undefined;
+							fusion_desktop?: string | undefined;
 							platforms?: ("darwin" | "win32" | "linux")[] | undefined;
 							runtimes?:
 								| {

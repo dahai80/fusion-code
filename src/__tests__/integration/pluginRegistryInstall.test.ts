@@ -58,7 +58,7 @@ mock.module("axios", () => ({
 
 const { createHash } = await import("node:crypto");
 const GOOD_SHA = createHash("sha256").update(GOOD_ZIP).digest("hex");
-const OTHER_SHA = createHash("sha256").update(OTHER_ZIP).digest("hex");
+const _OTHER_SHA = createHash("sha256").update(OTHER_ZIP).digest("hex");
 
 const originalEnv: Record<string, string | undefined> = {};
 let configDir: string;
@@ -151,7 +151,7 @@ describe("registry plugin installation end to end", () => {
 		expect(settings?.enabledPlugins?.[REGISTRY_ID]).toBe(true);
 
 		const commandPath = join(
-			installation!.installPath,
+			installation?.installPath,
 			"commands",
 			"registry-smoke.md",
 		);

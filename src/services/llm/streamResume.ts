@@ -3,7 +3,7 @@
 // When a local MLX streaming generation drops mid-way due to a transport/timeout-class
 // error (not a user abort), the client reconnects to the gateway's resume endpoint
 // (GET /v1/messages/{sid}/events) carrying Last-Event-ID, merging replayed frames +
-// the live tail to continue claude.ts's for-await, instead of resending the whole turn.
+// the live tail to continue the agent core's for-await, instead of resending the whole turn.
 //
 // Server contract (gw#123, read-only): config routing.stream.resume_enabled (default false)
 // AND route == LocalBackend; sid = request X-Request-ID; response header X-Fusion-Stream-ID;
@@ -18,7 +18,7 @@
 //   B3 streamViaSeam sseToChunk discards evt.id
 // Solution: teeCursor extracts id: into a mutable ref via a side channel before transform; sid is read from the
 // streamResponse headers (passed through by B2); resume-eligible errors (timeout-class = pipe drained, lag=0)
-// reconnect in claude.ts's catch, STATE-CONTINUATION (deep-clone the pre-drop StreamState as the continuation seed)
+// reconnect in the agent core's catch, STATE-CONTINUATION (deep-clone the pre-drop StreamState as the continuation seed)
 // merges with no replayed out-of-order frames.
 //
 // default-off (FUSION_CODE_STREAM_RESUME_ENABLED), off = byte-identical. env-gate instead of
@@ -57,11 +57,11 @@ export function maxAttempts(): number {
 
 // ─── Cursor side channel (teeCursor) ──────────────────────────────────
 // B1 fix: split SSE frames before transform, extract id: <sid>:<seq> into a mutable ref,
-// pass frames through to transform unchanged. When claude.ts drops, it reads ref.current for the cursor.
+// pass frames through to transform unchanged. When the agent core drops, it reads ref.current for the cursor.
 
-// Cursor ref: mutable, not written by transform/adapter; claude.ts reads the last seen id on drop.
+// Cursor ref: mutable, not written by transform/adapter; the agent core reads the last seen id on drop.
 export type CursorRef = { current: string };
-// State ref: transform writes live state on every processChunk; claude.ts deep-clones it on drop.
+// State ref: transform writes live state on every processChunk; the agent core deep-clones it on drop.
 export type StateRef = { current: StreamState | undefined };
 
 // Split SSE frames (separated by \n\n), extract each frame's id: line into the ref, pass frames through untouched.
@@ -122,7 +122,7 @@ export function teeCursor(rawResponseBody: ReadableStream<Uint8Array>): {
 // resume GET: real global fetch direct to baseUrl (bypasses the createFusionMlxFetch interceptor).
 // Cursor Last-Event-ID header = "<sid>:<seq>" (gateway parses via LastIndex(":")+Atoi).
 // Returns the resumed OpenAI-SSE Response (with id: lines, same shape as the original stream).
-// 404 (disabled/evicted/TTL) / non-2xx → throws (claude.ts falls to the existing fallback).
+// 404 (disabled/evicted/TTL) / non-2xx → throws (the agent core falls to the existing fallback).
 export async function resumeStreamFetch(
 	sid: string,
 	cursor: string,
@@ -200,17 +200,17 @@ export async function resumeStreamFetch(
 
 // ─── Merge (STATE-CONTINUATION) ───────────────────────────────
 // Seed-continue via transformMLXStreamToMessages(resumed, model, seedState), dropping the first
-// message_start (claude.ts already holds this turn's message_start); the seed continues contentIndex/
+// message_start (the agent core already holds this turn's message_start); the seed continues contentIndex/
 // textBuffer/emittedTextLen/textBlockOpen/thinkingBlockOpen/currentToolCall →
 // correct indices / only new text emitted / mid-tool args continued / spurious content_block_start suppressed.
 
 // Merge: seed-continue the transform of the resumed OpenAI-SSE, dropping the first message_start.
-// Seed = deep clone of the pre-drop StreamState (claude.ts clones at the drop point, isolating the two streams from corruption).
-// Continuation: contentIndex continues at N (the resumed content_block_start lands at the index claude.ts expects, no RangeError);
+// Seed = deep clone of the pre-drop StreamState (the agent core clones at the drop point, isolating the two streams from corruption).
+// Continuation: contentIndex continues at N (the resumed content_block_start lands at the index the agent core expects, no RangeError);
 //   textBuffer/emittedTextLen continue → slice emits only new text (no duplicates); textBlockOpen true →
 //   suppresses spurious content_block_start; currentToolCall continues mid-tool → args append under the same id/name.
 // Sole filter: drop the message_start the resumed transform emits on startup (it carries a new message_id + zero usage
-//   that would overwrite claude.ts's partialMessage for this turn). The trailing message_delta+message_stop are only sent on real completion → keep them.
+//   that would overwrite the agent core's partialMessage for this turn). The trailing message_delta+message_stop are only sent on real completion → keep them.
 export async function* mergeResumedStream(
 	resumedResponse: Response,
 	model: string,
@@ -220,10 +220,10 @@ export async function* mergeResumedStream(
 ): AsyncGenerator<AnthropicStreamEvent> {
 	let droppedMessageStart = false;
 	// P1-25: thread stateRef through to the resumed transform. Without it the
-	// resumed stream's evolving state is invisible to claude.ts, so a SECOND
+	// resumed stream's evolving state is invisible to the agent core, so a SECOND
 	// drop during resume would clone the STALE pre-drop state again → re-emit
 	// already-received resumed bytes (duplicate text) or RangeError on index
-	// mismatch. The ref gives claude.ts the live resumed state to clone next.
+	// mismatch. The ref gives the agent core the live resumed state to clone next.
 	const resumed = transformMLXStreamToMessages(
 		resumedResponse,
 		model,
@@ -249,19 +249,19 @@ export async function* mergeResumedStream(
 // → cursor+state consistent, replay safe). Excludes hard transport resets (in-flight lag → cursor
 // over-consumes → replay loses frames → corruption/RangeError) + APIError 4xx (server-side rejection; resume
 // cannot fix auth) + user aborts.
-// streamIdleAborted = claude.ts's 300s watchdog already fired (no new chunks = drained, safe).
+// streamIdleAborted = the agent core's 300s watchdog already fired (no new chunks = drained, safe).
 export function isResumeEligibleError(
 	error: unknown,
 	streamIdleAborted: boolean,
 	producedContent = false,
 ): boolean {
 	if (!(error instanceof Error)) return false;
-	// idle-watchdog abort = claude.ts saw no new chunks for 300s = pipe drained (lag=0).
+	// idle-watchdog abort = the agent core saw no new chunks for 300s = pipe drained (lag=0).
 	// Even if content was already produced, the cursor records the last delivered event → replay starts from the cursor, no duplicates.
 	// So an idle-abort is always safe (independent of producedContent).
 	if (streamIdleAborted) return true;
 	// Timeout-class: MLX idle (msg "Idle timeout" / "timeout") / seam StallTimeoutError
-	// (name contains Timeout) / claude.ts watchdog idle. isTimeoutErrorLike already covers messages containing
+	// (name contains Timeout) / the agent core watchdog idle. isTimeoutErrorLike already covers messages containing
 	// "timeout" (case-insensitive, incl. "Idle timeout") + names containing "Timeout".
 	// P1-4 (audit 0901): a generic timeout does not guarantee the pipe is drained — a request-level hard timeout
 	// can fire mid-stream, where the cursor may lag behind events the server already persisted → replay would
@@ -273,16 +273,16 @@ export function isResumeEligibleError(
 }
 
 // ─── Response side-channel attachment (WeakMap) ───────────────────────────
-// The adapter attaches {cursorRef, stateRef} to the mlxResponse; claude.ts retrieves them on drop.
+// The adapter attaches {cursorRef, stateRef} to the mlxResponse; the agent core retrieves them on drop.
 
 // Response side-channel attachment: the adapter attaches {cursorRef, stateRef} to mlxResponse;
-// claude.ts retrieves them on drop. WeakMap key = the Response object (a Symbol prop would also work; WeakMap is more robust).
+// the agent core retrieves them on drop. WeakMap key = the Response object (a Symbol prop would also work; WeakMap is more robust).
 export interface ResumeRefs {
 	cursorRef: CursorRef;
 	stateRef: StateRef;
 	sid: string;
 	// The resume GET needs baseUrl + authHeaders: the adapter already built them; attach to avoid
-	// claude.ts depending on adapter-private helpers (getMlxBaseUrl/getMlxAuthHeaders). Pure function values, a snapshot suffices.
+	// the agent core depending on adapter-private helpers (getMlxBaseUrl/getMlxAuthHeaders). Pure function values, a snapshot suffices.
 	baseUrl: string;
 	authHeaders: Record<string, string>;
 }
@@ -298,7 +298,7 @@ export function getResumeRefs(response: Response): ResumeRefs | undefined {
 }
 
 // ─── audit 2.2.2: idle-watchdog abort gate + refs survivor ────────────
-// Two claude.ts pure decisions extracted into tested contracts (the original bug = this logic was inlined with no test coverage).
+// Two the agent core pure decisions extracted into tested contracts (the original bug = this logic was inlined with no test coverage).
 
 // audit 2.2.2: should an abort-shaped error (no user signal) skip the synthetic-timeout throw
 // and fall to the resume check? Only when the idle-watchdog fired AND resume is on — otherwise

@@ -21,7 +21,7 @@ export function getVertexConfig(): {
 	const modelId =
 		process.env.FUSION_MODEL ||
 		process.env.VERTEX_MODEL ||
-		"claude-sonnet-4@20250514";
+		"sonnet-4@20250514";
 	if (!projectId) {
 		logForDebugging(
 			"[Vertex] WARNING: No Google Cloud project ID configured. Set GOOGLE_CLOUD_PROJECT.",

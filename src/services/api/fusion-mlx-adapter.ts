@@ -1628,7 +1628,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 		const baseUrl = getMlxBaseUrl();
 
 		// count_tokens request: forwarded to fusion-mlx /v1/messages/count_tokens for exact counting (no generation)
-		// fusion-mlx counts with the loaded engine tokenizer + the same /v1/messages chat template (F12); claude- aliases pass through
+		// fusion-mlx counts with the loaded engine tokenizer + the same /v1/messages chat template (F12); the agent- aliases pass through
 		if (url.includes("/v1/messages/count_tokens")) {
 			let countBody: Record<string, unknown> = {};
 			if (init?.body) {
@@ -1787,7 +1787,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				body.system as string | Array<Record<string, unknown>> | undefined,
 			);
 
-			// MLX mode: always override with the adapter model, ignoring the model the SDK passed (may be a cloud model name like claude-sonnet-*)
+			// MLX mode: always override with the adapter model, ignoring the model the SDK passed (may be a cloud model name like sonnet-*)
 			const resolvedModel = model;
 			// Auto-detect image/video models → switch to the recommended code model
 			const imageModelKeywords = [
@@ -1992,7 +1992,7 @@ export function createFusionMlxFetch(model: string): typeof globalThis.fetch {
 				//   ① teeCursor side-channels id:<sid>:<seq> before the transform → cursorRef
 				//   ② stateRef lets the transform attach the live StreamState (deep-cloned to seed continuation on disconnect)
 				//   ③ attachResumeRefs attaches to the OUTPUT Response (the encodeStreamToMessagesSSE return value),
-				//      because claude.ts holds streamResponse = that OUTPUT (WeakMap key = the Response object).
+				//      because the agent core holds streamResponse = that OUTPUT (WeakMap key = the Response object).
 				//   off → no wrap/refs, transform takes 3 args, byte-identical original behavior.
 				const resumeOn = isStreamResumeEnabled();
 				const sid = resumeOn

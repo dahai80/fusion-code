@@ -1513,7 +1513,7 @@ function runHeadlessStreaming(
 	let bridgeLastForwardedIndex = 0;
 
 	// Forward new messages from mutableMessages to the bridge.
-	// Called incrementally during each turn (so claude.ai sees progress
+	// Called incrementally during each turn (so the web app sees progress
 	// and stays alive during permission waits) and again after the turn.
 	//
 	// writeMessages has its own UUID-based dedup (initialMessageUUIDs,
@@ -2201,23 +2201,32 @@ function runHeadlessStreaming(
 							},
 						})) {
 							// Forward messages to bridge incrementally (mid-turn) so
-							// claude.ai sees progress and the connection stays alive
+							// the web app sees progress and the connection stays alive
 							// while blocked on permission requests.
 							forwardMessagesToBridge();
 
 							if (message.type === "result") {
 								if (
-									inputClosed &&
-									(message.subtype === "error_max_duration" ||
-										message.subtype === "error_max_turns")
+									message.subtype === "error_max_duration" ||
+									message.subtype === "error_max_turns"
 								) {
-									terminalResultEmitted = true;
-									logForDiagnosticsNoPII(
-										"info",
-										"headless_terminal_result_received",
-										{ subtype: message.subtype },
-									);
-									abortController?.abort(message.subtype);
+									// Bounded terminal outcomes are task-final regardless of
+									// whether input is one-shot (inputClosed) or persistent
+									// stream-json. Abort remaining background work in both modes
+									// so orphaned tools don't run past the deadline. Output close
+									// still only happens for one-shot below, so persistent
+									// sessions keep their stream open.
+									if (!terminalResultEmitted) {
+										terminalResultEmitted = true;
+										logForDiagnosticsNoPII(
+											"info",
+											"headless_terminal_result_received",
+											{ subtype: message.subtype, inputClosed },
+										);
+									}
+									if (abortController && !abortController.signal.aborted) {
+										abortController.abort(message.subtype);
+									}
 								}
 								// Flush pending SDK events so they appear before result on the stream.
 								for (const event of drainSdkEvents()) {
@@ -3648,7 +3657,7 @@ function runHeadlessStreaming(
 				} else if (message.request.subtype === "get_settings") {
 					const currentAppState = getAppState();
 					const model = getMainLoopModel();
-					// modelSupportsEffort gate matches claude.ts — applied.effort must
+					// modelSupportsEffort gate matches the agent core — applied.effort must
 					// mirror what actually goes to the API, not just what's configured.
 					const effort = modelSupportsEffort(model)
 						? resolveAppliedEffort(model, currentAppState.effortValue)

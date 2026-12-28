@@ -23,7 +23,7 @@ type IdleNotificationEffectCtx = {
 export function maybeScheduleIdleNotification(
 	ctx: IdleNotificationEffectCtx,
 ): (() => void) | undefined {
-	// Don't set up notification if Claude is busy
+	// Don't set up notification if Fusion-Code is busy
 	if (ctx.isLoading) return;
 
 	// Only enable notifications after the first new interaction in this session

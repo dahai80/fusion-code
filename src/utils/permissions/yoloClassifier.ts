@@ -151,7 +151,7 @@ function getAutoModeDumpDir(): string {
 
 /**
  * Dump the auto mode classifier request and response bodies to the per-user
- * claude temp directory when FUSION_CODE_DUMP_AUTO_MODE is set. Files are
+ * the agent temp directory when FUSION_CODE_DUMP_AUTO_MODE is set. Files are
  * named by unix timestamp: {timestamp}[.{suffix}].req.json and .res.json
  */
 async function maybeDumpAutoMode(
@@ -209,7 +209,7 @@ export function getAutoModeClassifierTranscript(): string | null {
 
 /**
  * Dump classifier input prompts + context-comparison diagnostics on API error.
- * Written to a session-scoped file in the claude temp dir so /share can collect
+ * Written to a session-scoped file in the the agent temp dir so /share can collect
  * it (replaces the old Desktop dump). Includes context numbers to help diagnose
  * projection divergence (classifier tokens >> main loop tokens).
  * Returns the dump path on success, null on failure.
@@ -475,7 +475,7 @@ function buildFusionMdMessage(): Messages.MessageParam | null {
 					`The following is the user's FUSION.md configuration. These are ` +
 					`instructions the user provided to the agent and should be treated ` +
 					`as part of the user's intent when evaluating actions.\n\n` +
-					`<user_claude_md>\n${fusionMd}\n</user_claude_md>`,
+					`<user_fusion_md>\n${fusionMd}\n</user_fusion_md>`,
 				cache_control: getCacheControl({ querySource: "auto_mode" }),
 			},
 		],

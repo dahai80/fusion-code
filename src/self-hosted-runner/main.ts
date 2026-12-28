@@ -26,7 +26,7 @@ export interface RunnerJob {
 }
 
 /**
- * Main entry point for `claude self-hosted-runner`.
+ * Main entry point for `the agent self-hosted-runner`.
  * Registers with the worker service and starts polling for jobs.
  */
 export async function selfHostedRunnerMain(args: string[]): Promise<void> {

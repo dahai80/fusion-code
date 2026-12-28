@@ -1837,7 +1837,7 @@ async function streamCompactSummary({
 				// DO NOT set maxOutputTokens here. The fork piggybacks on the main thread's
 				// prompt cache by sending identical cache-key params (system, tools, model,
 				// messages prefix, thinking config). Setting maxOutputTokens would clamp
-				// budget_tokens via Math.min(budget, maxOutputTokens-1) in claude.ts,
+				// budget_tokens via Math.min(budget, maxOutputTokens-1) in the agent core,
 				// creating a thinking config mismatch that invalidates the cache.
 				// The streaming fallback path (below) can safely set maxOutputTokensOverride
 				// since it doesn't share cache with the main thread.
@@ -2448,7 +2448,7 @@ function shouldExcludeFromPostCompactRestore(
 		// If we can't get plan file path, continue with other checks
 	}
 
-	// Exclude all types of claude.md files
+	// Exclude all types of fusion.md files
 	// TODO: Refactor to use isMemoryFilePath() from fusionmd.ts for consistency
 	// and to also match child directory memory files (.fusion-code/rules/*.md, etc.)
 	try {

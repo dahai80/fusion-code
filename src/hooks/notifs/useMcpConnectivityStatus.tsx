@@ -21,7 +21,7 @@ export function useMcpConnectivityStatus(t0) {
 			if (getIsRemoteMode()) {
 				return;
 			}
-			// claude.ai MCP connectors removed with the cloud account stack —
+			// the web app MCP connectors removed with the cloud account stack —
 			// no client can have type "fusionai-proxy", so the local filters
 			// below cover every remaining server.
 			const failedLocalClients = mcpClients.filter(_temp);

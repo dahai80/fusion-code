@@ -41,9 +41,9 @@ const FIRSTPARTY_MAX_OUTPUT: Record<string, number> = {
 	"haiku-4": 64_000,
 	"opus-4-1": 32_000,
 	"opus-4": 32_000,
-	"claude-3-opus": 4_096,
-	"claude-3-sonnet": 8_192,
-	"claude-3-haiku": 4_096,
+	"opus-3": 4_096,
+	"sonnet-3": 8_192,
+	"haiku-3": 4_096,
 	"3-5-sonnet": 8_192,
 	"3-5-haiku": 8_192,
 	"3-7-sonnet": 64_000,
@@ -51,8 +51,8 @@ const FIRSTPARTY_MAX_OUTPUT: Record<string, number> = {
 
 // Semantic model-id detection (de-branding #419): replaces hardcoded substring
 // heuristics with structured family/generation parsing. Canonical forms:
-// "claude-3-opus" / "claude-3-5-sonnet" (gen-3 scheme) and
-// "claude-opus-4-6" / "claude-sonnet-4" (gen-4 scheme). Either way the first
+// "opus-3" / "sonnet-3-5" (gen-3 scheme) and
+// "opus-4-6" / "sonnet-4" (gen-4 scheme). Either way the first
 // numeric segment is the major generation and the second (if present) the minor.
 interface ParsedModelId {
 	family: "opus" | "sonnet" | "haiku" | null;
@@ -85,7 +85,7 @@ function modelVersion(parsed: ParsedModelId): number | null {
 	return parsed.major + (parsed.minor ?? 0) / 10;
 }
 
-// Legacy-generation claude models (3.x) lack thinking/ISP/context-management.
+// Legacy-generation the agent models (3.x) lack thinking/ISP/context-management.
 // Unknown families (third-party ids behind a proxy) are treated as modern.
 function isLegacyGeneration(parsed: ParsedModelId): boolean {
 	return parsed.family !== null && parsed.major !== null && parsed.major < 4;

@@ -164,7 +164,7 @@ function printResumeHint(): void {
 	) {
 		try {
 			const sessionId = getSessionId();
-			// Don't show resume hint if no session file exists (e.g., subcommands like `claude update`)
+			// Don't show resume hint if no session file exists (e.g., subcommands like `fusion-code update`)
 			if (!sessionIdExists(sessionId)) {
 				return;
 			}
@@ -444,7 +444,7 @@ export async function gracefulShutdown(
 	// Budget = max(5s, hook budget + 3.5s headroom for cleanup + analytics flush).
 	failsafeTimer = setTimeout(
 		(code) => {
-			logForDiagnosticsNoPII("warning", "shutdown_failsafe_fired", {
+			logForDiagnosticsNoPII("warn", "shutdown_failsafe_fired", {
 				exit_code: code,
 			});
 			cleanupTerminalModes();

@@ -4,17 +4,17 @@ import type { BetaUsage as Usage } from "src/types/messages-protocol.js";
 import { setHasUnknownModelCost } from "../bootstrap/state.js";
 import { isFastModeEnabled } from "./fastMode.js";
 import {
-	CLAUDE_3_5_HAIKU_CONFIG,
-	CLAUDE_3_5_V2_SONNET_CONFIG,
-	CLAUDE_3_7_SONNET_CONFIG,
-	CLAUDE_HAIKU_4_5_CONFIG,
-	CLAUDE_OPUS_4_1_CONFIG,
-	CLAUDE_OPUS_4_5_CONFIG,
-	CLAUDE_OPUS_4_6_CONFIG,
-	CLAUDE_OPUS_4_CONFIG,
-	CLAUDE_SONNET_4_5_CONFIG,
-	CLAUDE_SONNET_4_6_CONFIG,
-	CLAUDE_SONNET_4_CONFIG,
+	HAIKU_3_5_CONFIG,
+	SONNET_3_5_V2_CONFIG,
+	SONNET_3_7_CONFIG,
+	HAIKU_4_5_CONFIG,
+	OPUS_4_1_CONFIG,
+	OPUS_4_5_CONFIG,
+	OPUS_4_6_CONFIG,
+	OPUS_4_CONFIG,
+	SONNET_4_5_CONFIG,
+	SONNET_4_6_CONFIG,
+	SONNET_4_CONFIG,
 } from "./model/configs.js";
 import {
 	firstPartyNameToCanonical,
@@ -25,7 +25,7 @@ import {
 
 import { isFusionMlxProvider } from "./model/providers.js";
 
-// @see https://platform.fusion-code.com/docs/en/about-claude/pricing
+// @see https://platform.fusion-code.com/docs/en/pricing
 export type ModelCosts = {
 	inputTokens: number;
 	outputTokens: number;
@@ -111,29 +111,29 @@ export function getOpus46CostTier(fastMode: boolean): ModelCosts {
 }
 
 // @[MODEL LAUNCH]: Add a pricing entry for the new model below.
-// Costs from https://platform.fusion-code.com/docs/en/about-claude/pricing
+// Costs from https://platform.fusion-code.com/docs/en/pricing
 // Web search cost: $10 per 1000 requests = $0.01 per request
 export const MODEL_COSTS: Record<ModelShortName, ModelCosts> = {
-	[firstPartyNameToCanonical(CLAUDE_3_5_HAIKU_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(HAIKU_3_5_CONFIG.firstParty)]:
 		COST_HAIKU_35,
-	[firstPartyNameToCanonical(CLAUDE_HAIKU_4_5_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(HAIKU_4_5_CONFIG.firstParty)]:
 		COST_HAIKU_45,
-	[firstPartyNameToCanonical(CLAUDE_3_5_V2_SONNET_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(SONNET_3_5_V2_CONFIG.firstParty)]:
 		COST_TIER_3_15,
-	[firstPartyNameToCanonical(CLAUDE_3_7_SONNET_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(SONNET_3_7_CONFIG.firstParty)]:
 		COST_TIER_3_15,
-	[firstPartyNameToCanonical(CLAUDE_SONNET_4_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(SONNET_4_CONFIG.firstParty)]:
 		COST_TIER_3_15,
-	[firstPartyNameToCanonical(CLAUDE_SONNET_4_5_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(SONNET_4_5_CONFIG.firstParty)]:
 		COST_TIER_3_15,
-	[firstPartyNameToCanonical(CLAUDE_SONNET_4_6_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(SONNET_4_6_CONFIG.firstParty)]:
 		COST_TIER_3_15,
-	[firstPartyNameToCanonical(CLAUDE_OPUS_4_CONFIG.firstParty)]: COST_TIER_15_75,
-	[firstPartyNameToCanonical(CLAUDE_OPUS_4_1_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(OPUS_4_CONFIG.firstParty)]: COST_TIER_15_75,
+	[firstPartyNameToCanonical(OPUS_4_1_CONFIG.firstParty)]:
 		COST_TIER_15_75,
-	[firstPartyNameToCanonical(CLAUDE_OPUS_4_5_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(OPUS_4_5_CONFIG.firstParty)]:
 		COST_TIER_5_25,
-	[firstPartyNameToCanonical(CLAUDE_OPUS_4_6_CONFIG.firstParty)]:
+	[firstPartyNameToCanonical(OPUS_4_6_CONFIG.firstParty)]:
 		COST_TIER_5_25,
 	// Fusion-MLX local model (zero cost)
 	"fusion-mlx-local": COST_LOCAL_MLX,

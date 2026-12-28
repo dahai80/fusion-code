@@ -50,7 +50,7 @@ function installFromNpm(): boolean {
 	try {
 		const result = execFileSync(
 			"uipro",
-			["init", "--ai", "claude", "--force", "--offline"],
+			["init", "--ai", "the agent", "--force", "--offline"],
 			{
 				encoding: "utf-8",
 				timeout: 30000,
@@ -78,7 +78,7 @@ function ensureUiproInstalled(): boolean {
 	if (installFromNpm()) return true;
 
 	logForDebugging(
-		"[Plugin:uipro] auto-install failed; user can run: uipro init --ai claude",
+		"[Plugin:uipro] auto-install failed; user can run: uipro init --ai fusion-code",
 	);
 	return false;
 }
@@ -101,7 +101,7 @@ const uiproSkill: BundledSkillDefinition = {
 			return [
 				{
 					type: "text",
-					text: "UI/UX Pro Max skill data not available. Install it with:\n  npm install -g uipro-cli\n  uipro init --ai claude\nThen restart fusion-code.",
+					text: "UI/UX Pro Max skill data not available. Install it with:\n  npm install -g uipro-cli\n  uipro init --ai fusion-code\nThen restart fusion-code.",
 				},
 			];
 		}

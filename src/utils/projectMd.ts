@@ -873,7 +873,7 @@ export const getMemoryFiles = memoize(
 		}
 
 		// When running from a git worktree nested inside its main repo (e.g.,
-		// .fusion-code/worktrees/<name>/ from `claude -w`), the upward walk passes
+		// .fusion-code/worktrees/<name>/ from `the agent -w`), the upward walk passes
 		// through both the worktree root and the main repo root. Both contain
 		// checked-in files like FUSION.md and .fusion-code/rules/*.md, so the same
 		// content gets loaded twice. Skip Project-type (checked-in) files from

@@ -1,7 +1,7 @@
 import React from "react";
 import { c as _c } from "react/compiler-runtime";
 import { logEvent } from "src/services/analytics/index.js";
-import { Box, Link, Text } from "../ink.js";
+import { Box, Text } from "../ink.js";
 import type { ExternalFusionMdInclude } from "../utils/projectMd.js";
 import { saveCurrentProjectConfig } from "../utils/config.js";
 import { Select } from "./CustomSelect/index.js";

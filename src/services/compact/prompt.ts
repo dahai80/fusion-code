@@ -342,7 +342,7 @@ export function formatCompactSummary(summary: string): string {
 		const open = formattedSummary.indexOf("<summary>");
 		const content = formattedSummary.slice(open + "<summary>".length);
 		formattedSummary =
-			formattedSummary.slice(0, open) + `Summary:\n${content.trim()}`;
+			`${formattedSummary.slice(0, open)}Summary:\n${content.trim()}`;
 	}
 
 	// Clean up extra whitespace between sections

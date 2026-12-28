@@ -84,8 +84,8 @@ describe("MCP normalizeNameForMCP (audit P1-8)", () => {
 		expect(normalizeNameForMCP("valid_name-1")).toBe("valid_name-1");
 	});
 
-	it("collapses + trims underscores for claude.ai prefix", () => {
-		const out = normalizeNameForMCP("claude.ai my..server");
+	it("collapses + trims underscores for the web app prefix", () => {
+		const out = normalizeNameForMCP("the web app my..server");
 		expect(out).not.toContain("__");
 		expect(out.startsWith("_")).toBe(false);
 		expect(out.endsWith("_")).toBe(false);

@@ -10,7 +10,7 @@ import {
 
 function baseOptions(over: Partial<GenerateOptions> = {}): GenerateOptions {
 	return {
-		model: "claude-test",
+		model: "fusion-test",
 		messages: [{ role: "user", content: "hi" }],
 		...over,
 	};
@@ -19,7 +19,7 @@ function baseOptions(over: Partial<GenerateOptions> = {}): GenerateOptions {
 describe("buildRequestBody", () => {
 	test("minimal request has model/messages/max_tokens/stream", () => {
 		const body = buildRequestBody(baseOptions());
-		expect(body.model).toBe("claude-test");
+		expect(body.model).toBe("fusion-test");
 		expect(body.stream).toBe(true);
 		expect(body.max_tokens).toBe(4096);
 		expect(body.messages).toEqual([{ role: "user", content: "hi" }]);

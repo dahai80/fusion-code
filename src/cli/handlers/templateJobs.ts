@@ -62,9 +62,9 @@ export async function templatesMain(args: string[]): Promise<void> {
 			await handleReply(args.slice(1));
 			break;
 		default:
-			console.log('Usage: claude new <template-name> [--description "..." ]');
-			console.log("       claude list");
-			console.log("       claude reply <job-id> <response>");
+			console.log('Usage: the agent new <template-name> [--description "..." ]');
+			console.log("       the agent list");
+			console.log("       the agent reply <job-id> <response>");
 	}
 }
 

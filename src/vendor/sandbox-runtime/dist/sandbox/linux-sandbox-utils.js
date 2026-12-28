@@ -323,8 +323,8 @@ export function checkLinuxDependencies(seccompConfig) {
  */
 export async function initializeLinuxNetworkBridge(httpProxyPort, socksProxyPort) {
     const socketId = randomBytes(8).toString('hex');
-    const httpSocketPath = join(tmpdir(), `claude-http-${socketId}.sock`);
-    const socksSocketPath = join(tmpdir(), `claude-socks-${socketId}.sock`);
+    const httpSocketPath = join(tmpdir(), `fusion-http-${socketId}.sock`);
+    const socksSocketPath = join(tmpdir(), `fusion-socks-${socketId}.sock`);
     // Start HTTP bridge
     const httpSocatArgs = [
         `UNIX-LISTEN:${httpSocketPath},fork,reuseaddr`,
@@ -546,8 +546,8 @@ async function generateFilesystemArgs(readConfig, writeConfig, ripgrepConfig = {
             }
             // Check for symlinks in the path - if any parent component is a symlink,
             // mount /dev/null there to prevent symlink replacement attacks.
-            // Attack scenario: .claude is a symlink to ./decoy/, attacker deletes
-            // symlink and creates real .claude/settings.json with malicious hooks.
+            // Attack scenario: .fusion is a symlink to ./decoy/, attacker deletes
+            // symlink and creates real .fusion/settings.json with malicious hooks.
             const symlinkInPath = findSymlinkInPath(normalizedPath, allowedWritePaths);
             if (symlinkInPath) {
                 denyWriteArgs.push('--ro-bind', '/dev/null', symlinkInPath);
@@ -587,7 +587,7 @@ async function generateFilesystemArgs(readConfig, writeConfig, ripgrepConfig = {
                     // of /dev/null. This prevents the component from appearing as a file
                     // which breaks tools that expect to traverse it as a directory.
                     if (firstNonExistent !== normalizedPath) {
-                        const emptyDir = fs.mkdtempSync(path.join(tmpdir(), 'claude-empty-'));
+                        const emptyDir = fs.mkdtempSync(path.join(tmpdir(), 'fusion-empty-'));
                         denyWriteArgs.push('--ro-bind', emptyDir, firstNonExistent);
                         bwrapMountPoints.add(firstNonExistent);
                         registerExitCleanupHandler();

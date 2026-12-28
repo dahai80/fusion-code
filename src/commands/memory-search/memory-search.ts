@@ -76,7 +76,7 @@ export const call: LocalCommandCall = async (args, _context) => {
 	const fusionMemoryDir = join(fusionHome, "memory");
 	allHits.push(...walkDir(fusionMemoryDir, query, fusionHome));
 
-	// Search claude-style project memory directories
+	// Search the agent-style project memory directories
 	const fusionProjectsDir = join(homedir(), ".fusion-code", "projects");
 	if (existsSync(fusionProjectsDir)) {
 		try {

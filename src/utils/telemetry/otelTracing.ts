@@ -120,7 +120,7 @@ export function endOtelSpan(
 	}
 }
 
-function scheduleFlush(): void {
+function _scheduleFlush(): void {
 	void flushOtelSpans();
 }
 

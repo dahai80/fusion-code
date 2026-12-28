@@ -28,7 +28,7 @@ class DomainBlockedError extends Error {
 class DomainCheckFailedError extends Error {
 	constructor(domain: string) {
 		super(
-			`Unable to verify if domain ${domain} is safe to fetch. This may be due to network restrictions or enterprise security policies blocking claude.ai.`,
+			`Unable to verify if domain ${domain} is safe to fetch. This may be due to network restrictions or enterprise security policies blocking the cloud endpoint.`,
 		);
 		this.name = "DomainCheckFailedError";
 	}
@@ -111,7 +111,7 @@ const MAX_HTTP_CONTENT_LENGTH = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
 
 // Timeout for the domain blocklist preflight check (10 seconds).
-const DOMAIN_CHECK_TIMEOUT_MS = 10_000;
+const _DOMAIN_CHECK_TIMEOUT_MS = 10_000;
 
 // Cap same-host redirect hops. Without this a malicious server can return
 // a redirect loop (/a → /b → /a …) and the per-request FETCH_TIMEOUT_MS
@@ -469,7 +469,7 @@ export async function getURLMarkdownContent(
 	(response as { data: unknown }).data = null;
 	const contentType = String(response.headers["content-type"] ?? ""); // log: coerce AxiosHeaderValue to string
 
-	// Binary content: save raw bytes to disk with a proper extension so Claude
+	// Binary content: save raw bytes to disk with a proper extension so Fusion-Code
 	// can inspect the file later. We still fall through to the utf-8 decode +
 	// Haiku path below — for PDFs in particular the decoded string has enough
 	// ASCII structure (/Title, text streams) that Haiku can summarize it, and

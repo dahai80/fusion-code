@@ -1176,7 +1176,7 @@ export async function hasWorktreeChanges(
 
 /**
  * Fast-path handler for --worktree --tmux.
- * Creates the worktree and execs into tmux running Claude inside.
+ * Creates the worktree and execs into tmux running Fusion-Code inside.
  * This is called early in cli.tsx before loading the full CLI.
  */
 export async function execIntoTmuxWorktree(args: string[]): Promise<{
@@ -1339,9 +1339,9 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 		}
 	}
 
-	// Check if tmux prefix conflicts with Claude keybindings
-	// Claude binds: ctrl+b (task:background), ctrl+c, ctrl+d, ctrl+t, ctrl+o, ctrl+r, ctrl+s, ctrl+g, ctrl+e
-	const claudeBindings = [
+	// Check if tmux prefix conflicts with Fusion-Code keybindings
+	// Fusion-Code binds: ctrl+b (task:background), ctrl+c, ctrl+d, ctrl+t, ctrl+o, ctrl+r, ctrl+s, ctrl+g, ctrl+e
+	const fusionBindings = [
 		"C-b",
 		"C-c",
 		"C-d",
@@ -1352,9 +1352,9 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 		"C-g",
 		"C-e",
 	];
-	const prefixConflicts = claudeBindings.includes(tmuxPrefix);
+	const prefixConflicts = fusionBindings.includes(tmuxPrefix);
 
-	// Set env vars for the inner Claude to display tmux info in welcome message
+	// Set env vars for the inner Fusion-Code to display tmux info in welcome message
 	const tmuxEnv = {
 		...process.env,
 		FUSION_CODE_TMUX_SESSION: tmuxSessionName,
@@ -1391,13 +1391,13 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 		);
 	}
 
-	// For ants in claude-cli-internal, set up dev panes (watch + start)
+	// For ants in fusion-cli-internal, set up dev panes (watch + start)
 	const isAnt = process.env.USER_TYPE === "ant";
-	const isFusionCliInternal = repoName === "claude-cli-internal";
+	const isFusionCliInternal = repoName === "fusion-cli-internal";
 	const shouldSetupDevPanes = isAnt && isFusionCliInternal && !sessionExists;
 
 	if (shouldSetupDevPanes) {
-		// Create detached session with Claude in first pane
+		// Create detached session with Fusion-Code in first pane
 		spawnSync(
 			"tmux",
 			[
@@ -1436,7 +1436,7 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
 			cwd: worktreeDir,
 		});
 
-		// Select the first pane (Claude)
+		// Select the first pane (Fusion-Code)
 		spawnSync("tmux", ["select-pane", "-t", `${tmuxSessionName}:0.0`], {
 			cwd: worktreeDir,
 		});

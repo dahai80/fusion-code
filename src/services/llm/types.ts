@@ -8,7 +8,7 @@
 // The main call loop (src/services/api/messages.ts) consumes
 // AsyncIterable<StreamChunk>, no longer instanceof-ing SDK types.
 //
-// Design basis: claude.ts's existing switch(part.type) consumes Anthropic
+// Design basis: the agent core's existing switch(part.type) consumes Anthropic
 // SSE events; these types map to it one-for-one.
 
 // ─── Content block types ─────────────────────────────────────────────
@@ -36,7 +36,7 @@ export interface TokenUsage {
 // ─── Streaming chunks ─────────────────────────────────────────────
 // Adapters stream a single model call out as the chunks below. The block
 // index ties interleaved deltas to the same block.
-// Maps one-for-one onto claude.ts's existing Anthropic SSE event switch
+// Maps one-for-one onto the agent core's existing Anthropic SSE event switch
 // branches:
 //   message-start      ← message_start (carries initial usage / ttft)
 //   block-start        ← content_block_start

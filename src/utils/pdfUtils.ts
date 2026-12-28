@@ -69,7 +69,7 @@ export function isPDFSupported(): boolean {
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
 	const { getMainLoopModel } =
 		require("./model/model.js") as typeof import("./model/model.js");
-	return !getMainLoopModel().toLowerCase().includes("claude-3-haiku");
+	return !getMainLoopModel().toLowerCase().includes("haiku-3");
 }
 
 /**

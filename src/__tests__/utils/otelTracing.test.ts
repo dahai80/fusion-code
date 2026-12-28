@@ -20,7 +20,7 @@ let capturedBodies: string[] = [];
 const originalFetch = globalThis.fetch;
 
 function installMockFetch(): void {
-	globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+	globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
 		capturedBodies.push(String(init?.body ?? ""));
 		return new Response("{}", { status: 200 });
 	}) as unknown as typeof fetch;
@@ -123,7 +123,7 @@ describe("otelTracing enabled", () => {
 		expect(spans[0].name).toBe("gen_ai.tool");
 		expect(spans[0].traceId).toMatch(/^[0-9a-f]{32}$/);
 		expect(spans[0].attrs["gen_ai.tool.name"]).toBe("Bash");
-		expect(spans[0].attrs["ok"]).toBe(true);
+		expect(spans[0].attrs.ok).toBe(true);
 	});
 
 	test("endOtelSpan(null) after a disabled start is safe", () => {

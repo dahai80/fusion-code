@@ -169,7 +169,7 @@ describe("isSymlinkBypassingSensitiveGate", () => {
 		// and the agent burned its budget bisecting the false positive.
 		// A string that cannot name a real file cannot be a symlink.
 		const writeBody =
-			'class _Node:\n    __slots__ = ("key", "value")\n' + "x".repeat(2000);
+			`class _Node:\n    __slots__ = ("key", "value")\n${"x".repeat(2000)}`;
 		expect(await isSymlinkBypassingSensitiveGate(writeBody)).toBe(false);
 	});
 

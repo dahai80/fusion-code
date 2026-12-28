@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.107
-updated: 2026-12-21
+version: 0.8.109
+updated: 2026-12-26
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,29 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.109 - 2026-12-26
+
+### Fixed
+
+- TB2 failure-contract miner landed: deterministic TraceGym-style mining of retry-loop / recurring-test / no-verify-before-end contracts from recorded traces, with gate-A practicability audit and task synthesis (PR #578)
+
+### Test
+
+- End-to-end regression pin for the MLX intercepted-stream usage contract (#580): a terminal usage chunk on the internal chat/completions SSE must surface as `message_delta` usage through the intercepted `/v1/messages` path; the zero-usage degraded case is documented. Root cause of the transcript `output_tokens: 0` symptom is upstream (fusion-gateway#956) (PR #582)
+
+## 0.8.108 - 2026-12-23
+
+### Fixed
+
+- A deadline abort that throws inside the model-stream generator is now classified as the bounded `max_duration` outcome instead of a generic `error_during_execution`, so terminal results keep `error_max_duration` with cumulative usage and exact model identity (PR #577)
+- Persistent stream-json sessions now abort remaining background work when a bounded terminal outcome (`error_max_duration` / `error_max_turns`) arrives; output close stays gated on one-shot input close so persistent sessions keep their stream open (PR #577)
+- TB2 verifier shell no longer produces `http://http://...` when an explicit `http://` Ubuntu mirror override is supplied (PR #577)
+- Invalid `"warning"` diagnostic log level in the shutdown failsafe path replaced with the valid `"warn"` level; this was a pre-existing `tsc` error on main (PR #577)
+
+### Changed
+
+- All 38 outstanding Biome lint warnings cleared (unused imports/variables, template literals, literal keys, optional chains, non-null assertions, explicit `any` in a test); lint is now zero-warning (PR #577)
 
 ## 0.8.107 - 2026-12-21
 

@@ -156,7 +156,7 @@ export async function recordOutcomeEvent(
 			event.path = opts.path;
 		}
 		await mkdir(getOutcomeDir(), { recursive: true });
-		await appendFile(getOutcomeFile(ts), JSON.stringify(event) + "\n", "utf-8");
+		await appendFile(getOutcomeFile(ts), `${JSON.stringify(event)}\n`, "utf-8");
 		logForDebugging(
 			`[outcome] recorded ${outcome} edit=${editId} source=${opts.source}`,
 		);

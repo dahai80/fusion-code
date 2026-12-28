@@ -5,9 +5,11 @@
 # validates signed repository metadata and package hashes.
 if [ -z "${__FUSION_TB2_APT_CONFIGURED:-}" ] && [ -n "${TB2_VERIFIER_UBUNTU_MIRROR:-}" ]; then
     __FUSION_TB2_APT_CONFIGURED=1
-    __fusion_ubuntu_mirror=http://${TB2_VERIFIER_UBUNTU_MIRROR#https://}
+    __fusion_ubuntu_mirror=${TB2_VERIFIER_UBUNTU_MIRROR#https://}
+    __fusion_ubuntu_mirror=http://${__fusion_ubuntu_mirror#http://}
     __fusion_ports_mirror=${TB2_VERIFIER_PORTS_MIRROR:-${TB2_VERIFIER_UBUNTU_MIRROR%/}-ports}
-    __fusion_ports_mirror=http://${__fusion_ports_mirror#https://}
+    __fusion_ports_mirror=${__fusion_ports_mirror#https://}
+    __fusion_ports_mirror=http://${__fusion_ports_mirror#http://}
     if command -v apt-get >/dev/null 2>&1 && [ -d /etc/apt ]; then
         if [ -w /etc/apt ] || [ -w /etc/apt/sources.list ] 2>/dev/null || [ -w /etc/apt/sources.list.d ] 2>/dev/null; then
             __fusion_apt_changed=0

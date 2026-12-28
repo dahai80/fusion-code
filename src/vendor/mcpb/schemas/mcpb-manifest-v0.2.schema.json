@@ -201,7 +201,7 @@
 		"compatibility": {
 			"type": "object",
 			"properties": {
-				"claude_desktop": {
+				"fusion_desktop": {
 					"type": "string"
 				},
 				"platforms": {

@@ -23,14 +23,14 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 	test("firstParty: ctx-driven answer == no-ctx (old) answer — byte-identical", async () => {
 		// Every model id: with-ctx must equal without-ctx on the firstParty path.
 		const ids = [
-			"claude-sonnet-4-6",
-			"claude-sonnet-4-5",
-			"claude-opus-4-1",
-			"claude-opus-4-5",
-			"claude-opus-4-6",
-			"claude-haiku-4-5",
-			"claude-sonnet-4",
-			"claude-3-haiku",
+			"sonnet-4-6",
+			"sonnet-4-5",
+			"opus-4-1",
+			"opus-4-5",
+			"opus-4-6",
+			"haiku-4-5",
+			"sonnet-4",
+			"haiku-3",
 			"some-unknown-model",
 		];
 		for (const model of ids) {
@@ -44,9 +44,9 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 
 	test("firstParty structured models: ctx path returns true (beta enabled)", async () => {
 		for (const model of [
-			"claude-sonnet-4-6",
-			"claude-opus-4-6",
-			"claude-haiku-4-5",
+			"sonnet-4-6",
+			"opus-4-6",
+			"haiku-4-5",
 		]) {
 			const ctx = await createCtx(model, "/tmp", "sess-on");
 			expect(modelSupportsStructuredOutputs(model, ctx), model).toBe(true);
@@ -54,8 +54,8 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 	});
 
 	test("firstParty non-structured model: ctx path returns false (no beta)", async () => {
-		const ctx = await createCtx("claude-sonnet-4", "/tmp", "sess-off");
-		expect(modelSupportsStructuredOutputs("claude-sonnet-4", ctx)).toBe(false);
+		const ctx = await createCtx("sonnet-4", "/tmp", "sess-off");
+		expect(modelSupportsStructuredOutputs("sonnet-4", ctx)).toBe(false);
 	});
 
 	test("foundry: ctx-driven (capability-authoritative) returns true", async () => {
@@ -66,9 +66,9 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 		delete process.env.FUSION_CLIENT_KEY;
 		delete process.env.FUSION_CLIENT_KEY;
 		process.env.FUSION_CODE_USE_FOUNDRY = "1";
-		expect(getAPIProvider("claude-sonnet-4-6")).toBe("foundry");
-		const ctx = await createCtx("claude-sonnet-4-6", "/tmp", "sess-foundry");
-		expect(modelSupportsStructuredOutputs("claude-sonnet-4-6", ctx)).toBe(true);
+		expect(getAPIProvider("sonnet-4-6")).toBe("foundry");
+		const ctx = await createCtx("sonnet-4-6", "/tmp", "sess-foundry");
+		expect(modelSupportsStructuredOutputs("sonnet-4-6", ctx)).toBe(true);
 	});
 
 	test("bedrock/vertex/openai: ctx path returns false (byte-identical to old)", async () => {
@@ -80,7 +80,7 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 			"FUSION_CODE_USE_OPENAI",
 		]) {
 			process.env[env] = "1";
-			const model = "claude-sonnet-4-6";
+			const model = "sonnet-4-6";
 			expect(getAPIProvider(model)).not.toBe("firstParty");
 			const ctx = await createCtx(model, "/tmp", `sess-${env}`);
 			expect(modelSupportsStructuredOutputs(model, ctx), env).toBe(false);
@@ -119,19 +119,19 @@ describe("sideQuery ctx.llm wiring (audit 1.1.2)", () => {
 	test("seam guard: mismatched ctx.llm.modelId falls back to old path", async () => {
 		// betas.ts guard: ctx.llm.modelId === model. A ctx built for a DIFFERENT
 		// model must NOT be read — falls through to provider-if (byte-identical).
-		const ctxForOther = await createCtx("claude-sonnet-4-6", "/tmp", "sess-x");
+		const ctxForOther = await createCtx("sonnet-4-6", "/tmp", "sess-x");
 		const result = modelSupportsStructuredOutputs(
-			"claude-haiku-4-5",
+			"haiku-4-5",
 			ctxForOther,
 		);
-		// Old path for claude-haiku-4-5 on firstParty → true (allowlist). Guard
+		// Old path for haiku-4-5 on firstParty → true (allowlist). Guard
 		// rejects the mismatched ctx, so this is the OLD answer, not ctx's answer
 		// (ctxForOther.llm is sonnet-4-6 → also true, so assert via a false case).
-		const ctxForSonnet = await createCtx("claude-sonnet-4-6", "/tmp", "sess-y");
-		// claude-sonnet-4 (no -5/-6) → old path false; ctx for sonnet-4-6 → true.
+		const ctxForSonnet = await createCtx("sonnet-4-6", "/tmp", "sess-y");
+		// sonnet-4 (no -5/-6) → old path false; ctx for sonnet-4-6 → true.
 		// Mismatched guard must pick OLD (false), proving fallback not ctx read.
 		expect(
-			modelSupportsStructuredOutputs("claude-sonnet-4", ctxForSonnet),
+			modelSupportsStructuredOutputs("sonnet-4", ctxForSonnet),
 		).toBe(false);
 		expect(result).toBe(true);
 	});

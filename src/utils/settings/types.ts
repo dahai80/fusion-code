@@ -396,7 +396,7 @@ export const SettingsSchema = lazySchema(() =>
 				.record(z.string(), z.string())
 				.optional()
 				.describe(
-					'Override mapping from model ID (e.g. "claude-opus-4-6") to provider-specific ' +
+					'Override mapping from model ID (e.g. "opus-4-6") to provider-specific ' +
 						"model ID (e.g. a Foundry deployment name). Typically set in managed settings by " +
 						"enterprise administrators.",
 				),

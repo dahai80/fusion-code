@@ -34,7 +34,7 @@ type IdleNotificationCtx = {
 export function maybeSendIdleNotification(ctx: IdleNotificationCtx): void {
 	const lastUserInteraction = getLastInteractionTime();
 	if (lastUserInteraction > ctx.lastQueryCompletionTime) {
-		// User interacted since Claude finished — not idle, don't notify.
+		// User interacted since Fusion-Code finished — not idle, don't notify.
 		return;
 	}
 	const idleTimeSinceResponse = Date.now() - ctx.lastQueryCompletionTime;

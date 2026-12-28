@@ -1,12 +1,11 @@
 /**
  * MCP subcommand handlers — extracted from main.tsx for lazy loading.
- * These are dynamically imported only when the corresponding `claude mcp *` command runs.
+ * These are dynamically imported only when the corresponding `the agent mcp *` command runs.
  */
 
 import { stat } from "node:fs/promises";
 import { cwd } from "node:process";
 import pMap from "p-map";
-import { MCPServerDesktopImportDialog } from "../../components/MCPServerDesktopImportDialog.js";
 import { render } from "../../ink.js";
 import { KeybindingSetup } from "../../keybindings/KeybindingProviderSetup.js";
 import {
@@ -358,51 +357,6 @@ export async function mcpAddJsonHandler(
 			type: transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 		});
 		cliOk(`Added ${transportType} MCP server ${name} to ${scope} config`);
-	} catch (error) {
-		cliError((error as Error).message);
-	}
-}
-
-// mcp add-from-claude-desktop (lines 4881–4927)
-export async function mcpAddFromDesktopHandler(options: {
-	scope?: string;
-}): Promise<void> {
-	try {
-		const scope = ensureConfigScope(options.scope);
-		const platform = getPlatform();
-		logEvent("fusion_mcp_add", {
-			scope:
-				scope as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-			platform:
-				platform as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-			source:
-				"desktop" as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-		});
-		const { readClaudeDesktopMcpServers } = await import(
-			"../../utils/claudeDesktop.js"
-		);
-		const servers = await readClaudeDesktopMcpServers();
-		if (Object.keys(servers).length === 0) {
-			cliOk(
-				"No MCP servers found in the desktop app configuration or configuration file does not exist.",
-			);
-		}
-		const { unmount } = await render(
-			<AppStateProvider>
-				<KeybindingSetup>
-					<MCPServerDesktopImportDialog
-						servers={servers}
-						scope={scope}
-						onDone={() => {
-							unmount();
-						}}
-					/>
-				</KeybindingSetup>
-			</AppStateProvider>,
-			{
-				exitOnCtrlC: true,
-			},
-		);
 	} catch (error) {
 		cliError((error as Error).message);
 	}

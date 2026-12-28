@@ -5,9 +5,9 @@
 // module-singleton coupling.
 //
 // setup-token / update / up / rollback / install were removed: setup-token
-// required a Claude subscription (OAuth removed), and update / up / rollback /
+// required a Fusion-Code subscription (OAuth removed), and update / up / rollback /
 // install were upstream auto-update machinery that downloaded
-// @anthropic-ai/claude-code over this fork. Fusion-Code is built from source.
+// @anthropic-ai/the agent-code over this fork. Fusion-Code is built from source.
 
 import { feature } from "bun:bundle";
 import { getAutoModeEnabledStateIfCached } from "../utils/permissions/permissionSetup.js";
@@ -73,7 +73,7 @@ export function registerMiscSubCommands(program: CommanderCommand): void {
 		}
 	}
 
-	// Remote Control command — connect local environment to claude.ai/code.
+	// Remote Control command — connect local environment to the web app/code.
 	// The actual command is intercepted by the fast-path in cli.tsx before
 	// Commander.js runs, so this registration exists only for help output.
 	// Always hidden: isBridgeEnabled() at this point (before enableConfigs)

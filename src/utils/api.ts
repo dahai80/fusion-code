@@ -203,7 +203,7 @@ export async function toolToAPISchema(
 		// Without FGTS, the API buffers entire tool input parameters before sending
 		// input_json_delta events, causing multi-minute hangs on large tool inputs.
 		// Gated to direct api.anthropic.com: proxies (LiteLLM etc.) and Bedrock/Vertex
-		// with Claude 4.5 reject this field with 400. See GH#32742, PR #21729.
+		// with Fusion-Code 4.5 reject this field with 400. See GH#32742, PR #21729.
 		if (
 			getAPIProvider() === "firstParty" &&
 			isFirstPartyAnthropicBaseUrl() &&
@@ -284,7 +284,7 @@ function logStripOnce(stripped: string[]): void {
 
 /**
  * Log stats about first block for analyzing prefix matching config
- * (upstream: statsig dynamic-config "claude_cli_system_prompt_prefixes", machinery removed in this fork)
+ * (upstream: statsig dynamic-config "fusion_cli_system_prompt_prefixes", machinery removed in this fork)
  */
 export function logAPIPrefix(systemPrompt: SystemPrompt): void {
 	const [firstSyspromptBlock] = splitSysPromptPrefix(systemPrompt);
@@ -303,7 +303,7 @@ export function logAPIPrefix(systemPrompt: SystemPrompt): void {
 
 /**
  * Split system prompt blocks by content type for API matching and cache control.
- * Upstream reference: statsig dynamic-config "claude_cli_system_prompt_prefixes" (removed here)
+ * Upstream reference: statsig dynamic-config "fusion_cli_system_prompt_prefixes" (removed here)
  *
  * Behavior depends on feature flags and options:
  *
@@ -598,7 +598,7 @@ export function normalizeToolInput<T extends Tool>(
 			// Replace \\; with \; (commonly needed for find -exec commands)
 			normalizedCommand = normalizedCommand.replace(/\\\\;/g, "\\;");
 
-			// Logging for commands that are only echoing a string. This is to help us understand how often  Claude talks via bash
+			// Logging for commands that are only echoing a string. This is to help us understand how often  Fusion-Code talks via bash
 			if (/^echo\s+["']?[^|&;><]*["']?$/i.test(normalizedCommand.trim())) {
 				logEvent("fusion_bash_tool_simple_echo", {});
 			}
@@ -627,7 +627,7 @@ export function normalizeToolInput<T extends Tool>(
 			// Validated upstream, won't throw
 			const parsedInput = FileEditTool.inputSchema.parse(input);
 
-			// This is a workaround for tokens claude can't see
+			// This is a workaround for tokens the agent can't see
 			const { file_path, edits } = normalizeFileEditInput({
 				file_path: parsedInput.file_path,
 				edits: [

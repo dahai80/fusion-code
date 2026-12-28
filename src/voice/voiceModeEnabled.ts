@@ -15,7 +15,7 @@ import { isFusionMlxProvider } from "../utils/model/providers.js";
  * should be *visible* (e.g., command registration, config UI).
  */
 export function isVoiceGrowthBookEnabled(): boolean {
-	// Fusion-MLX does not support voice mode (requires claude.ai voice_stream)
+	// Fusion-MLX does not support voice mode (requires the web app voice_stream)
 	if (isFusionMlxProvider()) return false;
 	// Positive ternary pattern — see docs/feature-gating.md.
 	// Negative pattern (if (!feature(...)) return) does not eliminate
@@ -37,7 +37,7 @@ export function isVoiceGrowthBookEnabled(): boolean {
  */
 export function hasVoiceAuth(): boolean {
 	// Voice mode requires Anthropic OAuth — it uses the voice_stream
-	// endpoint on claude.ai which is not available with API keys,
+	// endpoint on the web app which is not available with API keys,
 	// Bedrock, Vertex, or Foundry.
 	if (!isAnthropicAuthEnabled()) {
 		return false;

@@ -44,7 +44,7 @@ if (typeof MACRO === "undefined") {
 	(globalThis as any).MACRO = {
 		VERSION: "2.1.87-dev",
 		BUILD_TIME: new Date().toISOString(),
-		PACKAGE_URL: "claude-code-source-snapshot",
+		PACKAGE_URL: "the agent-code-source-snapshot",
 		FEEDBACK_CHANNEL: "github",
 	};
 }
@@ -167,7 +167,7 @@ async function main(): Promise<void> {
 	// to spawn them. Removing aligns the daemon claim with the (non-existent)
 	// implementation. Scheduling stays via cronTasks/cronScheduler.
 
-	// Fast-path for `claude --serve`: start project-level API server.
+	// Fast-path for `the agent --serve`: start project-level API server.
 	if (args[0] === "--serve" || args[0] === "--api") {
 		profileCheckpoint("cli_serve_path");
 		const { startServer } = await import("../server/server.js");
@@ -208,7 +208,7 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// Fast-path for `claude ps|logs|attach|kill` and `--bg`/`--background`.
+	// Fast-path for `fusion-code ps|logs|attach|kill` and `--bg`/`--background`.
 	// Session management against the ~/.fusion-code/sessions/ registry. Flag
 	// literals are inlined so bg.js only loads when actually dispatching.
 	if (
@@ -399,7 +399,7 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// Fast-path for `claude environment-runner`: headless BYOC runner.
+	// Fast-path for `the agent environment-runner`: headless BYOC runner.
 	// feature() must stay inline for build-time dead code elimination.
 	if (feature("BYOC_ENVIRONMENT_RUNNER") && args[0] === "environment-runner") {
 		profileCheckpoint("cli_environment_runner_path");
@@ -410,7 +410,7 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// Fast-path for `claude self-hosted-runner`: headless self-hosted-runner
+	// Fast-path for `the agent self-hosted-runner`: headless self-hosted-runner
 	// targeting the SelfHostedRunnerWorkerService API (register + poll; poll IS
 	// heartbeat). feature() must stay inline for build-time dead code elimination.
 	if (feature("SELF_HOSTED_RUNNER") && args[0] === "self-hosted-runner") {

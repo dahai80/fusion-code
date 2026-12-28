@@ -20,7 +20,7 @@ import { jsonParse } from "./slowOperations.js";
 
 // Installation diagnostics for fusion-code. The upstream auto-update /
 // installer machinery (npm registry, Anthropic GCS bucket, native installer,
-// package-manager detection, `claude` alias management) was removed —
+// package-manager detection, `the agent` alias management) was removed —
 // fusion-code is built from source. This module keeps the diagnostic shape
 // Doctor.tsx and status.tsx consume, minus installer concerns.
 

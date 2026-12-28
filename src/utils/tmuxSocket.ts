@@ -107,7 +107,7 @@ export function getFusionSocketPath(): string | null {
  * Sets socket info after initialization.
  * Called after the tmux session is created.
  */
-export function setClaudeSocketInfo(path: string, pid: number): void {
+export function setFusionSocketInfo(path: string, pid: number): void {
 	socketPath = path;
 	serverPid = pid;
 }
@@ -120,14 +120,14 @@ export function isSocketInitialized(): boolean {
 }
 
 /**
- * Gets the TMUX environment variable value for Claude's isolated socket.
+ * Gets the TMUX environment variable value for Fusion-Code's isolated socket.
  *
  * CRITICAL: This value is used by Shell.ts to override the TMUX env var
  * in ALL child processes. This ensures that any `tmux` command run via
- * the Bash tool will operate on Claude's socket, NOT the user's session.
+ * the Bash tool will operate on Fusion-Code's socket, NOT the user's session.
  *
  * Format: "socket_path,server_pid,pane_index" (matches tmux's TMUX env var)
- * Example: "/tmp/tmux-501/claude-12345,54321,0"
+ * Example: "/tmp/tmux-501/the agent-12345,54321,0"
  *
  * Returns null if socket is not yet initialized.
  * When null, Shell.ts does not override TMUX, preserving user's environment.
@@ -246,7 +246,7 @@ export async function ensureSocketInitialized(): Promise<void> {
 }
 
 /**
- * Kills the tmux server for Claude's isolated socket.
+ * Kills the tmux server for Fusion-Code's isolated socket.
  * Called during graceful shutdown to clean up resources.
  */
 async function killTmuxServer(): Promise<void> {
@@ -358,7 +358,7 @@ async function doInitialize(): Promise<void> {
 		if (path && pidStr) {
 			const pid = parseInt(pidStr, 10);
 			if (!Number.isNaN(pid)) {
-				setClaudeSocketInfo(path, pid);
+				setFusionSocketInfo(path, pid);
 				return;
 			}
 		}
@@ -396,7 +396,7 @@ async function doInitialize(): Promise<void> {
 			logForDebugging(
 				`[Socket] Using fallback socket path: ${fallbackPath} (server PID: ${pid})`,
 			);
-			setClaudeSocketInfo(fallbackPath, pid);
+			setFusionSocketInfo(fallbackPath, pid);
 			return;
 		}
 		// PID parsing failed

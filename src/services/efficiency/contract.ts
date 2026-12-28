@@ -112,10 +112,10 @@ export function migrateBudgetName<
 >(limits: T | undefined | null): T {
 	const out = { ...(limits ?? ({} as T)) } as Record<string, unknown>;
 	if ("max_uncached_tokens" in out) {
-		const legacy = out["max_uncached_tokens"];
-		delete out["max_uncached_tokens"];
+		const legacy = out.max_uncached_tokens;
+		delete out.max_uncached_tokens;
 		if (!("max_compute_tokens" in out)) {
-			out["max_compute_tokens"] = legacy;
+			out.max_compute_tokens = legacy;
 		}
 		logForDebugging(
 			`migrated legacy budget key max_uncached_tokens=${String(legacy)} to max_compute_tokens`,

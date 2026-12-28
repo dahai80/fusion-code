@@ -23,16 +23,16 @@ type OAuthProfileResponse = {
 		email: string;
 		display_name?: string;
 		created_at?: string;
-		has_claude_max?: boolean;
-		has_claude_pro?: boolean;
+		has_fusion_max?: boolean;
+		has_fusion_pro?: boolean;
 	};
 	organization: {
 		uuid: string;
 		organization_type:
-			| "claude_max"
-			| "claude_pro"
-			| "claude_enterprise"
-			| "claude_team"
+			| "fusion_max"
+			| "fusion_pro"
+			| "fusion_enterprise"
+			| "fusion_team"
 			| (string & {});
 		rate_limit_tier?: RateLimitTier;
 		has_extra_usage_enabled?: boolean;

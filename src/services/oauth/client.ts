@@ -17,7 +17,7 @@ import type {
 } from "./types.js";
 
 /**
- * Check if the user has Claude.ai authentication scope
+ * Check if the user has the cloud authentication scope
  * @private Only call this if you're OAuth / auth related code!
  */
 export function shouldUseFusionAIAuth(scopes: string[] | undefined): boolean {
@@ -55,16 +55,16 @@ export async function fetchProfileInfo(accessToken: string): Promise<{
 	// Reuse the logic from fetchSubscriptionType
 	let subscriptionType: SubscriptionType | null = null;
 	switch (orgType) {
-		case "claude_max":
+		case "fusion_max":
 			subscriptionType = "max";
 			break;
-		case "claude_pro":
+		case "fusion_pro":
 			subscriptionType = "pro";
 			break;
-		case "claude_enterprise":
+		case "fusion_enterprise":
 			subscriptionType = "enterprise";
 			break;
-		case "claude_team":
+		case "fusion_team":
 			subscriptionType = "team";
 			break;
 		default:

@@ -1,16 +1,11 @@
 import type { Dirent } from "node:fs";
-import { constants as fsConstants } from "node:fs";
 import {
-	copyFile,
 	mkdir,
-	mkdtemp,
 	readdir,
 	readFile,
-	rm,
 	unlink,
 	writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { diffLines } from "diff";
 import type { Command } from "../commands.js";
@@ -22,7 +17,6 @@ import {
 import type { LogOption } from "../types/logs.js";
 import { getFusionConfigHomeDir } from "../utils/envUtils.js";
 import { toError } from "../utils/errors.js";
-import { execFileNoThrow } from "../utils/execFileNoThrow.js";
 import { logError } from "../utils/log.js";
 import { extractTextContent } from "../utils/messages.js";
 import { getDefaultOpusModel } from "../utils/model/model.js";
@@ -99,7 +93,7 @@ type SessionFacets = {
 	friction_detail: string;
 	primary_success: string;
 	brief_summary: string;
-	user_instructions_to_claude?: string[];
+	user_instructions_to_fusion?: string[];
 };
 
 type AggregatedData = {
@@ -1463,7 +1457,7 @@ async function generateParallelInsights(
 		.join("\n");
 
 	const userInstructions = Array.from(facets.values())
-		.flatMap((f) => f.user_instructions_to_claude || [])
+		.flatMap((f) => f.user_instructions_to_fusion || [])
 		.slice(0, 15)
 		.map((i) => `- ${i}`)
 		.join("\n");
@@ -1905,16 +1899,16 @@ function generateHtmlReport(
 			suggestions.fusion_md_additions.length > 0
 				? `
     <h2 id="section-features">Existing CC Features to Try</h2>
-    <div class="claude-md-section">
+    <div class="fusion-md-section">
       <h3>Suggested FUSION.md Additions</h3>
       <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Fusion-Code to add it to your FUSION.md.</p>
-      <div class="claude-md-actions">
+      <div class="fusion-md-actions">
         <button class="copy-all-btn" onclick="copyAllCheckedFusionMd()">Copy All Checked</button>
       </div>
       ${suggestions.fusion_md_additions
 				.map(
 					(add, i) => `
-        <div class="claude-md-item">
+        <div class="fusion-md-item">
           <input type="checkbox" id="cmd-${i}" class="cmd-checkbox" checked data-text="${escapeHtml(add.prompt_scaffold || add.where || "Add to FUSION.md")}\\n\\n${escapeHtml(add.addition)}">
           <label for="cmd-${i}">
             <code class="cmd-code">${escapeHtml(add.addition)}</code>
@@ -2487,7 +2481,7 @@ function generateHtmlReport(
 // ============================================================================
 
 /**
- * Structured export format for claudescope consumption
+ * Structured export format for agent instancescope consumption
  */
 export type InsightsExport = {
 	metadata: {
@@ -2858,7 +2852,7 @@ const usageReport: Command = {
 	contentLength: 0, // Dynamic content
 	progressMessage: "analyzing your sessions",
 	source: "builtin",
-	async getPromptForCommand(args) {
+	async getPromptForCommand(_args) {
 		const { insights, htmlPath, data } = await generateUsageReport();
 
 		const reportUrl = `file://${htmlPath}`;

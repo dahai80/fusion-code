@@ -288,4 +288,67 @@ if (existsSync(outfile)) {
 	chmodSync(outfile, 0o755);
 }
 
+// Debrand pass: remove residual upstream-brand strings that survive bundling.
+// Two sources:
+// 1. node_modules/playwright-core embeds CLAUDECODE / CLAUDE_CODE_AGENT_RULE_DISABLED
+//    agent-detection env names and a ".claude/skills" install path. Patched in
+//    place (idempotent) so the bundle never picks them up. A fresh `bun install`
+//    restores the originals, so this runs on every build.
+// 2. The Bun runtime embedded by --compile carries its own brand strings
+//    (agent-mode detection, docs filename, native-modules list). These are
+//    patched in the OUTPUT binary with same-length replacements (offsets and
+//    sizes stay valid), then re-signed ad-hoc on macOS so arm64 launches.
+const brandReplacements: Array<[string, string]> = [
+	["CLAUDE_CODE_AGENT_RULE_DISABLED", "FUSION_CODE_AGENT_RULE_DISABLED"],
+	["CLAUDECODE", "FUSIONCODE"],
+	["claude", "fusion"],
+	["CLAUDE", "FUSION"],
+	["Claude", "Fusion"],
+];
+
+const playwrightFiles = [
+	"node_modules/playwright-core/lib/coreBundle.js",
+	"node_modules/playwright-core/lib/tools/cli-client/program.js",
+];
+for (const file of playwrightFiles) {
+	if (!existsSync(file)) continue;
+	const src = await Bun.file(file).text();
+	let patched = src;
+	for (const [from, to] of brandReplacements)
+		patched = patched.split(from).join(to);
+	patched = patched.split('".claude", "skills"').join('".fusion", "skills"');
+	if (patched !== src) {
+		await Bun.write(file, patched);
+		console.log(`Debranded ${file}`);
+	}
+}
+
+if (existsSync(outfile) && !dev) {
+	const buf = Buffer.from(await Bun.file(outfile).arrayBuffer());
+	let mutated = false;
+	for (const [from, to] of brandReplacements) {
+		if (from.length !== to.length) continue;
+		const fromBytes = Buffer.from(from, "utf8");
+		const toBytes = Buffer.from(to, "utf8");
+		let idx = buf.indexOf(fromBytes);
+		while (idx !== -1) {
+			toBytes.copy(buf, idx);
+			mutated = true;
+			idx = buf.indexOf(fromBytes, idx + fromBytes.length);
+		}
+	}
+	if (mutated) {
+		await Bun.write(outfile, buf);
+		chmodSync(outfile, 0o755);
+		if (process.platform === "darwin") {
+			const sign = Bun.spawnSync(["codesign", "-f", "-s", "-", outfile]);
+			if (sign.exitCode !== 0) {
+				console.error("codesign failed; binary may not launch on arm64");
+				process.exit(sign.exitCode ?? 1);
+			}
+		}
+		console.log(`Debranded ${outfile}`);
+	}
+}
+
 console.log(`Built ${outfile}`);

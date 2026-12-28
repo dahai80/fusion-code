@@ -1,4 +1,4 @@
-// `claude mcp` subcommand group registration, extracted from main.tsx
+// `the agent mcp` subcommand group registration, extracted from main.tsx
 // (issue #133). Pure registration block; every action delegates to
 // ../cli/handlers/mcp.js via dynamic import.
 
@@ -9,7 +9,7 @@ import type { CommanderCommand } from "./commandHelpers.js";
 import { createSortedHelpConfig } from "./commandHelpers.js";
 
 export function registerMcpCommands(program: CommanderCommand): void {
-	// claude mcp
+	// the agent mcp
 
 	const mcp = program
 		.command("mcp")
@@ -101,20 +101,6 @@ export function registerMcpCommands(program: CommanderCommand): void {
 				await mcpAddJsonHandler(name, json, options);
 			},
 		);
-	mcp
-		.command("add-from-claude-desktop")
-		.description("Import MCP servers from the desktop app (Mac and WSL only)")
-		.option(
-			"-s, --scope <scope>",
-			"Configuration scope (local, user, or project)",
-			"local",
-		)
-		.action(async (options: { scope?: string }) => {
-			const { mcpAddFromDesktopHandler } = await import(
-				"../cli/handlers/mcp.js"
-			);
-			await mcpAddFromDesktopHandler(options);
-		});
 	mcp
 		.command("reset-project-choices")
 		.description(

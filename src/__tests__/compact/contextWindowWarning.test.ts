@@ -46,7 +46,7 @@ describe("computeContextWindowWarning", () => {
 	});
 
 	it("does not fire when env gate is off (byte-identical default)", () => {
-		const r = computeContextWindowWarning("claude-sonnet-5", makeMessages());
+		const r = computeContextWindowWarning("sonnet-5", makeMessages());
 		expect(r.fire).toBe(false);
 		expect(r.usagePercent).toBe(0);
 	});
@@ -55,7 +55,7 @@ describe("computeContextWindowWarning", () => {
 		// Force a small, deterministic context window so the math is testable.
 		process.env[GATE] = "1";
 		process.env.FUSION_CODE_AUTO_COMPACT_WINDOW = "100000";
-		const r = computeContextWindowWarning("claude-sonnet-5", makeMessages());
+		const r = computeContextWindowWarning("sonnet-5", makeMessages());
 		expect(r.fire).toBe(true);
 		expect(r.usagePercent).toBeGreaterThan(0);
 		expect(r.usagePercent).toBeLessThanOrEqual(100);
@@ -67,7 +67,7 @@ describe("computeContextWindowWarning", () => {
 	it("thresholdPercent is the auto-compact threshold ratio", () => {
 		process.env[GATE] = "1";
 		process.env.FUSION_CODE_AUTO_COMPACT_WINDOW = "100000";
-		const r = computeContextWindowWarning("claude-sonnet-5", makeMessages());
+		const r = computeContextWindowWarning("sonnet-5", makeMessages());
 		// getAutoCompactThreshold is below the effective window, so the
 		// threshold ratio is < 100% and > 0%.
 		expect(r.thresholdPercent).toBeLessThan(100);

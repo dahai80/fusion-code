@@ -114,7 +114,7 @@ function generateReservedShortcuts(): string {
 }
 
 const FILE_FORMAT_EXAMPLE: KeybindingsSchemaType = {
-	$schema: "https://www.schemastore.org/claude-code-keybindings.json",
+	$schema: "https://www.schemastore.org/fusion-code-keybindings.json",
 	$docs: "https://code.fusion-mlx.com/docs/en/keybindings",
 	bindings: [
 		{

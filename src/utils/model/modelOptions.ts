@@ -533,11 +533,11 @@ function getModelFamilyInfo(
 
 	// Sonnet family
 	if (
-		canonical.includes("claude-sonnet-4-6") ||
-		canonical.includes("claude-sonnet-4-5") ||
-		canonical.includes("claude-sonnet-4-") ||
-		canonical.includes("claude-3-7-sonnet") ||
-		canonical.includes("claude-3-5-sonnet")
+		canonical.includes("sonnet-4-6") ||
+		canonical.includes("sonnet-4-5") ||
+		canonical.includes("sonnet-4-") ||
+		canonical.includes("sonnet-3-7") ||
+		canonical.includes("sonnet-3-5")
 	) {
 		const currentName = getMarketingNameForModel(getDefaultSonnetModel());
 		if (currentName) {
@@ -546,7 +546,7 @@ function getModelFamilyInfo(
 	}
 
 	// Opus family
-	if (canonical.includes("claude-opus-4")) {
+	if (canonical.includes("opus-4")) {
 		const currentName = getMarketingNameForModel(getDefaultOpusModel());
 		if (currentName) {
 			return { alias: "Opus", currentVersionName: currentName };
@@ -555,8 +555,8 @@ function getModelFamilyInfo(
 
 	// Haiku family
 	if (
-		canonical.includes("claude-haiku") ||
-		canonical.includes("claude-3-5-haiku")
+		canonical.includes("the agent-haiku") ||
+		canonical.includes("haiku-3-5")
 	) {
 		const currentName = getMarketingNameForModel(getDefaultHaikuModel());
 		if (currentName) {
