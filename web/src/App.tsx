@@ -1,5 +1,6 @@
-import { BarChart3, Code2, FolderGit2, Layers, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AppShell } from './components/AppShell';
+import type { ShellRoute } from './components/AppShell';
 import { useT } from './i18n';
 import { BatchesPage } from './pages/BatchesPage';
 import { ReposPage } from './pages/ReposPage';
@@ -11,8 +12,10 @@ import { UsagePage } from './pages/UsagePage';
 import { isEmbedded } from './theme';
 
 // Hash router (no router dep): #/sessions (default), #/session/:id,
-// #/repos, #/reviews, #/usage, #/settings. Standalone shows its own top nav;
-// embedded (?embedded=1 or iframe) the shell owns the chrome so own nav hides.
+// #/repos, #/reviews, #/usage, #/settings. Standalone shows the macOS
+// sidebar shell; embedded (?embedded=1 or iframe) the host shell owns the
+// chrome so own nav hides. Desktop mode (?desktop=1, set by the Tauri
+// shell) opts into the macOS design layer.
 type Route =
     | { name: 'sessions' | 'repos' | 'settings' | 'usage' | 'reviews' | 'batches' }
     | { name: 'session'; id: string };
@@ -33,10 +36,23 @@ export function navigate(route: string): void {
     location.hash = route;
 }
 
+function routeToShell(name: Route['name']): ShellRoute {
+    return name === 'session' ? 'sessions' : name;
+}
+
+const PAGE_TITLES: Record<Exclude<ShellRoute, 'sessions'>, { zh: string; en: string }> = {
+    repos: { zh: '仓库', en: 'Repos' },
+    reviews: { zh: '评审', en: 'Reviews' },
+    batches: { zh: '批量任务', en: 'Batches' },
+    usage: { zh: '用量', en: 'Usage' },
+    settings: { zh: '权限与环境', en: 'Permissions & Environment' },
+};
+
 export function App() {
     const [route, setRoute] = useState<Route>(parseHash);
     const t = useT();
     const embedded = isEmbedded() || new URLSearchParams(location.search).get('embedded') === '1';
+    const desktop = new URLSearchParams(location.search).get('desktop') === '1';
 
     useEffect(() => {
         const onHash = () => setRoute(parseHash());
@@ -44,56 +60,16 @@ export function App() {
         return () => window.removeEventListener('hashchange', onHash);
     }, []);
 
-    const navItems = [
-        {
-            path: '#/sessions',
-            label: t('会话', 'Sessions'),
-            icon: MessageSquare,
-            active: route.name === 'sessions' || route.name === 'session',
-        },
-        { path: '#/repos', label: t('仓库', 'Repos'), icon: FolderGit2, active: route.name === 'repos' },
-        { path: '#/reviews', label: t('评审', 'Reviews'), icon: ShieldCheck, active: route.name === 'reviews' },
-        { path: '#/batches', label: t('批量', 'Batches'), icon: Layers, active: route.name === 'batches' },
-        { path: '#/usage', label: t('用量', 'Usage'), icon: BarChart3, active: route.name === 'usage' },
-        {
-            path: '#/settings',
-            label: t('权限与环境', 'Permissions'),
-            icon: Settings,
-            active: route.name === 'settings',
-        },
-    ];
+    useEffect(() => {
+        if (!desktop) return;
+        document.documentElement.classList.add('macos');
+        return () => document.documentElement.classList.remove('macos');
+    }, [desktop]);
 
-    return (
-        <div className="min-h-screen bg-bg text-text-primary">
-            {!embedded && (
-                <header className="sticky top-0 z-10 border-b border-border bg-bg-elevated/90 backdrop-blur">
-                    <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-                        <div className="flex items-center gap-2">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand/15 text-brand">
-                                <Code2 size={18} />
-                            </span>
-                            <span className="text-sm font-semibold tracking-wide">Fusion Code</span>
-                        </div>
-                        <nav className="flex items-center gap-1">
-                            {navItems.map((item) => (
-                                <a
-                                    key={item.path}
-                                    href={item.path}
-                                    className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm transition-colors ${
-                                        item.active
-                                            ? 'bg-brand/10 text-brand'
-                                            : 'text-text-secondary hover:bg-bg-muted hover:text-text-primary'
-                                    }`}
-                                >
-                                    <item.icon size={15} />
-                                    {item.label}
-                                </a>
-                            ))}
-                        </nav>
-                    </div>
-                </header>
-            )}
-            <main className="mx-auto max-w-6xl px-4 py-6">
+    // Embedded mode: the host (fusion-web-shell) owns the chrome.
+    if (embedded) {
+        return (
+            <div className="min-h-screen bg-bg text-text-primary">
                 {route.name === 'sessions' && <SessionsPage />}
                 {route.name === 'repos' && <ReposPage />}
                 {route.name === 'reviews' && <ReviewsPage />}
@@ -101,7 +77,44 @@ export function App() {
                 {route.name === 'usage' && <UsagePage />}
                 {route.name === 'settings' && <SettingsPage />}
                 {route.name === 'session' && <SessionPage sessionId={route.id} />}
-            </main>
-        </div>
+            </div>
+        );
+    }
+
+    const header =
+        route.name === 'session' ? (
+            <SessionHeader id={route.id} />
+        ) : route.name === 'sessions' ? (
+            <span className="text-sm font-semibold">{t('会话', 'Sessions')}</span>
+        ) : (
+            <span className="text-sm font-semibold">
+                {t(PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].zh, PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].en)}
+            </span>
+        );
+
+    return (
+        <AppShell
+            route={routeToShell(route.name)}
+            onNavigate={(r) => {
+                location.hash = r === 'sessions' ? '#/sessions' : `#/${r}`;
+            }}
+            header={header}
+        >
+            {route.name === 'sessions' && <SessionsPage />}
+            {route.name === 'repos' && <ReposPage />}
+            {route.name === 'reviews' && <ReviewsPage />}
+            {route.name === 'batches' && <BatchesPage />}
+            {route.name === 'usage' && <UsagePage />}
+            {route.name === 'settings' && <SettingsPage />}
+            {route.name === 'session' && <SessionPage sessionId={route.id} />}
+        </AppShell>
+    );
+}
+
+function SessionHeader({ id }: { id: string }) {
+    return (
+        <span className="truncate text-sm font-semibold" title={id}>
+            {id}
+        </span>
     );
 }

@@ -80,7 +80,8 @@ describe("getMax529Retries", () => {
 			"FUSION_MLX_ENABLED",
 			"FUSION_MLX_BASE_URL",
 			"OPENAI_BASE_URL",
-		]) delete process.env[k];
+		])
+			delete process.env[k];
 		process.env.FUSION_BASE_URL = "https://api.example.com";
 		expect(getMax529Retries()).toBe(3);
 	});
@@ -92,7 +93,8 @@ describe("getMax529Retries", () => {
 			"FUSION_MLX_ENABLED",
 			"FUSION_MLX_BASE_URL",
 			"OPENAI_BASE_URL",
-		]) delete process.env[k];
+		])
+			delete process.env[k];
 		process.env.FUSION_BASE_URL = "::::not-a-url";
 		expect(getMax529Retries()).toBe(3);
 	});

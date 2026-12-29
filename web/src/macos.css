@@ -1,0 +1,97 @@
+/* macOS design language layer for fusion-code-desktop.
+   Opt-in: <html class="macos"> (set by the Tauri shell or ?desktop=1).
+   Overrides the fusion-web-ui tokens with a macOS-grade palette
+   (Slate/Zinc neutrals + Indigo accent), SF font stack, vibrancy
+   surfaces and native-feeling controls. Dark stays the default;
+   html.light.macos keeps the same accents on a light canvas. */
+html.macos {
+    --fs-bg: #16181d;
+    --fs-bg-elevated: #1f2228;
+    --fs-bg-muted: #262a32;
+    --fs-border: #32363f;
+    --fs-text-primary: #f2f3f5;
+    --fs-text-secondary: #a6adbb;
+    --fs-text-muted: #6e7683;
+    --fs-success: #30d158;
+    --fs-running: #0a84ff;
+    --fs-warning: #ffd60a;
+    --fs-error: #ff453a;
+    --fs-offline: #6e7683;
+    --fs-brand: #6366f1;
+    --macos-sidebar: rgba(22, 24, 29, 0.86);
+    --macos-titlebar: rgba(31, 34, 40, 0.92);
+    --macos-content: #16181d;
+    --macos-radius-window: 12px;
+    --macos-radius-card: 10px;
+    font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        'SF Pro Text',
+        'Helvetica Neue',
+        'PingFang SC',
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+}
+
+html.macos.light {
+    --fs-bg: #f5f5f7;
+    --fs-bg-elevated: #ffffff;
+    --fs-bg-muted: #e9e9ec;
+    --fs-border: #d9d9de;
+    --fs-text-primary: #1d1d1f;
+    --fs-text-secondary: #55565b;
+    --fs-text-muted: #8e8e93;
+    --fs-success: #28a745;
+    --fs-running: #007aff;
+    --fs-warning: #cc8800;
+    --fs-error: #d70015;
+    --fs-offline: #8e8e93;
+    --fs-brand: #4f46e5;
+    --macos-sidebar: rgba(245, 245, 247, 0.88);
+    --macos-titlebar: rgba(255, 255, 255, 0.9);
+    --macos-content: #f5f5f7;
+}
+
+/* Translucent sidebar with backdrop vibrancy (real NSVisualEffectView
+   comes with the Tauri shell; this is the web-grade fallback). */
+.macos-sidebar {
+    background: var(--macos-sidebar);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.macos-titlebar {
+    background: var(--macos-titlebar);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Reserve space for macOS traffic lights when running in the desktop
+   shell (hiddenTitle + trafficLightPosition in tauri.conf.json). */
+html.macos .traffic-light-inset {
+    padding-left: 76px;
+}
+
+/* macOS-style focus ring: soft brand glow instead of browser default. */
+html.macos :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--fs-brand) 60%, transparent);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+/* Slim overlay scrollbars, like AppKit. */
+html.macos ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+html.macos ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--fs-text-muted) 40%, transparent);
+    border-radius: 4px;
+}
+html.macos ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--fs-text-muted) 65%, transparent);
+}
+html.macos ::-webkit-scrollbar-track {
+    background: transparent;
+}
