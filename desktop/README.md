@@ -2,6 +2,7 @@
 doc_id: fusion-code/desktop-readme
 product: fusion-code
 class: app
+entry: developer
 doc_type: readme
 title: { zh: "fusion-code 桌面壳", en: "fusion-code-desktop" }
 audience: engineer
@@ -9,6 +10,8 @@ status: draft
 version: 0.8.111
 updated: 2026-12-29
 owner: "@dahai"
+source_of_truth:
+  - desktop/README.md
 ---
 
 # fusion-code-desktop
