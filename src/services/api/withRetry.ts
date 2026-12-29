@@ -81,15 +81,49 @@ export const BASE_DELAY_MS = 500;
 // DEFAULT_MAX_RETRIES so a stuck gateway still terminates the turn);
 // default stays 3 for interactive REPL use. Background sources keep bailing
 // immediately — the anti-amplification rationale is unchanged.
+// True when the configured inference endpoint is a loopback address — a
+// local gateway or engine (fusion-mlx, fusion-gateway, any 127.0.0.1:port
+// base URL regardless of provider classification). Loopback 529s/blips are
+// self-healing capacity noise; remote clouds are real capacity signals.
+function isLoopbackEndpoint(): boolean {
+	const urls = [
+		process.env.FUSION_BASE_URL,
+		process.env.FUSION_GATEWAY_URL,
+		process.env.FUSION_MLX_BASE_URL,
+		process.env.OPENAI_BASE_URL,
+	];
+	for (const url of urls) {
+		if (!url) continue;
+		try {
+			const host = new URL(url).hostname;
+			if (
+				host === "localhost" ||
+				host === "::1" ||
+				host === "[::1]" ||
+				host.endsWith(".localhost") ||
+				/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+			) {
+				return true;
+			}
+		} catch {
+			// Not a parseable URL — ignore this candidate.
+		}
+	}
+	return false;
+}
+
 export function getMax529Retries(): number {
 	const raw = parseInt(process.env.FUSION_CODE_MAX_529_RETRIES ?? "", 10);
 	if (!Number.isFinite(raw) || raw < 1) {
-		// Local fusion-mlx engine targets: 529s are capacity blips (model
-		// load, concurrent local sessions) that self-heal in seconds. A hard
+		// Local targets (fusion-mlx provider or any loopback base URL): 529s
+		// are capacity blips (model load, concurrent local sessions, local
+		// gateway fronting a busy upstream) that recover in seconds. A hard
 		// fail after 3 strikes converts a blip into a dead turn, so local
 		// deployments get the full 10-attempt budget without an env knob.
 		// Cloud 529s are real upstream capacity — keep the conservative 3.
-		if (isFusionMlxProvider()) return DEFAULT_MAX_RETRIES;
+		if (isFusionMlxProvider() || isLoopbackEndpoint()) {
+			return DEFAULT_MAX_RETRIES;
+		}
 		return MAX_529_RETRIES;
 	}
 	return Math.min(raw, DEFAULT_MAX_RETRIES);
