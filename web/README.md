@@ -165,6 +165,23 @@ Beyond #228 (`/health`, `/manifest.json`, `/api/repos`, `/api/sessions`,
 | `GET /api/commands` | curated workflow-command registry for the session command palette (#241); entries are natural-language prompt templates (print mode executes prompts, not slash commands) |
 | `GET /api/sessions/:id/export` | download the session's kernel transcript as a markdown attachment (#241) |
 
+## Optional identity login (guest-first)
+
+The workbench never requires an account. When `FUSION_IDENTITY_SERVICE_TOKEN`
+is present in the env file, the sidebar shows a login/register entry backed by
+[fusion-identity](https://github.com/fusion-mlxs/fusion-identity); after login
+it shows a tenant/role chip with logout. The web server proxies
+`/api/auth/{login,register,refresh,logout}` to identity `:11470` and keeps the
+access token in an HttpOnly cookie; `GET /api/auth/session` verifies it
+server-side and exposes only `tid`/`role`/`tenant_status`. Registration
+requires an email (identity enforces email verification); in development the
+verification link is logged by the identity service instead of emailed.
+
+| Variable | Purpose |
+|---|---|
+| `FUSION_IDENTITY_URL` | identity base URL (default `http://127.0.0.1:11470`) |
+| `FUSION_IDENTITY_SERVICE_TOKEN` | service token for server-side token verification; absent = login UI hidden |
+
 ## Commands
 
 ```bash
