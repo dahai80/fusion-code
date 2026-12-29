@@ -14,6 +14,7 @@ const PREV: Record<string, string | undefined> = {
 	FUSION_MLX_BASE_URL: process.env.FUSION_MLX_BASE_URL,
 	FUSION_BASE_URL: process.env.FUSION_BASE_URL,
 	FUSION_CLIENT_KEY: process.env.FUSION_CLIENT_KEY,
+	OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
 };
 
 afterEach(() => {
@@ -38,6 +39,9 @@ describe("getMax529Retries", () => {
 		delete process.env.FUSION_GATEWAY_ENABLED;
 		delete process.env.FUSION_MLX_ENABLED;
 		delete process.env.FUSION_MLX_BASE_URL;
+		delete process.env.FUSION_BASE_URL;
+		delete process.env.FUSION_CLIENT_KEY;
+		delete process.env.OPENAI_BASE_URL;
 		expect(getMax529Retries()).toBe(3);
 	});
 
@@ -51,5 +55,34 @@ describe("getMax529Retries", () => {
 		process.env.FUSION_CODE_MAX_529_RETRIES = "50";
 		process.env.FUSION_GATEWAY_URL = "http://127.0.0.1:11432";
 		expect(getMax529Retries()).toBe(10);
+	});
+
+	test("firstParty via loopback FUSION_BASE_URL defaults to 10", () => {
+		// Canary deployments: FUSION_BASE_URL points at the local gateway with
+		// a client key — provider classifies as firstParty, but the endpoint
+		// is loopback and deserves the same patient retry budget.
+		delete process.env.FUSION_CODE_MAX_529_RETRIES;
+		delete process.env.FUSION_GATEWAY_URL;
+		delete process.env.FUSION_GATEWAY_ENABLED;
+		delete process.env.FUSION_MLX_ENABLED;
+		delete process.env.FUSION_MLX_BASE_URL;
+		process.env.FUSION_BASE_URL = "http://127.0.0.1:11432";
+		process.env.FUSION_CLIENT_KEY = "sk-test-loopback";
+		expect(getMax529Retries()).toBe(10);
+	});
+
+	test("remote FUSION_BASE_URL keeps the 3-strike default", () => {
+		delete process.env.FUSION_CODE_MAX_529_RETRIES;
+		delete process.env.FUSION_GATEWAY_URL;
+		delete process.env.FUSION_MLX_BASE_URL;
+		process.env.FUSION_BASE_URL = "https://api.example.com";
+		expect(getMax529Retries()).toBe(3);
+	});
+
+	test("unparseable base URL does not crash the check", () => {
+		delete process.env.FUSION_CODE_MAX_529_RETRIES;
+		delete process.env.FUSION_GATEWAY_URL;
+		process.env.FUSION_BASE_URL = "::::not-a-url";
+		expect(getMax529Retries()).toBe(3);
 	});
 });

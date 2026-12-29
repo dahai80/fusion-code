@@ -265,6 +265,34 @@ type State = {
 	transition: Continue | undefined;
 };
 
+/**
+ * Run one forced autocompact for a prompt-too-long condition and build the
+ * post-compact message array. Shared by the blocking-limit preempt and the
+ * withheld-413 recovery branch. Returns null when compaction failed — the
+ * caller surfaces the original error.
+ */
+async function forceCompactForPTL(
+	deps: QueryDeps,
+	messagesForQuery: Message[],
+	toolUseContext: ToolUseContext,
+	cacheSafeParams: Parameters<QueryDeps["autocompact"]>[2],
+	querySource: QuerySource | undefined,
+	tracking: AutoCompactTrackingState | undefined,
+	snipTokensFreed: number,
+): Promise<Message[] | null> {
+	const forced = await deps.autocompact(
+		messagesForQuery,
+		toolUseContext,
+		cacheSafeParams,
+		querySource,
+		tracking,
+		snipTokensFreed,
+		true,
+	);
+	if (!forced.compactionResult) return null;
+	return buildPostCompactMessages(forced.compactionResult);
+}
+
 export async function* query(
 	params: QueryParams,
 ): AsyncGenerator<
@@ -733,11 +761,13 @@ async function* queryLoop(
 		// without this a real API prompt-too-long killed the turn unrecovered.
 		// Withhold the PTL error and (after the stream loop) force one
 		// autocompact + retry. Hoisted once per turn so withholding and
-		// recovery can't disagree. MLX owns its own preflight/forced-compact
-		// path; the compact agent itself must never self-compact.
+		// recovery can't disagree. fusionMlx provider sessions are INCLUDED:
+		// the MLX preflight runs before the query, so a real 413 that still
+		// reaches the stream loop (gateway deployments, post-preflight drift)
+		// deserves the same recovery. The compact agent itself must never
+		// self-compact.
 		const ptlFallbackEligible =
 			reactiveCompact === null &&
-			!isFusionMlxProvider() &&
 			querySource !== "compact" &&
 			querySource !== "session_memory" &&
 			isAutoCompactEnabled();
@@ -755,6 +785,55 @@ async function* queryLoop(
 				toolUseContext.options.mainLoopModel,
 			);
 			if (isAtBlockingLimit) {
+				// Resumed over-limit sessions (restart after context exhaustion)
+				// land here BEFORE any API call — the real-413 fallback never
+				// runs. Attempt the same forced compact instead of dying; the
+				// hasAttemptedReactiveCompact guard keeps it once per turn (a
+				// retry that still exceeds the limit surfaces the error below).
+				const postCompactMessages =
+					isAutoCompactEnabled() && !hasAttemptedReactiveCompact
+						? await forceCompactForPTL(
+								deps,
+								messagesForQuery,
+								toolUseContext,
+								{
+									systemPrompt,
+									userContext,
+									systemContext,
+									toolUseContext,
+									forkContextMessages: messagesForQuery,
+								},
+								querySource,
+								tracking,
+								snipTokensFreed,
+							)
+						: null;
+				if (postCompactMessages) {
+					logEvent("fusion_ptl_forced_compact_retry", {
+						turnCount,
+						queryChainId: queryChainIdForAnalytics,
+						queryDepth: queryTracking.depth,
+					});
+					for (const msg of postCompactMessages) {
+						yield msg;
+					}
+					const next: State = {
+						messages: postCompactMessages,
+						toolUseContext,
+						autoCompactTracking: undefined,
+						maxOutputTokensRecoveryCount,
+						hasAttemptedReactiveCompact: true,
+						maxOutputTokensOverride: undefined,
+						pendingToolUseSummary: undefined,
+						stopHookActive: undefined,
+						turnCount,
+						mlxModelOomCount,
+						mlxForcedCompactDone,
+						transition: { reason: "ptl_autocompact_retry" },
+					};
+					state = next;
+					continue;
+				}
 				yield createAssistantAPIErrorMessage({
 					content: PROMPT_TOO_LONG_ERROR_MESSAGE,
 					error:
