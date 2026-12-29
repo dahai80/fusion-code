@@ -240,6 +240,16 @@ const useBytecode = ["1", "true", "yes"].includes(
 	(process.env.FUSION_CODE_BYTECODE ?? "").toLowerCase(),
 );
 
+// --smol bakes Bun's low-memory JSC mode into the binary: the GC runs more
+// often and the heap watermark stays far lower. Long REPL sessions otherwise
+// pin 2-4GB RSS as JSC never returns freed 32MB bmalloc blocks to the OS —
+// RSS sits at the historical high-water mark (measured 4.4GB after ~12h vs
+// ~800MB with lighter churn). The CLI spends most wall time awaiting the LLM,
+// so the throughput cost is negligible. Opt out with FUSION_CODE_NO_SMOL=1.
+const useSmol = !["1", "true", "yes"].includes(
+	(process.env.FUSION_CODE_NO_SMOL ?? "").toLowerCase(),
+);
+
 const cmd = [
 	"bun",
 	"build",
@@ -259,6 +269,10 @@ const cmd = [
 ];
 if (useBytecode) {
 	cmd.push("--bytecode");
+}
+
+if (compile && useSmol) {
+	cmd.push("--smol");
 }
 
 for (const external of externals) {
