@@ -138,7 +138,9 @@ export function useSelectState<T>({
 	const navigation = useSelectNavigation<T>({
 		visibleOptionCount,
 		options,
-		initialFocusValue: undefined,
+		// Point the cursor at the pre-selected value (e.g. the effort picker
+		// showing the current level) instead of always the first option.
+		initialFocusValue: defaultValue,
 		onFocus,
 		focusValue,
 	});
