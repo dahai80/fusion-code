@@ -26,7 +26,7 @@ export function Composer(props: {
     const taRef = useRef<HTMLTextAreaElement>(null);
     const [paramsOpen, setParamsOpen] = useState(false);
 
-    // Zone ③: auto-grow 1→8 lines (~176px), overflow scrolls beyond that.
+    // Zone ③: auto-grow 3→24 lines (~528px), overflow scrolls beyond that.
     // props.value is not read in the body but drives the resize: the effect
     // must re-run whenever the committed text changes.
     // biome-ignore lint/correctness/useExhaustiveDependencies: resize is triggered by value changes, not read here
@@ -34,7 +34,7 @@ export function Composer(props: {
         const ta = taRef.current;
         if (!ta) return;
         ta.style.height = 'auto';
-        ta.style.height = `${Math.min(ta.scrollHeight, 176)}px`;
+        ta.style.height = `${Math.min(ta.scrollHeight, 528)}px`;
     }, [props.value]);
 
     // 📎→＠: the attach entry inserts an @ reference at the cursor (the Code
@@ -94,7 +94,7 @@ export function Composer(props: {
                 onChange={(e) => props.onChange(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={props.placeholder}
-                rows={1}
+                rows={3}
                 className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm outline-none placeholder:text-text-muted"
             />
             <div className="flex items-center gap-1 px-3 pb-2">

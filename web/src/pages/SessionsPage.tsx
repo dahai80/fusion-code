@@ -111,7 +111,7 @@ export function SessionsPage() {
                         '描述任务，如“修复登录超时并补测试”',
                         'Describe the task, e.g. "Fix login timeout and add tests"'
                     )}
-                    rows={2}
+                    rows={6}
                     className="w-full resize-none rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
