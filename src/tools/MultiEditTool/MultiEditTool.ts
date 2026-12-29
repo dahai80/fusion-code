@@ -53,7 +53,11 @@ import {
 import { getMultiEditToolDescription } from "./prompt.js";
 import type { MultiEditInput, MultiEditOutput } from "./types.js";
 import { inputSchema, outputSchema } from "./types.js";
-import { renderToolUseErrorMessage } from "./UI.js";
+import {
+	renderToolResultMessage,
+	renderToolUseErrorMessage,
+	renderToolUseRejectedMessage,
+} from "./UI.js";
 
 const MAX_EDIT_FILE_SIZE = 1024 * 1024 * 1024;
 
@@ -122,25 +126,8 @@ export const MultiEditTool = buildTool({
 		const files = [...new Set(edits.map((e) => e.file_path))];
 		return `${files.length} file${files.length > 1 ? "s" : ""}, ${edits.length} edit${edits.length > 1 ? "s" : ""}`;
 	},
-	renderToolResultMessage(
-		data: MultiEditOutput,
-		_progress: unknown[],
-		{ verbose: _verbose }: { verbose: boolean },
-	) {
-		const succeeded = data.results.filter((r) => r.success).length;
-		const failed = data.results.filter((r) => !r.success).length;
-		const parts: string[] = [];
-		if (succeeded > 0) {
-			parts.push(`${succeeded} edit${succeeded > 1 ? "s" : ""} applied`);
-		}
-		if (failed > 0) {
-			parts.push(`${failed} edit${failed > 1 ? "s" : ""} failed`);
-		}
-		return parts.join(", ") || "No edits applied";
-	},
-	renderToolUseRejectedMessage(input: MultiEditInput, _options: unknown) {
-		return `MultiEdit rejected (${input.edits.length} edits)`;
-	},
+	renderToolResultMessage: renderToolResultMessage,
+	renderToolUseRejectedMessage: renderToolUseRejectedMessage,
 	renderToolUseErrorMessage,
 	async validateInput(input: MultiEditInput, toolUseContext: ToolUseContext) {
 		if (input.edits.length > MULTI_EDIT_MAX_EDITS) {
