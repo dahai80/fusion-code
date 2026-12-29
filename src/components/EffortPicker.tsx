@@ -28,6 +28,11 @@ const EFFORT_PICKER_OPTIONS: OptionWithDescription<string>[] = [
 		description: "Comprehensive implementation with extensive testing",
 	},
 	{
+		label: "xhigh",
+		value: "xhigh",
+		description: "Extra-deep reasoning for the hardest problems",
+	},
+	{
 		label: "max",
 		value: "max",
 		description: "Maximum capability with deepest reasoning (Opus 4.6 only)",

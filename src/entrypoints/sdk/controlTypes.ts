@@ -40,7 +40,7 @@ export type ModelInfo = {
 	displayName: string;
 	description: string;
 	supportsEffort?: boolean;
-	supportedEffortLevels?: ("low" | "medium" | "high" | "max")[];
+	supportedEffortLevels?: ("low" | "medium" | "high" | "xhigh" | "max")[];
 	supportsAdaptiveThinking?: boolean;
 	supportsFastMode?: boolean;
 	supportsAutoMode?: boolean;
