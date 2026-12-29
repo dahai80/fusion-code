@@ -1,9 +1,15 @@
 import { logForDebugging } from "../../utils/debug.js";
 
-const MLX_BASE_URL =
-	process.env.FUSION_GATEWAY_URL ||
-	process.env.FUSION_MLX_BASE_URL ||
-	"http://127.0.0.1:11432";
+// Resolved per call, not at import time (see doctorDiagnostic.ts): an
+// import-time const froze whatever FUSION_MLX_BASE_URL was set when bun
+// test first imported this module.
+function mlxBaseUrl(): string {
+	return (
+		process.env.FUSION_GATEWAY_URL ||
+		process.env.FUSION_MLX_BASE_URL ||
+		"http://127.0.0.1:11432"
+	);
+}
 
 type ModelInfo = {
 	name: string;
@@ -21,7 +27,7 @@ type MlxStatus = {
 
 async function fetchMlxStatus(): Promise<MlxStatus> {
 	try {
-		const resp = await fetch(`${MLX_BASE_URL}/api/tags`, {
+		const resp = await fetch(`${mlxBaseUrl()}/api/tags`, {
 			signal: AbortSignal.timeout(3000),
 		});
 		if (!resp.ok) {
@@ -53,7 +59,7 @@ async function fetchMlxStatus(): Promise<MlxStatus> {
 
 async function fetchMlxPs(): Promise<string[]> {
 	try {
-		const resp = await fetch(`${MLX_BASE_URL}/api/ps`, {
+		const resp = await fetch(`${mlxBaseUrl()}/api/ps`, {
 			signal: AbortSignal.timeout(3000),
 		});
 		if (!resp.ok) return [];
@@ -82,7 +88,7 @@ export async function execute(_args: string): Promise<string> {
 			"🔴 MLX server not reachable",
 			"",
 			`Error: ${status.error ?? "connection refused"}`,
-			`URL: ${MLX_BASE_URL}`,
+			`URL: ${mlxBaseUrl()}`,
 			"",
 			"Start with: fusion service start mlx",
 		].join("\n");
@@ -92,7 +98,7 @@ export async function execute(_args: string): Promise<string> {
 	const lines: string[] = [
 		"🟢 MLX server connected",
 		"",
-		`URL: ${MLX_BASE_URL}`,
+		`URL: ${mlxBaseUrl()}`,
 		`Available models: ${status.models.length}`,
 		`Loaded in memory: ${loaded.length > 0 ? loaded.join(", ") : "none"}`,
 	];

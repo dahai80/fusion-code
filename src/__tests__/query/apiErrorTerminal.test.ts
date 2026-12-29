@@ -1,14 +1,50 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { QueryDeps } from "../../query/deps.js";
 import { query } from "../../query.js";
+import type { ToolUseContext } from "../../Tool.js";
 import type { AssistantMessage, Message } from "../../types/message.js";
 import {
 	createAssistantAPIErrorMessage,
 	createUserMessage,
 } from "../../utils/messages.js";
-import type { ToolUseContext } from "../../Tool.js";
 import { asSystemPrompt } from "../../utils/systemPromptType.js";
+
+// Batched bun runs leak a module-scope tokens.js mock (80000-token
+// estimator, contextWindowWarning.test.ts) plus MLX provider env into this
+// file — query() then preempts via the blocking limit / MLX pre-flight
+// before the tool or deadline path runs. Same guard as
+// unverifiedTerminal.test.ts: raise the blocking limit and force the
+// provider back to cloud for the duration of each test.
+const MLX_PROVIDER_ENVS = [
+	"FUSION_MLX_ENABLED",
+	"FUSION_GATEWAY_ENABLED",
+	"FUSION_MLX_AUTO",
+	"FUSION_MLX_BASE_URL",
+	"FUSION_GATEWAY_URL",
+] as const;
+const prevBlocking = process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
+const prevProvider = Object.fromEntries(
+	MLX_PROVIDER_ENVS.map((k) => [k, process.env[k]]),
+);
+
+beforeEach(() => {
+	process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE = "10000000";
+	for (const k of MLX_PROVIDER_ENVS) delete process.env[k];
+});
+
+afterEach(() => {
+	if (prevBlocking === undefined) {
+		delete process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
+	} else {
+		process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE = prevBlocking;
+	}
+	for (const k of MLX_PROVIDER_ENVS) {
+		const v = prevProvider[k];
+		if (v === undefined) delete process.env[k];
+		else process.env[k] = v;
+	}
+});
 
 function fakeToolUseContext(): ToolUseContext {
 	return {
@@ -18,7 +54,9 @@ function fakeToolUseContext(): ToolUseContext {
 			mainLoopModel: "test-model",
 			tools: [],
 			verbose: false,
-			thinkingConfig: { type: "disabled" } as ToolUseContext["options"]["thinkingConfig"],
+			thinkingConfig: {
+				type: "disabled",
+			} as ToolUseContext["options"]["thinkingConfig"],
 			mcpClients: [],
 			mcpResources: {},
 			isNonInteractiveSession: true,
@@ -53,9 +91,9 @@ function fakeToolUseContext(): ToolUseContext {
 
 function fakeDeps(response: AssistantMessage): QueryDeps {
 	return {
-		callModel: (async function* () {
+		callModel: async function* () {
 			yield response;
-		}) as unknown as QueryDeps["callModel"],
+		} as unknown as QueryDeps["callModel"],
 		microcompact: (async (messages: Message[]) => ({
 			messages,
 		})) as unknown as QueryDeps["microcompact"],

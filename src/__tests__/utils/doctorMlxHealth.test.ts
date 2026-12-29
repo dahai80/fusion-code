@@ -155,6 +155,25 @@ describe("detectMlxHealth", () => {
 		expect(warnings[0].fix).toContain("fusion service start mlx");
 	});
 
+	it("resolves the gateway URL at call time, not import time", async () => {
+		// Regression: MLX_GATEWAY_URL used to be a module-level const evaluated
+		// at import time — bun runs every test file in one process, so an
+		// earlier file setting FUSION_MLX_BASE_URL froze :19999 into the
+		// warning for the rest of the run (batch-order leak).
+		forceMlxProvider();
+		process.env.FUSION_MLX_BASE_URL = "http://127.0.0.1:18881";
+		spyOn(globalThis, "fetch").mockImplementation((async () => {
+			throw new Error("ECONNREFUSED");
+		}) as unknown as typeof fetch);
+		const first = await detectMlxHealth();
+		expect(first[0].issue).toContain("127.0.0.1:18881");
+
+		process.env.FUSION_MLX_BASE_URL = "http://127.0.0.1:18882";
+		const second = await detectMlxHealth();
+		expect(second[0].issue).toContain("127.0.0.1:18882");
+		expect(second[0].issue).not.toContain("18881");
+	});
+
 	it("warns when MLX is connected but no model is loaded (models available)", async () => {
 		forceMlxProvider();
 		routeFetch(

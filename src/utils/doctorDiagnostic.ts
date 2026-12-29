@@ -282,13 +282,19 @@ export function detectLinuxGlobPatternWarnings(): Array<{
 	return warnings;
 }
 
-// MLX gateway base URL. Keep in sync with model-status.ts:3 — fetchMlxStatus
+// MLX gateway base URL. Keep in sync with model-status.ts — fetchMlxStatus
 // resolves the same expression internally but does not surface the URL in its
 // return value, so we recompute it here for the not-reachable error message.
-const MLX_GATEWAY_URL =
-	process.env.FUSION_GATEWAY_URL ||
-	process.env.FUSION_MLX_BASE_URL ||
-	"http://127.0.0.1:11432";
+// Resolved per call, not at import time: bun test runs every file in one
+// process, and an import-time const froze whatever FUSION_MLX_BASE_URL an
+// earlier test file had set into every later warning message.
+function mlxGatewayUrl(): string {
+	return (
+		process.env.FUSION_GATEWAY_URL ||
+		process.env.FUSION_MLX_BASE_URL ||
+		"http://127.0.0.1:11432"
+	);
+}
 
 // P4.2 #1+#3+#4: probe MLX gateway reachability + model-load state + OOM.
 // Only when MLX is the configured provider (shouldAutoUseFusionMlx) —
@@ -325,7 +331,7 @@ export async function detectMlxHealth(): Promise<
 	if (!status.connected) {
 		return [
 			{
-				issue: `Fusion-MLX gateway not reachable at ${MLX_GATEWAY_URL} (${status.error ?? "connection refused"}). Local inference unavailable.`,
+				issue: `Fusion-MLX gateway not reachable at ${mlxGatewayUrl()} (${status.error ?? "connection refused"}). Local inference unavailable.`,
 				fix: "Start MLX with `fusion service start mlx`. Set FUSION_GATEWAY_URL to override, or FUSION_MLX_DISABLED=1 to disable.",
 			},
 		];

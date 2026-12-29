@@ -10,12 +10,16 @@ import type { Message } from "../../types/message.js";
 const GATE = "FUSION_CODE_CONTEXT_WINDOW_WARNING_HOOK";
 
 // Stub the only SUT-unique dependency: the token estimator. Returns a
-// deterministic nonzero count so the percent math is testable. tokens.js
-// is not consumed by other unit-test files in this slice, so the global
-// mock.module cache does not leak across the run.
-mock.module("../../utils/tokens.js", () => ({
-	tokenCountWithEstimation: () => 80000,
-}));
+// deterministic nonzero count so the percent math is testable.
+// mock.module is global across the bun:test run and query.ts consumes
+// tokens.js too, so the mock is (re)registered in beforeEach and undone
+// with mock.restore() in afterEach — a module-scope mock leaked an
+// 80000-token estimator into every later query() test (blocking_limit
+// preemption, apiErrorTerminal maxDuration batch failures).
+const mockTokens = () =>
+	mock.module("../../utils/tokens.js", () => ({
+		tokenCountWithEstimation: () => 80000,
+	}));
 
 function makeMessages(): Message[] {
 	return [
@@ -29,12 +33,14 @@ describe("computeContextWindowWarning", () => {
 	const prevBlocking = process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
 
 	beforeEach(() => {
+		mockTokens();
 		delete process.env[GATE];
 		delete process.env.FUSION_CODE_AUTO_COMPACT_WINDOW;
 		delete process.env.FUSION_CODE_BLOCKING_LIMIT_OVERRIDE;
 	});
 
 	afterEach(() => {
+		mock.restore();
 		if (prev === undefined) delete process.env[GATE];
 		else process.env[GATE] = prev;
 		if (prevWindow === undefined)
