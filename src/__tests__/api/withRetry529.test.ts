@@ -4,7 +4,7 @@
 // dead turn. Local provider targets default to the full 10-attempt budget.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { getMax529Retries } from "../../services/api/withRetry.js";
+import { getMax529Retries } from "../../services/api/index.js";
 
 const PREV: Record<string, string | undefined> = {
 	FUSION_CODE_MAX_529_RETRIES: process.env.FUSION_CODE_MAX_529_RETRIES,

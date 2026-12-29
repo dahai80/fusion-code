@@ -5,7 +5,7 @@
 // first attempt; genuine rate-limit 429s (with Retry-After) still retry.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { CannotRetryError, withRetry } from "../../services/api/withRetry.js";
+import { CannotRetryError, withRetry } from "../../services/api/index.js";
 
 // withRetry's retry decision consults isFusionAISubscriber(), which throws
 // without a client key in the environment. Pin a key for determinism.

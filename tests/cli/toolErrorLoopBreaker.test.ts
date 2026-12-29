@@ -838,6 +838,10 @@ describe("tool error circuit breaker (one-shot -p)", () => {
 						FUSION_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 						FUSION_CODE_SHELL_PREFIX: `${wrapper} -c`,
 						FUSION_CODE_DIAGNOSTICS_FILE: diagnosticsPath,
+						// Hermetic config: without this the child loads the global
+						// ~/.fusion-code settings and its PreToolUse hooks deny every
+						// exec, turning the deadline regression into a runaway loop.
+						FUSION_CODE_CONFIG_DIR: configDir,
 						BASH_DEFAULT_TIMEOUT_MS: "1000",
 						DISABLE_AUTOUPDATER: "1",
 						DISABLE_TELEMETRY: "1",

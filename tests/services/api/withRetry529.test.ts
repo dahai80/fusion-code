@@ -43,6 +43,16 @@ describe("withRetry 529 budget", () => {
         const prevUserType = process.env.USER_TYPE;
         delete process.env.FUSION_CODE_MAX_529_RETRIES;
         process.env.USER_TYPE = "external";
+        // Hermetic: an ambient loopback endpoint env (e.g. a shell-level
+        // FUSION_BASE_URL=http://127.0.0.1) flips the budget to the local 10.
+        const LOOPBACK_VARS = [
+            "FUSION_BASE_URL",
+            "FUSION_GATEWAY_URL",
+            "FUSION_MLX_BASE_URL",
+            "OPENAI_BASE_URL",
+        ] as const;
+        const prevLoopback = LOOPBACK_VARS.map((k) => process.env[k]);
+        for (const k of LOOPBACK_VARS) delete process.env[k];
         try {
             const { operation, getCalls } = makeOps(999);
             const gen = withRetry(
@@ -68,6 +78,10 @@ describe("withRetry 529 budget", () => {
             if (prevUserType === undefined)
                 delete process.env.USER_TYPE;
             else process.env.USER_TYPE = prevUserType;
+            LOOPBACK_VARS.forEach((k, i) => {
+                if (prevLoopback[i] === undefined) delete process.env[k];
+                else process.env[k] = prevLoopback[i] as string;
+            });
         }
     });
 
