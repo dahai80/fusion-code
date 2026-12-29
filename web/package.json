@@ -1,7 +1,7 @@
 {
     "name": "fusion-code-web",
     "private": true,
-    "version": "0.1.0",
+    "version": "0.8.112",
     "type": "module",
     "scripts": {
         "dev": "vite --port 11482",

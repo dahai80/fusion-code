@@ -1,5 +1,6 @@
 import { BarChart3, Code2, FolderGit2, Layers, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import pkg from '../../package.json';
 import { useT } from '../i18n';
 
 // macOS-style app shell: fixed left sidebar navigation + content pane.
@@ -60,7 +61,7 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                         );
                     })}
                 </nav>
-                <div className="px-4 py-3 text-xs text-text-muted">v0.8.111</div>
+                <div className="px-4 py-3 text-xs text-text-muted">v{pkg.version}</div>
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
                 {header !== undefined && (
