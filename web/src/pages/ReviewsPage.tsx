@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, ExternalLink, FileDiff, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { api, type ReviewRun } from '../api';
+import { type ReviewRun, api } from '../api';
 import { useT } from '../i18n';
 
 // P2.3: reviewer workbench — findings list from P2.2 reviewer runs, per

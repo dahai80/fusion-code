@@ -2,7 +2,7 @@ import { AlertCircle, ChevronDown, CircleDot, FolderGit2, MessageSquarePlus, Sen
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ModelInfo, RepoRecord, WebSession } from '../../shared/types';
 import { navigate } from '../App';
-import { api, type Branch } from '../api';
+import { type Branch, api } from '../api';
 import { useT } from '../i18n';
 
 // /sessions — frame C1: composer with repo/branch selector row + session

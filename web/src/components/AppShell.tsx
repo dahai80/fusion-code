@@ -1,7 +1,20 @@
-import { BarChart3, Code2, FolderGit2, Layers, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
+import {
+    BarChart3,
+    Code2,
+    FolderGit2,
+    Layers,
+    LogOut,
+    MessageSquare,
+    Settings,
+    ShieldCheck,
+    UserRound,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import pkg from '../../package.json';
+import { useAuth } from '../auth';
 import { useT } from '../i18n';
+import { LoginDialog } from './LoginDialog';
 
 // macOS-style app shell: fixed left sidebar navigation + content pane.
 // Active in the desktop build (html.macos) and degrades gracefully in the
@@ -19,6 +32,8 @@ interface AppShellProps {
 
 export function AppShell({ route, onNavigate, header, children }: AppShellProps) {
     const t = useT();
+    const auth = useAuth();
+    const [loginOpen, setLoginOpen] = useState(false);
     const navItems: Array<{
         id: ShellRoute;
         label: string;
@@ -61,8 +76,51 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                         );
                     })}
                 </nav>
-                <div className="px-4 py-3 text-xs text-text-muted">v{pkg.version}</div>
+                <div className="border-t border-border px-3 py-2.5">
+                    {auth.authenticated && auth.identity ? (
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
+                                    <UserRound size={13} />
+                                </span>
+                                <div className="min-w-0">
+                                    <div className="truncate text-xs font-medium text-text-primary">
+                                        {auth.identity.tenant || auth.identity.tid || auth.identity.sub}
+                                    </div>
+                                    <div className="text-[10px] text-text-muted">{auth.identity.role}</div>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => void auth.logout()}
+                                title={t('退出登录', 'Sign out')}
+                                aria-label={t('退出登录', 'Sign out')}
+                                className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                            >
+                                <LogOut size={13} />
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setLoginOpen(true)}
+                            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border bg-bg text-xs font-medium text-text-secondary transition-colors hover:border-brand/40 hover:text-brand"
+                        >
+                            <UserRound size={13} />
+                            {t('登录 / 注册', 'Sign in / Register')}
+                        </button>
+                    )}
+                    <div className="mt-2 px-1 text-[10px] text-text-muted">v{pkg.version}</div>
+                </div>
             </aside>
+            {loginOpen ? (
+                <LoginDialog
+                    onClose={() => setLoginOpen(false)}
+                    onLoggedIn={() => void auth.refresh()}
+                    login={auth.login}
+                    register={auth.register}
+                />
+            ) : null}
             <div className="flex min-w-0 flex-1 flex-col">
                 {header !== undefined && (
                     <header className="macos-titlebar flex h-12 shrink-0 items-center justify-between border-b border-border px-4">

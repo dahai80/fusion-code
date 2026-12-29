@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FileChange, UsageRepoRow, UsageSessionRow, UsageSummary } from '../shared/types';
+import { handleAuthRequest } from './authProxy';
 import { cancelBatch, createBatch, getBatch, listBatches } from './batches';
 import { listCommands } from './commandRegistry';
 import { bindHost, log, logWarn, webPort } from './config';
@@ -56,6 +57,10 @@ type WsSessionData = {
 async function handleApi(req: Request, url: URL): Promise<Response | null> {
     const { pathname } = url;
     const method = req.method;
+
+    // ---- optional identity auth (guest-first; never enforced) ----
+    const authRes = await handleAuthRequest(req, pathname);
+    if (authRes) return authRes;
 
     // ---- health ----
     // #234 P2: both shapes — direct probes use /health; gateway-based probes

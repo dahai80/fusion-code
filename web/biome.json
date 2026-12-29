@@ -1,13 +1,16 @@
 {
     "$schema": "https://biomejs.dev/schemas/2.5.5/schema.json",
     "files": {
-        "includes": [
+        "include": [
             "**",
-            "!**/dist/**",
-            "!**/node_modules/**",
-            "!**/.remember/**",
-            "!**/.claude/**",
-            "!vendor/**"
+            "!dist",
+            "!node_modules",
+            "!.remember",
+            "!vendor",
+            "!run",
+            "!logs",
+            "!playwright-report",
+            "!test-results"
         ]
     },
     "formatter": {
@@ -27,11 +30,6 @@
         "enabled": true,
         "rules": {
             "recommended": true,
-            "suspicious": {
-                "noExplicitAny": "off",
-                "noArrayIndexKey": "off",
-                "noUnknownAtRules": "off"
-            },
             "style": {
                 "noNonNullAssertion": "off"
             },
@@ -44,15 +42,14 @@
             },
             "correctness": {
                 "useExhaustiveDependencies": "warn"
+            },
+            "suspicious": {
+                "noExplicitAny": "off",
+                "noArrayIndexKey": "off"
             }
         }
     },
-    "assist": {
-        "actions": {
-            "source": {
-                "organizeImports": "on"
-            }
-        }
-    },
-    "root": false
+    "organizeImports": {
+        "enabled": true
+    }
 }

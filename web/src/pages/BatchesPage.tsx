@@ -1,6 +1,6 @@
 import { AlertCircle, Ban, Layers, Loader2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Batch, type BatchSummary } from '../api';
+import { type Batch, type BatchSummary, api } from '../api';
 import { useT } from '../i18n';
 
 // P2-2 (epic #531): batch-parallel workbench — fan a task list out to N

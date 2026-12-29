@@ -2,7 +2,7 @@ import { AlertCircle, FolderGit2, GitBranch, PlayCircle, Settings2, Trash2, Wren
 import { useCallback, useEffect, useState } from 'react';
 import type { RepoRecord } from '../../shared/types';
 import { navigate } from '../App';
-import { api, type Branch } from '../api';
+import { type Branch, api } from '../api';
 import { useT } from '../i18n';
 
 // /repos — connect a repo (local path or git URL) + per-repo branch view.
