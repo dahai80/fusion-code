@@ -6,8 +6,6 @@
 import { stat } from "node:fs/promises";
 import { cwd } from "node:process";
 import pMap from "p-map";
-import { render } from "../../ink.js";
-import { KeybindingSetup } from "../../keybindings/KeybindingProviderSetup.js";
 import {
 	type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 	logEvent,
@@ -35,7 +33,6 @@ import {
 	removeMcpConfig,
 	saveMcpClientSecret,
 } from "../../services/mcp/index.js";
-import { AppStateProvider } from "../../state/AppState.js";
 import {
 	getCurrentProjectConfig,
 	getGlobalConfig,
@@ -44,7 +41,6 @@ import {
 import { isFsInaccessible } from "../../utils/errors.js";
 import { gracefulShutdown } from "../../utils/gracefulShutdown.js";
 import { safeParseJSON } from "../../utils/json.js";
-import { getPlatform } from "../../utils/platform.js";
 import { cliError, cliOk } from "../exit.js";
 
 async function checkMcpServerHealth(
@@ -166,7 +162,9 @@ export async function mcpRemoveHandler(
 			});
 			process.stderr.write("\nTo remove from a specific scope, use:\n");
 			scopes.forEach((scope) => {
-				process.stderr.write(`  fusion-code mcp remove "${name}" -s ${scope}\n`);
+				process.stderr.write(
+					`  fusion-code mcp remove "${name}" -s ${scope}\n`,
+				);
 			});
 			cliError();
 		}

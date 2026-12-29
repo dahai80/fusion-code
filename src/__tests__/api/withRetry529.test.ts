@@ -72,16 +72,27 @@ describe("getMax529Retries", () => {
 	});
 
 	test("remote FUSION_BASE_URL keeps the 3-strike default", () => {
-		delete process.env.FUSION_CODE_MAX_529_RETRIES;
-		delete process.env.FUSION_GATEWAY_URL;
-		delete process.env.FUSION_MLX_BASE_URL;
+		// Batched-run crosstalk guard: sibling test files can leave local-target
+		// env vars behind. Force the pure cloud shape before asserting.
+		for (const k of [
+			"FUSION_CODE_MAX_529_RETRIES",
+			"FUSION_GATEWAY_URL",
+			"FUSION_MLX_ENABLED",
+			"FUSION_MLX_BASE_URL",
+			"OPENAI_BASE_URL",
+		]) delete process.env[k];
 		process.env.FUSION_BASE_URL = "https://api.example.com";
 		expect(getMax529Retries()).toBe(3);
 	});
 
 	test("unparseable base URL does not crash the check", () => {
-		delete process.env.FUSION_CODE_MAX_529_RETRIES;
-		delete process.env.FUSION_GATEWAY_URL;
+		for (const k of [
+			"FUSION_CODE_MAX_529_RETRIES",
+			"FUSION_GATEWAY_URL",
+			"FUSION_MLX_ENABLED",
+			"FUSION_MLX_BASE_URL",
+			"OPENAI_BASE_URL",
+		]) delete process.env[k];
 		process.env.FUSION_BASE_URL = "::::not-a-url";
 		expect(getMax529Retries()).toBe(3);
 	});

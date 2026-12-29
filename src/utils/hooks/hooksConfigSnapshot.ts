@@ -87,7 +87,7 @@ export function shouldDisableAllHooksIncludingManaged(): boolean {
 	);
 }
 
-let preToolUseHookFailClosedOverride: boolean | undefined = undefined;
+let preToolUseHookFailClosedOverride: boolean | undefined;
 
 /**
  * Policy for PreToolUse hook failures (non-zero/non-2 exit or spawn crash).
@@ -101,14 +101,13 @@ export function shouldPreToolUseHooksFailClosed(): boolean {
 		return preToolUseHookFailClosedOverride;
 	}
 	const policy =
-		settingsModule.getSettingsForSource("policySettings")
-			?.preToolUseHookFailClosed;
+		settingsModule.getSettingsForSource(
+			"policySettings",
+		)?.preToolUseHookFailClosed;
 	if (typeof policy === "boolean") {
 		return policy;
 	}
-	return (
-		settingsModule.getInitialSettings().preToolUseHookFailClosed !== false
-	);
+	return settingsModule.getInitialSettings().preToolUseHookFailClosed !== false;
 }
 
 /**
