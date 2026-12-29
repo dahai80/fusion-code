@@ -1,0 +1,40 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "Fusion Code",
+    "version": "0.8.111",
+    "identifier": "dev.fusion.fusion-code-desktop",
+    "build": {
+        "frontendDist": "../../web/dist"
+    },
+    "app": {
+        "windows": [
+            {
+                "title": "Fusion Code",
+                "width": 1440,
+                "height": 900,
+                "minWidth": 960,
+                "minHeight": 600,
+                "hiddenTitle": true,
+                "titleBarStyle": "Overlay",
+                "trafficLightPosition": {
+                    "x": 16,
+                    "y": 16
+                },
+                "url": "http://127.0.0.1:11482/?desktop=1#/sessions"
+            }
+        ],
+        "security": {
+            "csp": null
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": [
+            "dmg",
+            "app"
+        ],
+        "icon": [
+            "icons/icon.icns"
+        ]
+    }
+}

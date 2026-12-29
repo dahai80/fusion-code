@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, ExternalLink, FileDiff, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { type ReviewRun, api } from '../api';
+import { api, type ReviewRun } from '../api';
 import { useT } from '../i18n';
 
 // P2.3: reviewer workbench — findings list from P2.2 reviewer runs, per
@@ -124,13 +124,13 @@ export function ReviewsPage() {
             </div>
 
             {error && (
-                <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 px-3 py-2 text-sm text-error">
+                <div className="flex items-center gap-2 rounded-[10px] border border-error/30 bg-error/10 px-3 py-2 text-sm text-error">
                     <AlertCircle size={15} /> {error}
                 </div>
             )}
 
             {runs.length === 0 && !error && (
-                <div className="rounded-2xl border border-border bg-bg-elevated p-6 text-sm text-text-muted">
+                <div className="rounded-[10px] border border-border bg-bg-elevated p-6 text-sm text-text-muted">
                     {t(
                         '暂无评审记录 — 用 fusion-code routine 或 reviewer 预设生成。',
                         'No review runs yet — generate with fusion-code routine or a reviewer preset.'
@@ -143,17 +143,17 @@ export function ReviewsPage() {
                 return (
                     <div
                         key={run.id}
-                        className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5"
+                        className="overflow-hidden rounded-[10px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5"
                     >
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3 border-b border-border bg-bg-elevated px-4 py-3">
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2 text-sm font-medium">
                                     {run.preset} · {run.id}
-                                    <span className="rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-secondary">
+                                    <span className="rounded-md bg-bg-muted px-2 py-0.5 text-xs tabular-nums text-text-secondary">
                                         {t('待处理', 'open')}: {open}/{run.findings.length}
                                     </span>
                                 </div>
-                                <div className="mt-1 truncate text-xs text-text-muted" title={run.cwd}>
+                                <div className="mt-1 truncate font-mono text-xs text-text-muted" title={run.cwd}>
                                     {run.cwd} · {run.at}
                                 </div>
                             </div>
@@ -161,14 +161,14 @@ export function ReviewsPage() {
                                 type="button"
                                 onClick={() => void exportToPr(run.id)}
                                 disabled={busy === `export:${run.id}`}
-                                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
+                                className="flex shrink-0 items-center gap-1.5 rounded-md bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
                             >
                                 <ExternalLink size={13} /> {t('导出到 PR', 'Export to PR')}
                             </button>
                         </div>
-                        {exported && <div className="mt-2 text-xs text-brand">{exported}</div>}
+                        {exported && <div className="px-4 pt-2 text-xs text-brand">{exported}</div>}
 
-                        <div className="mt-3 space-y-2">
+                        <div className="space-y-2 p-4">
                             {run.findings.map((finding, index) => {
                                 const key = `${run.id}:${index}`;
                                 const stateStyle =
@@ -180,11 +180,11 @@ export function ReviewsPage() {
                                 return (
                                     <div
                                         key={key}
-                                        className={`rounded-xl border border-border bg-bg p-3 ${stateStyle}`}
+                                        className={`rounded-[10px] border border-border bg-bg p-3 ${stateStyle}`}
                                     >
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span
-                                                className={`rounded-lg px-2 py-0.5 text-xs font-medium ${severityStyle(finding.severity)}`}
+                                                className={`rounded-md px-2 py-0.5 text-xs font-medium ${severityStyle(finding.severity)}`}
                                             >
                                                 {finding.severity}
                                             </span>
@@ -198,7 +198,7 @@ export function ReviewsPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => void jumpToDiff(run.id, index)}
-                                                className="flex items-center gap-1 rounded-lg bg-bg-muted px-2 py-1 text-xs text-text-secondary transition-colors hover:text-text-primary"
+                                                className="flex items-center gap-1 rounded-md bg-bg-muted px-2 py-1 text-xs text-text-secondary transition-colors hover:text-text-primary"
                                             >
                                                 <FileDiff size={12} /> {t('定位 diff', 'Jump to diff')}
                                             </button>
@@ -206,7 +206,7 @@ export function ReviewsPage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => void updateState(run.id, index, 'resolved')}
-                                                    className="flex items-center gap-1 rounded-lg bg-brand/10 px-2 py-1 text-xs text-brand transition-colors hover:bg-brand/20"
+                                                    className="flex items-center gap-1 rounded-md bg-brand/10 px-2 py-1 text-xs text-brand transition-colors hover:bg-brand/20"
                                                 >
                                                     <CheckCircle2 size={12} /> {t('解决', 'Resolve')}
                                                 </button>
@@ -215,7 +215,7 @@ export function ReviewsPage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => void updateState(run.id, index, 'dismissed')}
-                                                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-text-muted transition-colors hover:text-error"
+                                                    className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-muted transition-colors hover:text-error"
                                                 >
                                                     <XCircle size={12} /> {t('忽略', 'Dismiss')}
                                                 </button>
@@ -224,7 +224,7 @@ export function ReviewsPage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => void updateState(run.id, index, 'open')}
-                                                    className="rounded-lg px-2 py-1 text-xs text-text-muted underline-offset-2 hover:underline"
+                                                    className="rounded-md px-2 py-1 text-xs text-text-muted underline-offset-2 hover:underline"
                                                 >
                                                     {t('重开', 'Reopen')}
                                                 </button>
@@ -232,7 +232,7 @@ export function ReviewsPage() {
                                             {busy === key && <span className="text-xs text-text-muted">…</span>}
                                         </div>
                                         {openDiff?.key === key && (
-                                            <pre className="mt-2 max-h-64 overflow-auto rounded-xl border border-border bg-bg-muted p-2 text-[11px] leading-relaxed">
+                                            <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-border bg-bg-muted p-2 font-mono text-[11px] leading-relaxed">
                                                 {hunkForLine(openDiff.text, finding.line)}
                                             </pre>
                                         )}
