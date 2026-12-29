@@ -13,8 +13,8 @@ import {
 	clearApiKeyHelperCache,
 	getFusionAIOAuthTokens,
 	handleOAuth401Error,
-	isFusionAISubscriber,
 	isEnterpriseSubscriber,
+	isFusionAISubscriber,
 } from "../../utils/auth.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
 import { errorMessage } from "../../utils/errors.js";
@@ -26,6 +26,7 @@ import {
 	isFastModeEnabled,
 	triggerFastModeCooldown,
 } from "../../utils/fastMode.js";
+import { isFusionMlxProvider } from "../../utils/model/providers.js";
 import { disableKeepAlive } from "../../utils/proxy.js";
 import { sleep } from "../../utils/sleep.js";
 import type { ThinkingConfig } from "../../utils/thinking.js";
@@ -82,7 +83,15 @@ export const BASE_DELAY_MS = 500;
 // immediately — the anti-amplification rationale is unchanged.
 export function getMax529Retries(): number {
 	const raw = parseInt(process.env.FUSION_CODE_MAX_529_RETRIES ?? "", 10);
-	if (!Number.isFinite(raw) || raw < 1) return MAX_529_RETRIES;
+	if (!Number.isFinite(raw) || raw < 1) {
+		// Local fusion-mlx engine targets: 529s are capacity blips (model
+		// load, concurrent local sessions) that self-heal in seconds. A hard
+		// fail after 3 strikes converts a blip into a dead turn, so local
+		// deployments get the full 10-attempt budget without an env knob.
+		// Cloud 529s are real upstream capacity — keep the conservative 3.
+		if (isFusionMlxProvider()) return DEFAULT_MAX_RETRIES;
+		return MAX_529_RETRIES;
+	}
 	return Math.min(raw, DEFAULT_MAX_RETRIES);
 }
 
