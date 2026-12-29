@@ -349,6 +349,26 @@ export async function* withRetry<T>(
 				{ level: "error" },
 			);
 
+			// Quota-exhausted 429s (e.g. gateway "daily token quota exceeded")
+			// are not transient: the budget resets at midnight, not on backoff.
+			// Retrying burns the whole 529 budget against a wall and then
+			// surfaces the misleading "Repeated 529 Overloaded errors" label
+			// (observed 2026-12-29: three canary sessions died that way). Fail
+			// fast with the upstream message; a Retry-After directive still
+			// gets honored by falling through to the normal retry path.
+			if (
+				isApiErrorLike(error) &&
+				error.status === 429 &&
+				getRetryAfterMs(error) === null &&
+				/quota (exceeded|exhausted)/i.test(error.message ?? "")
+			) {
+				logEvent("fusion_api_quota_429_fail_fast", {
+					query_source:
+						options.querySource as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+				});
+				throw new CannotRetryError(error, retryContext);
+			}
+
 			// Fast mode fallback: on 429/529, either wait and retry (short delays)
 			// or fall back to standard speed (long delays) to avoid cache thrashing.
 			// Skip in persistent mode: the short-retry path below loops with fast
