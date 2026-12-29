@@ -1,6 +1,6 @@
 [package]
 name = "fusion-code-desktop"
-version = "0.8.111"
+version = "0.8.112"
 description = "Fusion Code desktop shell — native macOS window over the local web workbench"
 edition = "2021"
 
