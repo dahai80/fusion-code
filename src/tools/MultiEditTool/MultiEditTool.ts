@@ -13,6 +13,7 @@ import {
 } from "../../skills/loadSkillsDir.js";
 import type { ToolUseContext } from "../../Tool.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
+import { renderToolUseErrorMessage } from "./UI.js";
 import { getCwd } from "../../utils/cwd.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { countLinesChanged } from "../../utils/diff.js";
@@ -140,9 +141,7 @@ export const MultiEditTool = buildTool({
 	renderToolUseRejectedMessage(input: MultiEditInput, _options: unknown) {
 		return `MultiEdit rejected (${input.edits.length} edits)`;
 	},
-	renderToolUseErrorMessage(result: unknown, _options: unknown) {
-		return `Error in MultiEdit: ${String(result)}`;
-	},
+	renderToolUseErrorMessage,
 	async validateInput(input: MultiEditInput, toolUseContext: ToolUseContext) {
 		if (input.edits.length > MULTI_EDIT_MAX_EDITS) {
 			return {
