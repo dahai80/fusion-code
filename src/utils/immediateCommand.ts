@@ -5,11 +5,13 @@ import { getFeatureValue_CACHED_MAY_BE_STALE } from "../services/analytics/index
  * immediately (during a running query) rather than waiting for the current
  * turn to finish.
  *
- * Always enabled for ants; gated by experiment for external users.
+ * Enabled by default: these commands only change config for future turns, so
+ * applying them mid-query is safe and the user expects the picker to open
+ * while a turn is running.
  */
 export function shouldInferenceConfigCommandBeImmediate(): boolean {
 	return (
 		process.env.USER_TYPE === "ant" ||
-		getFeatureValue_CACHED_MAY_BE_STALE("fusion_immediate_model_command", false)
+		getFeatureValue_CACHED_MAY_BE_STALE("fusion_immediate_model_command", true)
 	);
 }

@@ -605,8 +605,8 @@ function cycleEffortLevel(
 	includeMax: boolean,
 ): EffortLevel {
 	const levels: EffortLevel[] = includeMax
-		? ["low", "medium", "high", "max"]
-		: ["low", "medium", "high"];
+		? ["low", "medium", "high", "xhigh", "max"]
+		: ["low", "medium", "high", "xhigh"];
 	// If the current level isn't in the cycle (e.g. 'max' after switching to a
 	// non-Opus model), clamp to 'high'.
 	const idx = levels.indexOf(current);

@@ -449,8 +449,9 @@ function configureEffortParams(
 	if (effortValue === undefined) {
 		betas.push(EFFORT_BETA_HEADER);
 	} else if (typeof effortValue === "string") {
-		// Send string effort level as is
-		outputConfig.effort = effortValue;
+		// Send string effort level as is. Cast: the vendored SDK type predates
+		// "xhigh"; the API validates the closed set server-side.
+		outputConfig.effort = effortValue as BetaOutputConfig["effort"];
 		betas.push(EFFORT_BETA_HEADER);
 	} else if (process.env.USER_TYPE === "ant") {
 		// Numeric effort override - ant-only (uses fusion_internal)
