@@ -1,3 +1,16 @@
+---
+doc_id: fusion-code/desktop-readme
+product: fusion-code
+class: app
+doc_type: readme
+title: { zh: "fusion-code 桌面壳", en: "fusion-code-desktop" }
+audience: engineer
+status: draft
+version: 0.8.111
+updated: 2026-12-29
+owner: "@dahai"
+---
+
 # fusion-code-desktop
 
 Native macOS shell (Tauri v2) over the local fusion-code web workbench.
