@@ -145,6 +145,52 @@ esac
 exit 0
 ```
 
+## Recipe 4 — pre-code architecture gate (issue #590)
+
+Gate every file-mutating tool call behind an architecture checklist that the
+session must confirm once. Reference implementation shipped at
+`examples/hooks/arch-gate.sh`:
+
+```json
+{
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Write|Edit|NotebookEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "sh .fusion-code/hooks/arch-gate.sh"
+                    }
+                ]
+            }
+        ]
+    }
+}
+```
+
+How it works:
+
+1. The hook reads the hook payload on stdin (`session_id`, `tool_name`) and
+   passes through immediately for non-mutating tools.
+2. Until the checklist is answered, the gate denies (exit 2) and the deny
+   reason lists every checklist item plus the exact marker path.
+3. The agent (or user) writes one `id: ok` line per item to
+   `.fusion-code/arch-gate/<session_id>.confirmed` — e.g. `L0-L4: ok`,
+   `reuse: ok`, `thin-glue: ok`, `capability-gap: ok`.
+4. The gate content is user-configurable: edit the `CHECKLIST` block at the
+   top of the script (one `id|description` line per item).
+
+### Crash policy: fail-closed by default
+
+A gate that cannot run must block, not wave traffic through. When a
+`PreToolUse` hook exits non-zero (other than the intentional block code 2)
+or crashes, fusion-code **denies the tool call by default** and surfaces the
+exit/crash reason to the agent. Opt out with
+`"preToolUseHookFailClosed": false` in `settings.json` (fail-open: a warning
+attachment is shown and the tool proceeds). Managed/policy settings can pin
+the value; policy wins when explicitly set.
+
 ## Notes
 
 - Keep gate scripts in the repo (`.fusion/hooks/`) so isolation containers

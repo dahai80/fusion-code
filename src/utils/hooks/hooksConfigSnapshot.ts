@@ -87,6 +87,40 @@ export function shouldDisableAllHooksIncludingManaged(): boolean {
 	);
 }
 
+let preToolUseHookFailClosedOverride: boolean | undefined = undefined;
+
+/**
+ * Policy for PreToolUse hook failures (non-zero/non-2 exit or spawn crash).
+ * Default fail-closed: the tool call is denied, because a PreToolUse hook is
+ * typically a deny gate (#590) and silently proceeding on gate failure would
+ * defeat it. Opt out with preToolUseHookFailClosed: false in settings.
+ * policySettings wins over merged settings when explicitly set.
+ */
+export function shouldPreToolUseHooksFailClosed(): boolean {
+	if (typeof preToolUseHookFailClosedOverride === "boolean") {
+		return preToolUseHookFailClosedOverride;
+	}
+	const policy =
+		settingsModule.getSettingsForSource("policySettings")
+			?.preToolUseHookFailClosed;
+	if (typeof policy === "boolean") {
+		return policy;
+	}
+	return (
+		settingsModule.getInitialSettings().preToolUseHookFailClosed !== false
+	);
+}
+
+/**
+ * Test-only override for the fail-closed policy (bypasses settings lookup).
+ * Pass undefined to clear.
+ */
+export function setPreToolUseHookFailClosedOverride(
+	value: boolean | undefined,
+): void {
+	preToolUseHookFailClosedOverride = value;
+}
+
 /**
  * Capture a snapshot of the current hooks configuration
  * This should be called once during application startup

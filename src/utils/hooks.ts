@@ -41,6 +41,7 @@ import {
 	getHooksConfigFromSnapshot,
 	shouldAllowManagedHooksOnly,
 	shouldDisableAllHooksIncludingManaged,
+	shouldPreToolUseHooksFailClosed,
 } from "./hooks/hooksConfigSnapshot.js";
 import {
 	getTranscriptPathForSession,
@@ -2727,6 +2728,26 @@ async function* executeHooks({
 				exitCode: result.status,
 				outcome: "error",
 			});
+			// #590: a PreToolUse hook is a deny gate — a crashed gate must deny
+			// (fail-closed) rather than silently proceed, unless opted out via
+			// preToolUseHookFailClosed: false.
+			if (
+				hookEvent === "PreToolUse" &&
+				shouldPreToolUseHooksFailClosed()
+			) {
+				logForDebugging(
+					`PreToolUse hook ${getHookDisplayText(hook)} exited with code ${result.status}; denying tool call (fail-closed)`,
+				);
+				yield {
+					blockingError: {
+						blockingError: `[${hook.command}]: exited with code ${result.status}; PreToolUse hook failure is fail-closed (deny). stderr: ${result.stderr.trim() || "No stderr output"}`,
+						command: hook.command,
+					},
+					outcome: "blocking" as const,
+					hook,
+				};
+				return;
+			}
 			yield {
 				message: createAttachmentMessage({
 					type: "hook_non_blocking_error",
@@ -2759,6 +2780,25 @@ async function* executeHooks({
 				exitCode: 1,
 				outcome: "error",
 			});
+			// #590: same fail-closed rule for spawn/execution crashes on
+			// PreToolUse — a gate that cannot run denies the tool call.
+			if (
+				hookEvent === "PreToolUse" &&
+				shouldPreToolUseHooksFailClosed()
+			) {
+				logForDebugging(
+					`PreToolUse hook ${getHookDisplayText(hook)} failed to run; denying tool call (fail-closed)`,
+				);
+				yield {
+					blockingError: {
+						blockingError: `[${hookCommand}]: failed to run (${errorMessage}); PreToolUse hook failure is fail-closed (deny)`,
+						command: hookCommand,
+					},
+					outcome: "blocking" as const,
+					hook,
+				};
+				return;
+			}
 			yield {
 				message: createAttachmentMessage({
 					type: "hook_non_blocking_error",

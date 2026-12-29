@@ -464,6 +464,15 @@ export const SettingsSchema = lazySchema(() =>
 				.boolean()
 				.optional()
 				.describe("Disable all hooks and statusLine execution"),
+			// PreToolUse hook failure policy (#590): a PreToolUse hook is a deny
+			// gate, so a crashed/exited gate must block the tool (fail-closed)
+			// unless explicitly opted out.
+			preToolUseHookFailClosed: z
+				.boolean()
+				.optional()
+				.describe(
+					"When true (default), a PreToolUse hook that exits non-zero (other than 2) or crashes denies the tool call instead of proceeding. Set false to fail open with a non-blocking warning.",
+				),
 			// Which shell backs input-box `!` (see docs/design/ps-shell-selection.md §4.2)
 			defaultShell: z
 				.enum(["bash", "powershell"])
