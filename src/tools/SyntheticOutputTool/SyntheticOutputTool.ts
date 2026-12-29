@@ -6,6 +6,11 @@ import { TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from "../
 import { lazySchema } from "../../utils/lazySchema.js";
 import type { PermissionResult } from "../../utils/permissions/PermissionResult.js";
 import { jsonStringify } from "../../utils/slowOperations.js";
+import {
+	renderToolResultMessage,
+	renderToolUseErrorMessage,
+	renderToolUseRejectedMessage,
+} from "./UI.js";
 
 // Allow any input object since the schema is provided dynamically
 const inputSchema = lazySchema(() => z.object({}).passthrough());
@@ -79,18 +84,12 @@ export const SyntheticOutputTool = buildTool({
 		}
 		return `${keys.length} fields: ${keys.slice(0, 3).join(", ")}…`;
 	},
-	renderToolUseRejectedMessage() {
-		return "Structured output rejected";
-	},
-	renderToolUseErrorMessage() {
-		return "Structured output error";
-	},
+	renderToolUseRejectedMessage: renderToolUseRejectedMessage,
+	renderToolUseErrorMessage: renderToolUseErrorMessage,
 	renderToolUseProgressMessage() {
 		return null;
 	},
-	renderToolResultMessage(output: string) {
-		return output;
-	},
+	renderToolResultMessage: renderToolResultMessage,
 	mapToolResultToToolResultBlockParam(content: string, toolUseID: string) {
 		return {
 			tool_use_id: toolUseID,
