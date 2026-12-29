@@ -16,7 +16,10 @@
                 "minHeight": 600,
                 "hiddenTitle": true,
                 "titleBarStyle": "Overlay",
-                "trafficLightPosition": { "x": 16, "y": 16 },
+                "trafficLightPosition": {
+                    "x": 16,
+                    "y": 16
+                },
                 "url": "http://127.0.0.1:11482/?desktop=1#/sessions"
             }
         ],
@@ -24,14 +27,14 @@
             "csp": null
         }
     },
-    "plugins": {
-        "notification": {
-            "policy": "allow"
-        }
-    },
     "bundle": {
         "active": true,
-        "targets": ["dmg", "app"],
-        "icon": ["icons/icon.icns"]
+        "targets": [
+            "dmg",
+            "app"
+        ],
+        "icon": [
+            "icons/icon.icns"
+        ]
     }
 }

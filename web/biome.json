@@ -1,16 +1,20 @@
 {
-    "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+    "$schema": "https://biomejs.dev/schemas/2.5.5/schema.json",
     "files": {
-        "ignore": ["**/dist/**", "**/node_modules/**", "**/.remember/**", "**/.claude/**", "vendor/**"]
+        "includes": [
+            "**",
+            "!**/dist/**",
+            "!**/node_modules/**",
+            "!**/.remember/**",
+            "!**/.claude/**",
+            "!vendor/**"
+        ]
     },
     "formatter": {
         "enabled": true,
         "indentStyle": "space",
         "indentWidth": 4,
         "lineWidth": 120
-    },
-    "organizeImports": {
-        "enabled": true
     },
     "javascript": {
         "formatter": {
@@ -25,7 +29,8 @@
             "recommended": true,
             "suspicious": {
                 "noExplicitAny": "off",
-                "noArrayIndexKey": "off"
+                "noArrayIndexKey": "off",
+                "noUnknownAtRules": "off"
             },
             "style": {
                 "noNonNullAssertion": "off"
@@ -41,5 +46,13 @@
                 "useExhaustiveDependencies": "warn"
             }
         }
-    }
+    },
+    "assist": {
+        "actions": {
+            "source": {
+                "organizeImports": "on"
+            }
+        }
+    },
+    "root": false
 }

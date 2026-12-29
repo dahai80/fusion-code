@@ -6,13 +6,7 @@ import { useT } from '../i18n';
 // Active in the desktop build (html.macos) and degrades gracefully in the
 // browser: without the class the shell renders the same structure with the
 // stock palette, so pages do not need mode-specific layouts.
-export type ShellRoute =
-    | 'sessions'
-    | 'repos'
-    | 'reviews'
-    | 'batches'
-    | 'usage'
-    | 'settings';
+export type ShellRoute = 'sessions' | 'repos' | 'reviews' | 'batches' | 'usage' | 'settings';
 
 interface AppShellProps {
     route: ShellRoute;

@@ -2,7 +2,7 @@ import { AlertCircle, ChevronDown, CircleDot, FolderGit2, MessageSquarePlus, Sen
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ModelInfo, RepoRecord, WebSession } from '../../shared/types';
 import { navigate } from '../App';
-import { type Branch, api } from '../api';
+import { api, type Branch } from '../api';
 import { useT } from '../i18n';
 
 // /sessions — frame C1: composer with repo/branch selector row + session
@@ -96,14 +96,14 @@ export function SessionsPage() {
     return (
         <div className="space-y-6">
             {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+                <div className="flex items-start gap-2 rounded-[10px] border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span className="break-all">{error}</span>
                 </div>
             )}
 
             {/* Composer: task description + repo/branch selector row (C1) */}
-            <div className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
+            <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
                 <textarea
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -112,19 +112,19 @@ export function SessionsPage() {
                         'Describe the task, e.g. "Fix login timeout and add tests"'
                     )}
                     rows={2}
-                    className="w-full resize-none rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                    className="w-full resize-none rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
                 />
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     <div className="relative">
                         <select
                             value={repoId}
                             onChange={(e) => setRepoId(e.target.value)}
-                            className="appearance-none rounded-xl border border-border bg-bg py-1.5 pl-3 pr-8 text-sm outline-none focus:border-brand"
+                            className="h-9 appearance-none rounded-md border border-border bg-bg pl-3 pr-8 text-sm outline-none focus:border-brand"
                         >
                             {repos.length === 0 && <option value="">{t('先连接仓库', 'Connect a repo first')}</option>}
                             {repos.map((r) => (
                                 <option key={r.id} value={r.id}>
-                                    📁 {r.name}
+                                    {r.name}
                                 </option>
                             ))}
                         </select>
@@ -137,7 +137,7 @@ export function SessionsPage() {
                         <select
                             value={branch}
                             onChange={(e) => setBranch(e.target.value)}
-                            className="appearance-none rounded-xl border border-border bg-bg py-1.5 pl-3 pr-8 text-sm outline-none focus:border-brand"
+                            className="h-9 appearance-none rounded-md border border-border bg-bg pl-3 pr-8 text-sm outline-none focus:border-brand"
                         >
                             {branches.map((b) => (
                                 <option key={b.name} value={b.name}>
@@ -185,7 +185,7 @@ export function SessionsPage() {
                                     )
                                   : undefined
                         }
-                        className="w-44 rounded-xl border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                        className="h-9 w-44 rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
                     />
                     <datalist id="session-model-options">
                         {models?.defaultModel && <option value={models.defaultModel} />}
@@ -202,7 +202,7 @@ export function SessionsPage() {
                         type="button"
                         onClick={() => void createSession()}
                         disabled={busy || !repoId || !title.trim()}
-                        className="ml-auto flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                        className="ml-auto flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                         <Send size={14} />
                         {busy ? t('创建中…', 'Creating…') : t('新会话', 'New session')}
@@ -222,48 +222,67 @@ export function SessionsPage() {
 
             {/* Session list grouped by repo (C1) */}
             {[...grouped.entries()].map(([rid, list]) => (
-                <section key={rid} className="space-y-3">
-                    <h2 className="flex items-center gap-2 text-sm font-medium text-text-secondary">
+                <section key={rid} className="space-y-2">
+                    <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
                         {repoName(rid)}
-                        <span className="rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
+                        <span className="rounded-full bg-bg-muted px-2 py-0.5 text-xs font-normal tracking-normal text-text-muted">
                             {list.length}
                         </span>
                     </h2>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
                         {list.map((session) => (
                             <button
                                 key={session.id}
                                 type="button"
                                 onClick={() => navigate(`/session/${encodeURIComponent(session.id)}`)}
-                                className="rounded-2xl border border-border bg-bg-elevated p-4 text-left shadow-sm shadow-zinc-900/5 transition-colors hover:border-brand/50"
+                                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-muted/60"
                             >
-                                <div className="truncate text-sm font-medium">{session.title}</div>
-                                <div className="mt-2 flex items-center gap-2 text-xs">
-                                    {session.status === 'running' && (
-                                        <span className="flex items-center gap-1 text-running">
-                                            <CircleDot size={12} className="animate-pulse" />
-                                            {t('执行中', 'Running')}
-                                        </span>
-                                    )}
-                                    {session.status === 'error' && (
-                                        <span className="flex items-center gap-1 text-error">
-                                            <CircleDot size={12} />
-                                            {t('出错', 'Error')}
-                                        </span>
-                                    )}
-                                    {session.status === 'idle' && (
-                                        <span className="text-text-muted">{t('空闲', 'Idle')}</span>
-                                    )}
-                                    <span className="text-text-muted">⎇ {session.branch}</span>
-                                    <span className="ml-auto text-text-muted">
-                                        {new Date(session.updatedAt).toLocaleDateString()}
+                                <span
+                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                        session.status === 'running'
+                                            ? 'bg-running'
+                                            : session.status === 'error'
+                                              ? 'bg-error'
+                                              : 'bg-text-muted/40'
+                                    }`}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-sm">{session.title}</span>
+                                <span className="hidden shrink-0 text-xs text-text-muted sm:inline">
+                                    ⎇ {session.branch}
+                                </span>
+                                {session.status === 'running' && (
+                                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-running/10 px-2 py-0.5 text-xs text-running">
+                                        <CircleDot size={12} className="animate-pulse" />
+                                        {t('执行中', 'Running')}
                                     </span>
-                                </div>
+                                )}
+                                {session.status === 'error' && (
+                                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-error/10 px-2 py-0.5 text-xs text-error">
+                                        <CircleDot size={12} />
+                                        {t('出错', 'Error')}
+                                    </span>
+                                )}
+                                {session.status === 'idle' && (
+                                    <span className="shrink-0 rounded-full bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
+                                        {t('空闲', 'Idle')}
+                                    </span>
+                                )}
+                                <span className="w-20 shrink-0 text-right text-xs text-text-muted">
+                                    {new Date(session.updatedAt).toLocaleDateString()}
+                                </span>
                             </button>
                         ))}
                     </div>
                 </section>
             ))}
+            {sessions.length === 0 && (
+                <div className="flex flex-col items-center gap-2 py-12 text-text-muted">
+                    <MessageSquarePlus size={24} />
+                    <p className="text-sm">
+                        {t('暂无会话 — 在上方创建第一个。', 'No sessions yet — create the first one above.')}
+                    </p>
+                </div>
+            )}
         </div>
     );
 }

@@ -23,13 +23,7 @@ html.macos {
     --macos-content: #16181d;
     --macos-radius-window: 12px;
     --macos-radius-card: 10px;
-    font-family:
-        -apple-system,
-        BlinkMacSystemFont,
-        'SF Pro Text',
-        'Helvetica Neue',
-        'PingFang SC',
-        sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
     -webkit-font-smoothing: antialiased;
     color-scheme: dark;
 }

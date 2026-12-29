@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AppShell } from './components/AppShell';
 import type { ShellRoute } from './components/AppShell';
+import { AppShell } from './components/AppShell';
 import { useT } from './i18n';
 import { BatchesPage } from './pages/BatchesPage';
 import { ReposPage } from './pages/ReposPage';
@@ -88,7 +88,10 @@ export function App() {
             <span className="text-sm font-semibold">{t('会话', 'Sessions')}</span>
         ) : (
             <span className="text-sm font-semibold">
-                {t(PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].zh, PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].en)}
+                {t(
+                    PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].zh,
+                    PAGE_TITLES[route.name as Exclude<ShellRoute, 'sessions'>].en
+                )}
             </span>
         );
 

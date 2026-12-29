@@ -313,25 +313,27 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 <button
                     type="button"
                     onClick={() => navigate('/sessions')}
-                    className="rounded-xl p-1.5 text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
+                    className="rounded-lg p-1.5 text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
                 >
                     <ArrowLeft size={18} />
                 </button>
-                <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{session?.title ?? sessionId}</h1>
+                <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
+                    {session?.title ?? sessionId}
+                </h1>
                 {running ? (
-                    <span className="flex items-center gap-1.5 rounded-xl bg-running/10 px-3 py-1 text-sm text-running">
-                        <Loader2 size={14} className="animate-spin" />
+                    <span className="flex items-center gap-1.5 rounded-full bg-running/10 px-3 py-1 text-xs font-medium text-running">
+                        <Loader2 size={13} className="animate-spin" />
                         {t('执行中', 'Running')}
                     </span>
                 ) : (
-                    <span className="rounded-xl bg-bg-muted px-3 py-1 text-sm text-text-muted">
+                    <span className="rounded-full border border-border bg-bg-elevated px-3 py-1 text-xs text-text-muted">
                         {t('空闲', 'Idle')}
                     </span>
                 )}
             </div>
 
             {error && (
-                <div className="rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+                <div className="rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
                     {error}
                 </div>
             )}
@@ -341,7 +343,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 <div className="space-y-3">
                     {/* #231: design handoff context card */}
                     {session?.designContext && (
-                        <div className="rounded-2xl border border-brand/30 bg-brand/5 p-4">
+                        <div className="rounded-[10px] border border-brand/25 bg-brand/10 p-4">
                             <div className="flex items-center gap-2">
                                 <Palette size={15} className="text-brand" />
                                 <span className="text-sm font-medium">
@@ -359,7 +361,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             </div>
                             <div className="mt-2 space-y-1">
                                 {session.designContext.files.map((file) => (
-                                    <details key={file.path} className="rounded-xl bg-bg-elevated px-3 py-2">
+                                    <details key={file.path} className="rounded-lg bg-bg-elevated/80 px-3 py-2">
                                         <summary className="cursor-pointer truncate font-mono text-xs text-text-secondary">
                                             {file.name}
                                             <span className="ml-2 text-text-muted">{file.language}</span>
@@ -373,7 +375,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         </div>
                     )}
                     {steps.length === 0 && (
-                        <div className="rounded-2xl border border-dashed border-border bg-bg-elevated p-6 text-center text-sm text-text-muted">
+                        <div className="rounded-[10px] border border-dashed border-border bg-bg-elevated p-6 text-center text-sm text-text-muted">
                             {t('发送第一条指令开始任务。', 'Send the first instruction to start the task.')}
                         </div>
                     )}
@@ -382,7 +384,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             return (
                                 <div
                                     key={event.seq}
-                                    className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand/15 px-4 py-2.5 text-sm"
+                                    className="ml-auto max-w-[85%] rounded-[18px] rounded-br-md bg-brand/15 px-4 py-2.5 text-sm leading-relaxed"
                                 >
                                     {event.text}
                                 </div>
@@ -392,7 +394,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             return (
                                 <div
                                     key={event.seq}
-                                    className="whitespace-pre-wrap rounded-2xl border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
+                                    className="max-w-[85%] whitespace-pre-wrap rounded-[18px] rounded-bl-md border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
                                 >
                                     {event.text}
                                 </div>
@@ -402,7 +404,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             return (
                                 <div
                                     key={event.seq}
-                                    className="flex items-center gap-2 rounded-xl bg-bg-muted px-3 py-2 text-xs text-text-secondary"
+                                    className="flex max-w-[85%] items-center gap-2 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-xs text-text-secondary"
                                 >
                                     <Terminal size={13} className="shrink-0 text-brand" />
                                     <span className="font-medium">{event.toolName}</span>
@@ -414,8 +416,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             return (
                                 <div
                                     key={event.seq}
-                                    className={`flex items-start gap-2 rounded-xl px-3 py-2 text-xs ${
-                                        event.isError ? 'bg-error/10 text-error' : 'bg-success/5 text-text-secondary'
+                                    className={`flex max-w-[85%] items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+                                        event.isError
+                                            ? 'border-error/25 bg-error/10 text-error'
+                                            : 'border-border bg-bg-elevated text-text-secondary'
                                     }`}
                                 >
                                     {event.isError ? (
@@ -485,14 +489,14 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                         value={modelPick}
                                         onChange={(e) => setModelPick(e.target.value)}
                                         placeholder={modelDefault ?? t('默认（策略链）', 'default (policy chain)')}
-                                        className="mt-1 w-full rounded-xl border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                                        className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
                                     />
                                 </div>
                                 <div>
                                     <div className="text-xs font-medium text-text-secondary">
                                         {t('环境模板', 'Environment template')}
                                     </div>
-                                    <div className="mt-1 rounded-xl bg-bg-muted px-3 py-2 text-xs text-text-secondary">
+                                    <div className="mt-1 rounded-lgbg-bg-muted px-3 py-2 text-xs text-text-secondary">
                                         <div>{repo?.environment || t('未配置', 'not configured')}</div>
                                         {repo?.setupCommand && (
                                             <div className="mt-1 font-mono text-[11px] text-text-muted">
@@ -510,7 +514,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                                     .catch(() => {})
                                                     .finally(() => setSetupBusy(false));
                                             }}
-                                            className="mt-2 rounded-xl border border-border px-3 py-1 text-xs transition-colors hover:bg-bg-muted disabled:opacity-40"
+                                            className="mt-2 rounded-lg border border-border px-3 py-1 text-xs transition-colors hover:bg-bg-muted disabled:opacity-40"
                                         >
                                             {setupBusy ? t('运行中…', 'Running…') : t('运行 setup', 'Run setup')}
                                         </button>
@@ -533,7 +537,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 
                 {/* Right rail: live file changes + permissions (C2) */}
                 <aside className="space-y-4">
-                    <div className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
+                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
                         <h2 className="flex items-center gap-2 text-sm font-medium">
                             <FileDiff size={15} className="text-brand" />
                             {t('改动', 'Changes')}
@@ -580,7 +584,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                 href={session.prUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-success/10 px-3 py-1.5 text-xs text-success transition-colors hover:bg-success/20"
+                                className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-success/10 px-3 py-1.5 text-xs font-medium text-success transition-colors hover:bg-success/20"
                             >
                                 <GitPullRequest size={13} />
                                 {t('查看 PR', 'View PR')}
@@ -590,7 +594,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                 type="button"
                                 onClick={openPrDialog}
                                 disabled={running || shownChanges.length === 0}
-                                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand/10 px-3 py-1.5 text-xs text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
+                                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
                             >
                                 <GitPullRequest size={13} />
                                 {t('创建 PR', 'Create PR')}
@@ -599,7 +603,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                     </div>
 
                     {/* #229: checkpoints (prompt snapshots) with verify/rollback */}
-                    <div className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
+                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
                         <h2 className="flex items-center gap-2 text-sm font-medium">
                             <History size={15} className="text-brand" />
                             {t('检查点', 'Checkpoints')}
@@ -623,7 +627,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                 </div>
                             )}
                             {[...(session?.checkpoints ?? [])].reverse().map((cp) => (
-                                <div key={cp.messageUuid} className="rounded-xl bg-bg-muted px-2.5 py-2">
+                                <div key={cp.messageUuid} className="rounded-lg bg-bg-muted px-2.5 py-2">
                                     <div className="flex items-center gap-1.5">
                                         {cp.verified && (
                                             <span
@@ -666,7 +670,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         </div>
                     </div>
 
-                    <div className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
+                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
                         <h2 className="flex items-center gap-2 text-sm font-medium">
                             <ShieldCheck size={15} className="text-brand" />
                             {t('权限', 'Permissions')}
@@ -680,7 +684,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                         permissions?.allowedTools ?? ['Read', 'Glob', 'Grep']
                                     )
                                 }
-                                className={`flex-1 rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                                className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
                                     permissions?.mode === 'allowlist'
                                         ? 'bg-brand/15 text-brand'
                                         : 'bg-bg-muted text-text-secondary'
@@ -691,7 +695,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             <button
                                 type="button"
                                 onClick={() => void updatePermissions('ask', permissions?.allowedTools ?? [])}
-                                className={`flex-1 rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                                className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
                                     permissions?.mode === 'ask'
                                         ? 'bg-brand/15 text-brand'
                                         : 'bg-bg-muted text-text-secondary'
@@ -725,7 +729,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                         key={tool}
                                         type="button"
                                         onClick={() => void toggleTool(tool)}
-                                        className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-colors ${
+                                        className={`flex w-full items-center gap-2 rounded-lgpx-2.5 py-1.5 text-xs transition-colors ${
                                             active ? 'bg-success/10 text-success' : 'text-text-muted hover:bg-bg-muted'
                                         }`}
                                     >
@@ -750,18 +754,20 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
             {/* #229: diff viewer overlay */}
             {diffView && (
                 <div
-                    role="presentation"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
                     onClick={() => setDiffView(null)}
                     onKeyDown={(e) => {
                         if (e.key === 'Escape') setDiffView(null);
                     }}
                 >
                     <div
-                        role="presentation"
-                        className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-border bg-bg-elevated shadow-md shadow-zinc-900/20"
+                        role="dialog"
+                        aria-modal="true"
+                        className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-[12px] border border-border bg-bg-elevated shadow-overlay"
                         onClick={(e) => e.stopPropagation()}
-                        onKeyDown={() => {}}
+                        onKeyDown={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                             <FileDiff size={15} className="text-brand" />
@@ -769,7 +775,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             <button
                                 type="button"
                                 onClick={() => setDiffView(null)}
-                                className="rounded-xl p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                className="rounded-lgp-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
                             >
                                 <X size={16} />
                             </button>
@@ -792,37 +798,45 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                             !line.startsWith('---');
                                         return (
                                             <span key={i} className="block">
-                                                <span
-                                                    role={clickable ? 'button' : undefined}
-                                                    tabIndex={clickable ? 0 : undefined}
-                                                    onClick={clickable ? () => setCommentLine(lineNo) : undefined}
-                                                    onKeyDown={
-                                                        clickable
-                                                            ? (e) => {
-                                                                  if (e.key === 'Enter') setCommentLine(lineNo);
-                                                              }
-                                                            : undefined
-                                                    }
-                                                    className={`block rounded ${
-                                                        clickable
-                                                            ? 'cursor-pointer hover:outline hover:outline-brand/40'
-                                                            : ''
-                                                    } ${
-                                                        line.startsWith('+') && !line.startsWith('+++')
-                                                            ? 'bg-success/10 text-success'
-                                                            : line.startsWith('-') && !line.startsWith('---')
-                                                              ? 'bg-error/10 text-error'
-                                                              : line.startsWith('@@')
-                                                                ? 'text-brand'
-                                                                : 'text-text-secondary'
-                                                    } ${commentLine === lineNo ? 'outline outline-brand' : ''}`}
-                                                >
-                                                    {line || ' '}
-                                                </span>
+                                                {clickable ? (
+                                                    <button
+                                                        type="button"
+                                                        tabIndex={0}
+                                                        onClick={() => setCommentLine(lineNo)}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') setCommentLine(lineNo);
+                                                        }}
+                                                        className={`block w-full text-left font-mono rounded cursor-pointer hover:outline hover:outline-brand/40 ${
+                                                            line.startsWith('+') && !line.startsWith('+++')
+                                                                ? 'bg-success/10 text-success'
+                                                                : line.startsWith('-') && !line.startsWith('---')
+                                                                  ? 'bg-error/10 text-error'
+                                                                  : line.startsWith('@@')
+                                                                    ? 'text-brand'
+                                                                    : 'text-text-secondary'
+                                                        } ${commentLine === lineNo ? 'outline outline-brand' : ''}`}
+                                                    >
+                                                        {line || ' '}
+                                                    </button>
+                                                ) : (
+                                                    <span
+                                                        className={`block font-mono rounded ${
+                                                            line.startsWith('+') && !line.startsWith('+++')
+                                                                ? 'bg-success/10 text-success'
+                                                                : line.startsWith('-') && !line.startsWith('---')
+                                                                  ? 'bg-error/10 text-error'
+                                                                  : line.startsWith('@@')
+                                                                    ? 'text-brand'
+                                                                    : 'text-text-secondary'
+                                                        }`}
+                                                    >
+                                                        {line || ' '}
+                                                    </span>
+                                                )}
                                                 {lineComments.map((c) => (
                                                     <span
                                                         key={c.id}
-                                                        className="my-0.5 block rounded-xl border border-brand/30 bg-brand/5 px-2 py-1 font-sans text-xs text-text-secondary"
+                                                        className="my-0.5 block rounded-lg border border-brand/30 bg-brand/5 px-2 py-1 font-sans text-xs text-text-secondary"
                                                     >
                                                         {c.text}
                                                     </span>
@@ -856,14 +870,14 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                             if (e.key === 'Enter') void submitComment();
                                         }}
                                         placeholder={t('评论内容…', 'Comment…')}
-                                        className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                                        className="min-w-0 flex-1 rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
                                         autoFocus
                                     />
                                     <button
                                         type="button"
                                         onClick={() => void submitComment()}
                                         disabled={commentBusy || !commentText.trim()}
-                                        className="flex shrink-0 items-center gap-1 rounded-xl bg-brand px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                                        className="flex shrink-0 items-center gap-1 rounded-lgbg-brand px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                                     >
                                         {commentBusy ? <Loader2 size={13} className="animate-spin" /> : null}
                                         {t('添加', 'Add')}
@@ -871,7 +885,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                     <button
                                         type="button"
                                         onClick={() => setCommentLine(null)}
-                                        className="rounded-xl p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                        className="rounded-lgp-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
                                     >
                                         <X size={14} />
                                     </button>
@@ -885,18 +899,20 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
             {/* #229: PR dialog */}
             {prOpen && (
                 <div
-                    role="presentation"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
                     onClick={() => !prBusy && setPrOpen(false)}
                     onKeyDown={(e) => {
                         if (e.key === 'Escape' && !prBusy) setPrOpen(false);
                     }}
                 >
                     <div
-                        role="presentation"
-                        className="w-full max-w-lg rounded-2xl border border-border bg-bg-elevated p-5 shadow-md shadow-zinc-900/20"
+                        role="dialog"
+                        aria-modal="true"
+                        className="w-full max-w-lg rounded-[12px] border border-border bg-bg-elevated p-5 shadow-overlay"
                         onClick={(e) => e.stopPropagation()}
-                        onKeyDown={() => {}}
+                        onKeyDown={(e) => e.stopPropagation()}
                     >
                         <h2 className="flex items-center gap-2 text-base font-semibold">
                             <GitPullRequest size={17} className="text-brand" />
@@ -912,21 +928,21 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             value={prTitle}
                             onChange={(e) => setPrTitle(e.target.value)}
                             placeholder={t('PR 标题', 'PR title')}
-                            className="mt-4 w-full rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                            className="mt-4 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
                         />
                         <textarea
                             value={prBody}
                             onChange={(e) => setPrBody(e.target.value)}
                             placeholder={t('PR 描述（可选）', 'PR description (optional)')}
                             rows={4}
-                            className="mt-2 w-full resize-none rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                            className="mt-2 w-full resize-none rounded-lg border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
                         />
                         <div className="mt-4 flex justify-end gap-2">
                             <button
                                 type="button"
                                 onClick={() => setPrOpen(false)}
                                 disabled={prBusy}
-                                className="rounded-xl bg-bg-muted px-4 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40"
+                                className="rounded-lgbg-bg-muted px-4 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40"
                             >
                                 {t('取消', 'Cancel')}
                             </button>
@@ -934,7 +950,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                 type="button"
                                 onClick={() => void submitPr()}
                                 disabled={prBusy || !prTitle.trim()}
-                                className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                                className="flex items-center gap-1.5 rounded-lgbg-brand px-4 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                             >
                                 {prBusy && <Loader2 size={13} className="animate-spin" />}
                                 {t('创建', 'Create')}

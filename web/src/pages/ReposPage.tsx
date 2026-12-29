@@ -2,7 +2,7 @@ import { AlertCircle, FolderGit2, GitBranch, PlayCircle, Settings2, Trash2, Wren
 import { useCallback, useEffect, useState } from 'react';
 import type { RepoRecord } from '../../shared/types';
 import { navigate } from '../App';
-import { type Branch, api } from '../api';
+import { api, type Branch } from '../api';
 import { useT } from '../i18n';
 
 // /repos — connect a repo (local path or git URL) + per-repo branch view.
@@ -134,25 +134,25 @@ export function ReposPage() {
             </div>
 
             {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+                <div className="flex items-start gap-2 rounded-[10px] border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span className="break-all">{error}</span>
                 </div>
             )}
 
-            <div className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
+            <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                     <input
                         value={path}
                         onChange={(e) => setPath(e.target.value)}
                         placeholder={t('本地路径，如 /Users/me/proj', 'Local path, e.g. /Users/me/proj')}
-                        className="rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                        className="h-9 rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
                     />
                     <input
                         value={gitUrl}
                         onChange={(e) => setGitUrl(e.target.value)}
                         placeholder={t('或 git URL 克隆', 'or git URL to clone')}
-                        className="rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                        className="h-9 rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
                     />
                 </div>
                 <div className="mt-3 flex items-center gap-3">
@@ -160,25 +160,22 @@ export function ReposPage() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder={t('显示名（可选）', 'Display name (optional)')}
-                        className="w-48 rounded-xl border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+                        className="h-9 w-48 rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
                     />
                     <button
                         type="button"
                         onClick={() => void connect()}
                         disabled={busy || (!path.trim() && !gitUrl.trim())}
-                        className="rounded-xl bg-brand px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                        className="h-9 rounded-md bg-brand px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                         {busy ? t('连接中…', 'Connecting…') : t('连接仓库', 'Connect repo')}
                     </button>
                 </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
                 {repos.map((repo) => (
-                    <div
-                        key={repo.id}
-                        className="rounded-2xl border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5"
-                    >
+                    <div key={repo.id} className="px-4 py-3">
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2 text-sm font-medium">
@@ -192,7 +189,7 @@ export function ReposPage() {
                             <button
                                 type="button"
                                 onClick={() => void remove(repo.id)}
-                                className="rounded-xl p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error"
+                                className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error"
                                 title={t('删除', 'Remove')}
                             >
                                 <Trash2 size={15} />
@@ -203,7 +200,7 @@ export function ReposPage() {
                             {(branches[repo.id] ?? []).slice(0, 5).map((b) => (
                                 <span
                                     key={b.name}
-                                    className={`rounded-lg px-2 py-0.5 text-xs ${
+                                    className={`rounded-full px-2 py-0.5 text-xs ${
                                         b.current ? 'bg-brand/15 text-brand' : 'bg-bg-muted text-text-secondary'
                                     }`}
                                 >
@@ -226,13 +223,13 @@ export function ReposPage() {
                                     if (e.key === 'Enter') void saveTestCommand(repo.id);
                                 }}
                                 placeholder={t('验证命令，如 bun test', 'Verify command, e.g. bun test')}
-                                className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-2.5 py-1.5 text-xs outline-none focus:border-brand"
+                                className="min-w-0 flex-1 rounded-md border border-border bg-bg px-2.5 py-1.5 text-xs outline-none focus:border-brand"
                             />
                             {editingTest[repo.id] !== undefined && (
                                 <button
                                     type="button"
                                     onClick={() => void saveTestCommand(repo.id)}
-                                    className="shrink-0 rounded-xl bg-brand/10 px-2.5 py-1.5 text-xs text-brand transition-colors hover:bg-brand/20"
+                                    className="shrink-0 rounded-md bg-brand/10 px-2.5 py-1.5 text-xs text-brand transition-colors hover:bg-brand/20"
                                 >
                                     {t('保存', 'Save')}
                                 </button>
@@ -251,13 +248,13 @@ export function ReposPage() {
                                     '环境 setup 命令，如 bun install',
                                     'Environment setup command, e.g. bun install'
                                 )}
-                                className="min-w-0 flex-1 rounded-xl border border-border bg-bg px-2.5 py-1.5 text-xs outline-none focus:border-brand"
+                                className="min-w-0 flex-1 rounded-md border border-border bg-bg px-2.5 py-1.5 text-xs outline-none focus:border-brand"
                             />
                             {editingSetup[repo.id] !== undefined && (
                                 <button
                                     type="button"
                                     onClick={() => void saveSetupCommand(repo.id)}
-                                    className="shrink-0 rounded-xl bg-brand/10 px-2.5 py-1.5 text-xs text-brand transition-colors hover:bg-brand/20"
+                                    className="shrink-0 rounded-md bg-brand/10 px-2.5 py-1.5 text-xs text-brand transition-colors hover:bg-brand/20"
                                 >
                                     {t('保存', 'Save')}
                                 </button>
@@ -266,7 +263,7 @@ export function ReposPage() {
                                 type="button"
                                 disabled={!repo.setupCommand || setupBusy[repo.id] === true}
                                 onClick={() => void runSetup(repo.id)}
-                                className="flex shrink-0 items-center gap-1 rounded-xl bg-bg-muted px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex shrink-0 items-center gap-1 rounded-md bg-bg-muted px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 <Settings2 size={12} />
                                 {setupBusy[repo.id] === true ? t('运行中…', 'Running…') : t('运行 setup', 'Run setup')}
@@ -274,7 +271,7 @@ export function ReposPage() {
                         </div>
                         {(setupOutput[repo.id] ?? repo.lastSetup) && (
                             <pre
-                                className={`mt-2 max-h-32 overflow-auto rounded-xl px-3 py-2 text-xs ${
+                                className={`mt-2 max-h-32 overflow-auto rounded-md px-3 py-2 text-xs ${
                                     (setupOutput[repo.id] ?? repo.lastSetup)?.ok
                                         ? 'bg-success/10 text-text-secondary'
                                         : 'bg-error/10 text-text-secondary'
@@ -286,13 +283,21 @@ export function ReposPage() {
                         <button
                             type="button"
                             onClick={() => navigate('/sessions')}
-                            className="mt-3 rounded-xl bg-bg-muted px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary"
+                            className="mt-3 rounded-md bg-bg-muted px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary"
                         >
                             {t('去开会话 →', 'Open a session →')}
                         </button>
                     </div>
                 ))}
             </div>
+            {repos.length === 0 && (
+                <div className="flex flex-col items-center gap-2 py-12 text-text-muted">
+                    <FolderGit2 size={24} />
+                    <p className="text-sm">
+                        {t('暂无仓库 — 在上方连接第一个。', 'No repos yet — connect the first one above.')}
+                    </p>
+                </div>
+            )}
         </div>
     );
 }

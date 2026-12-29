@@ -49,12 +49,13 @@ export function CommandPalette(props: {
 
     return (
         <div
+            role="dialog"
+            aria-modal="true"
             className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/40 pt-[12vh] backdrop-blur-sm"
             onClick={props.onClose}
             onKeyDown={(e) => {
                 if (e.key === 'Escape') props.onClose();
             }}
-            role="presentation"
         >
             <div
                 className="w-[560px] max-w-[92vw] overflow-hidden rounded-2xl border border-border bg-bg-elevated shadow-md shadow-zinc-900/10"
