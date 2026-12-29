@@ -66,7 +66,6 @@ import {
 } from "../../utils/context.js";
 import { resolveAppliedEffort } from "../../utils/effort.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
-import { createLlmCapability } from "../llm/capability.js";
 import { errorMessage, isAbortError } from "../../utils/errors.js";
 import { computeFingerprintFromMessages } from "../../utils/fingerprint.js";
 import { captureAPIRequest, logError } from "../../utils/log.js";
@@ -92,12 +91,13 @@ import {
 } from "../../utils/systemPromptType.js";
 import { tokenCountFromLastAPIResponse } from "../../utils/tokens.js";
 import { getDynamicConfig_BLOCKS_ON_INIT } from "../analytics/growthbook.js";
+import { getAPIContextManagement } from "../compact/apiMicrocompact.js";
 import {
 	currentLimits,
 	extractQuotaStatusFromError,
 	extractQuotaStatusFromHeaders,
 } from "../fusionAiLimits.js";
-import { getAPIContextManagement } from "../compact/apiMicrocompact.js";
+import { createLlmCapability } from "../llm/capability.js";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const autoModeStateModule =
@@ -136,8 +136,8 @@ import type { QuerySource } from "src/constants/querySource.js";
 import type { Notification } from "src/context/notifications.js";
 import { addToTotalSessionCost } from "src/cost-tracker.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
-import type { ClientOptions } from "src/types/messages-protocol.js";
 import type { AgentId } from "src/types/ids.js";
+import type { ClientOptions } from "src/types/messages-protocol.js";
 import {
 	ADVISOR_TOOL_INSTRUCTIONS,
 	getExperimentAdvisorModels,
@@ -543,8 +543,7 @@ export async function verifyApiKey(
 		// WARNING: if you change this to use a non-Haiku model, this request will fail in 1P unless it uses getCLISyspromptPrefix.
 		// NOTE: third-party proxies (FUSION_BASE_URL pointing to a non-Anthropic domain) do not support the Haiku model,
 		// so key verification should use the user-configured model, otherwise 404 → "model not exist"
-		const baseUrl =
-			process.env.FUSION_BASE_URL || "";
+		const baseUrl = process.env.FUSION_BASE_URL || "";
 		const isThirdPartyProxy = baseUrl && !baseUrl.includes("api.anthropic.com");
 		const model = isThirdPartyProxy
 			? process.env.FUSION_MODEL || getSmallFastModel()

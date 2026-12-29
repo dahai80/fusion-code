@@ -13,7 +13,6 @@ import {
 } from "../../skills/loadSkillsDir.js";
 import type { ToolUseContext } from "../../Tool.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
-import { renderToolUseErrorMessage } from "./UI.js";
 import { getCwd } from "../../utils/cwd.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { countLinesChanged } from "../../utils/diff.js";
@@ -54,6 +53,7 @@ import {
 import { getMultiEditToolDescription } from "./prompt.js";
 import type { MultiEditInput, MultiEditOutput } from "./types.js";
 import { inputSchema, outputSchema } from "./types.js";
+import { renderToolUseErrorMessage } from "./UI.js";
 
 const MAX_EDIT_FILE_SIZE = 1024 * 1024 * 1024;
 
