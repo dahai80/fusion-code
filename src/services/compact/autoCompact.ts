@@ -341,6 +341,7 @@ export async function autoCompactIfNeeded(
 	querySource?: QuerySource,
 	tracking?: AutoCompactTrackingState,
 	snipTokensFreed?: number,
+	force = false,
 ): Promise<{
 	wasCompacted: boolean;
 	compactionResult?: CompactionResult;
@@ -361,12 +362,14 @@ export async function autoCompactIfNeeded(
 	}
 
 	const model = toolUseContext.options.mainLoopModel;
-	const shouldCompact = await shouldAutoCompact(
-		messages,
-		model,
-		querySource,
-		snipTokensFreed,
-	);
+	// force=true bypasses the threshold check: the PTL fallback in query.ts
+	// calls this AFTER a real API 413, so the estimation-based threshold has
+	// already been proven wrong for this context. Callers still gate force on
+	// querySource !== "compact", preserved below via shouldAutoCompact when
+	// force is false.
+	const shouldCompact = force
+		? true
+		: await shouldAutoCompact(messages, model, querySource, snipTokensFreed);
 
 	if (!shouldCompact) {
 		return { wasCompacted: false };

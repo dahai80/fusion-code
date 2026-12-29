@@ -26,6 +26,7 @@ export type Continue =
 	| { reason: "next_turn" }
 	| { reason: "collapse_drain_retry"; committed: number }
 	| { reason: "reactive_compact_retry" }
+	| { reason: "ptl_autocompact_retry" }
 	| { reason: "max_output_tokens_escalate" }
 	| { reason: "max_output_tokens_recovery"; attempt: number }
 	| { reason: "stop_hook_blocking" }

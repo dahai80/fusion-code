@@ -43,9 +43,7 @@ import type {
 } from "./types/message.js";
 import { logError } from "./utils/log.js";
 import { isEnvTruthy } from "./utils/envUtils.js";
-import {
-	beginEfficiencyTurn,
-} from "./services/efficiency/identity.js";
+import { beginEfficiencyTurn } from "./services/efficiency/identity.js";
 import { recordTurnVerificationEvidence } from "./services/efficiency/wiring.js";
 import {
 	PROMPT_TOO_LONG_ERROR_MESSAGE,
@@ -731,6 +729,18 @@ async function* queryLoop(
 		// it predates the experiment and is already the control-arm baseline.
 		const mediaRecoveryEnabled =
 			reactiveCompact?.isReactiveCompactEnabled() ?? false;
+		// External-build PTL fallback gate. REACTIVE_COMPACT is ant-only, so
+		// without this a real API prompt-too-long killed the turn unrecovered.
+		// Withhold the PTL error and (after the stream loop) force one
+		// autocompact + retry. Hoisted once per turn so withholding and
+		// recovery can't disagree. MLX owns its own preflight/forced-compact
+		// path; the compact agent itself must never self-compact.
+		const ptlFallbackEligible =
+			reactiveCompact === null &&
+			!isFusionMlxProvider() &&
+			querySource !== "compact" &&
+			querySource !== "session_memory" &&
+			isAutoCompactEnabled();
 		if (
 			!compactionResult &&
 			querySource !== "compact" &&
@@ -1065,6 +1075,13 @@ async function* queryLoop(
 							}
 						}
 						if (reactiveCompact?.isWithheldPromptTooLong(message)) {
+							withheld = true;
+						}
+						if (
+							ptlFallbackEligible &&
+							message.type === "assistant" &&
+							isPromptTooLongMessage(message)
+						) {
 							withheld = true;
 						}
 						if (
@@ -1455,6 +1472,73 @@ async function* queryLoop(
 				// reactiveCompact compiled out but contextCollapse withheld and
 				// couldn't recover (staged queue empty/stale). Surface. Same
 				// early-return rationale — don't fall through to stop hooks.
+				yield lastMessage;
+				void executeStopFailureHooks(lastMessage, toolUseContext);
+				return { reason: "prompt_too_long" };
+			} else if (
+				isWithheld413 &&
+				ptlFallbackEligible &&
+				!hasAttemptedReactiveCompact
+			) {
+				// External-build fallback: reactive compact is ant-only, so a real
+				// API 413 previously killed the turn with no recovery. Force one
+				// autocompact — the threshold check is estimation-based and the
+				// 413 already proved it wrong for this context — then retry the
+				// turn. hasAttemptedReactiveCompact is the spiral guard: it is
+				// unused while reactiveCompact is null, and if the retried turn
+				// 413s again the flag is now true so this branch is skipped and
+				// the error surfaces below.
+				logEvent("fusion_ptl_forced_compact_retry", {
+					turnCount,
+					queryChainId: queryChainIdForAnalytics,
+					queryDepth: queryTracking.depth,
+				});
+				const forced = await deps.autocompact(
+					messagesForQuery,
+					toolUseContext,
+					{
+						systemPrompt,
+						userContext,
+						systemContext,
+						toolUseContext,
+						forkContextMessages: messagesForQuery,
+					},
+					querySource,
+					tracking,
+					snipTokensFreed,
+					true,
+				);
+				if (forced.compactionResult) {
+					const postCompactMessages = buildPostCompactMessages(
+						forced.compactionResult,
+					);
+					for (const msg of postCompactMessages) {
+						yield msg;
+					}
+					const next: State = {
+						messages: postCompactMessages,
+						toolUseContext,
+						autoCompactTracking: undefined,
+						maxOutputTokensRecoveryCount,
+						hasAttemptedReactiveCompact: true,
+						maxOutputTokensOverride: undefined,
+						pendingToolUseSummary: undefined,
+						stopHookActive: undefined,
+						turnCount,
+						mlxModelOomCount: mlxModelOomCount + 1,
+						mlxForcedCompactDone,
+						transition: { reason: "ptl_autocompact_retry" },
+					};
+					state = next;
+					continue;
+				}
+				yield lastMessage;
+				void executeStopFailureHooks(lastMessage, toolUseContext);
+				return { reason: "prompt_too_long" };
+			} else if (isWithheld413 && ptlFallbackEligible) {
+				// Fallback guard spent (the retry itself 413'd again): surface the
+				// withheld error instead of silently dropping it. Same early-return
+				// rationale as the reactive/collapse branches above.
 				yield lastMessage;
 				void executeStopFailureHooks(lastMessage, toolUseContext);
 				return { reason: "prompt_too_long" };
