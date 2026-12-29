@@ -67,24 +67,28 @@ describe("getCompactOutputTokenCap", () => {
 		expect(getCompactOutputTokenCap(CLOUD_MODEL, safeInput)).toBeUndefined();
 	});
 
-	it("cloud model caps output when input + candidate overflows context window", () => {
+	it("cloud model returns dropInputTokens + model-aware output when input overflows window", () => {
 		setCloudEnv();
 		const ctx = getContextWindowForModel(CLOUD_MODEL);
 		const candidate = Math.min(20_000, getMaxOutputTokensForModel(CLOUD_MODEL));
 		const overflowInput = ctx - candidate + 5_000;
 		const cap = getCompactOutputTokenCap(CLOUD_MODEL, overflowInput);
 		expect(cap).toBeDefined();
-		const expected = Math.max(2_048, ctx - overflowInput - 4_096);
-		expect(cap).toBe(expected);
+		// Output budget stays model-aware (candidate), NOT squeezed to a floor constant
+		expect(cap?.maxOutputTokens).toBe(candidate);
+		// Input must shrink by overflow + safety margin so candidate fits
+		expect(cap?.dropInputTokens).toBe(5_000 + 4_096);
 	});
 
-	it("reproduces the reported bug: 180001 input on 200k window is capped, not 400", () => {
+	it("reproduces the reported bug: 180001 input on 200k window keeps a usable output budget", () => {
 		setCloudEnv();
 		const cap = getCompactOutputTokenCap(CLOUD_MODEL, 180_001);
 		expect(cap).toBeDefined();
-		expect(cap).toBeLessThan(20_000);
-		const ctx = getContextWindowForModel(CLOUD_MODEL);
-		expect(180_001 + cap).toBeLessThan(ctx);
+		// The old behavior squeezed output to 2048 and the summary hit max_tokens;
+		// now the output budget stays at the model-aware candidate and input drops.
+		const candidate = Math.min(20_000, getMaxOutputTokensForModel(CLOUD_MODEL));
+		expect(cap?.maxOutputTokens).toBe(candidate);
+		expect(cap?.dropInputTokens).toBeGreaterThan(0);
 	});
 
 	it("exact-equality case also caps (input + candidate == contextWindow)", () => {
@@ -92,15 +96,18 @@ describe("getCompactOutputTokenCap", () => {
 		const ctx = getContextWindowForModel(CLOUD_MODEL);
 		const candidate = Math.min(20_000, getMaxOutputTokensForModel(CLOUD_MODEL));
 		const exactInput = ctx - candidate;
-		expect(getCompactOutputTokenCap(CLOUD_MODEL, exactInput)).toBeDefined();
+		const cap = getCompactOutputTokenCap(CLOUD_MODEL, exactInput);
+		expect(cap).toBeDefined();
+		expect(cap?.dropInputTokens).toBe(4_096);
 	});
 
-	it("respects the 2048 floor when input nearly fills the window", () => {
+	it("output budget is never crushed below the floor even at near-full input", () => {
 		setCloudEnv();
 		const ctx = getContextWindowForModel(CLOUD_MODEL);
 		const nearFullInput = ctx - 1_000;
 		const cap = getCompactOutputTokenCap(CLOUD_MODEL, nearFullInput);
-		expect(cap).toBe(2_048);
+		expect(cap?.maxOutputTokens).toBeGreaterThanOrEqual(2_048);
+		expect(cap?.maxOutputTokens).not.toBe(2_048);
 	});
 });
 

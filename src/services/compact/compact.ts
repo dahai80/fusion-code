@@ -312,11 +312,13 @@ const COMPACT_OUTPUT_SAFETY_MARGIN = 4_096;
 const COMPACT_OUTPUT_TOKEN_FLOOR = 2_048;
 
 /**
- * Compute the maxOutputTokens cap for the current compact request.
- * MLX already truncates input via preflightMlxTokenTruncate; this only covers cloud/gateway:
- * when input + the default output budget > contextWindow, squeeze the output budget down to
- * contextWindow - input - the safety margin, keeping at least COMPACT_OUTPUT_TOKEN_FLOOR.
- * Returns undefined when no rewrite is needed (use the existing fixed value/model default), staying byte-identical.
+ * Compute the output budget + required input reduction for the current compact request.
+ * MLX already truncates input via preflightMlxTokenTruncate; this only covers cloud/gateway.
+ * When input + the model-aware output budget > contextWindow, DROP INPUT (oldest rounds) to
+ * make room instead of squeezing the output budget down to a floor constant — a 2048-token
+ * summary budget truncates mid-summary and kills the compact (reported on glm-5.3-flash).
+ * The output budget stays model-aware: min(COMPACT_MAX_OUTPUT_TOKENS, getMaxOutputTokensForModel).
+ * Returns undefined when no rewrite is needed (use the existing fixed value/model default).
  *
  * @param model - mainLoopModel (used to look up the context window + default output budget)
  * @param estimatedInputTokens - estimated token count of the messages to be summarized
@@ -324,25 +326,25 @@ const COMPACT_OUTPUT_TOKEN_FLOOR = 2_048;
 export function getCompactOutputTokenCap(
 	model: string,
 	estimatedInputTokens: number,
-): number | undefined {
+): { maxOutputTokens: number; dropInputTokens: number } | undefined {
 	// MLX goes through preflightMlxTokenTruncate; not handled here
 	if (isFusionMlxProvider()) return undefined;
 	const contextWindow = getContextWindowForModel(model);
 	if (!contextWindow || contextWindow <= 0) return undefined;
 	const modelDefaultOutput = getMaxOutputTokensForModel(model);
-	// Candidate output budget: the smaller of COMPACT_MAX_OUTPUT_TOKENS and the model default
+	// Output budget: the smaller of COMPACT_MAX_OUTPUT_TOKENS and the model default
 	const candidate = Math.min(COMPACT_MAX_OUTPUT_TOKENS, modelDefaultOutput);
-	// Only compress when input + candidate would touch/exceed the window; otherwise keep the status quo (byte-identical)
-	// Uses < (not <=): exact equality also counts as full; squeeze the output to keep a safety margin, avoiding input+output exactly filling the window.
+	// Only rewrite when input + candidate would touch/exceed the window; otherwise keep the status quo (byte-identical)
+	// Uses < (not <=): exact equality also counts as full.
 	if (estimatedInputTokens + candidate < contextWindow) return undefined;
-	const capped =
-		contextWindow - estimatedInputTokens - COMPACT_OUTPUT_SAFETY_MARGIN;
-	const safeCap = Math.max(COMPACT_OUTPUT_TOKEN_FLOOR, capped);
+	const dropInputTokens =
+		estimatedInputTokens + candidate + COMPACT_OUTPUT_SAFETY_MARGIN -
+		contextWindow;
 	logForDebugging(
-		`[Compact] context-aware output cap: input=${estimatedInputTokens} ctx=${contextWindow} candidate=${candidate} → capped=${safeCap}`,
+		`[Compact] context-aware budget: input=${estimatedInputTokens} ctx=${contextWindow} candidate=${candidate} → drop ${dropInputTokens} input tokens (keep ${candidate} output)`,
 		{ level: "warn" },
 	);
-	return safeCap;
+	return { maxOutputTokens: candidate, dropInputTokens };
 }
 
 /**
@@ -429,6 +431,34 @@ export function truncateHeadForPTLRetry(
 		];
 	}
 	return sliced;
+}
+
+/**
+ * Drop the oldest API-round groups until at least dropTokens estimated tokens
+ * have been shed. Keeps at least one group so there is still something to
+ * summarize. Returns null when nothing can be dropped (single-round input).
+ */
+export function dropHeadTokensFromMessages(
+	messages: Message[],
+	dropTokens: number,
+): Message[] | null {
+	if (dropTokens <= 0) return null;
+	const groups = groupMessagesByApiRound(messages);
+	if (groups.length < 2) return null;
+	let acc = 0;
+	let dropCount = 0;
+	for (const g of groups) {
+		acc += roughTokenCountEstimationForMessages(g as readonly {
+			type: string;
+			message?: { content?: unknown };
+			attachment?: import("../../utils/attachments.js").Attachment;
+		}[]);
+		dropCount++;
+		if (acc >= dropTokens) break;
+	}
+	dropCount = Math.min(dropCount, groups.length - 1);
+	if (dropCount < 1) return null;
+	return groups.slice(dropCount).flat() as Message[];
 }
 
 type TruncateRetryLogExtra = Record<
@@ -1958,22 +1988,60 @@ async function streamCompactSummary({
 				)
 			: [FileReadTool];
 
+		const boundaryMessages = getMessagesAfterCompactBoundary(messages);
+		// Estimated input tokens to shed before the first streaming attempt so the
+		// model-aware output budget fits the context window (0 = no drop needed).
+		let pendingDropTokens = compactOutputCap?.dropInputTokens ?? 0;
+
 		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
 			// Reset state for retry
 			let hasStartedStreaming = false;
 			let response: AssistantMessage | undefined;
 			context.setResponseLength?.(() => 0);
 
-			// Reuse the compactOutputCap computed at function entry: compress output to avoid 400
-			// (undefined = within the window, use the original fixed value, byte-identical).
-			const streamingMaxOutputTokens =
-				compactOutputCap ?? defaultCompactMaxOutputTokens;
+			// Reuse the compactOutputCap computed at function entry: drop input to make room
+			// and keep a model-aware output budget (undefined = within the window, use the
+			// original fixed value, byte-identical).
+			let streamingMaxOutputTokens = compactOutputCap
+				? compactOutputCap.maxOutputTokens
+				: defaultCompactMaxOutputTokens;
+			// Drop the oldest rounds to make room for the output budget. Re-evaluated
+			// each attempt: a max_tokens-cut retry adds more head-drop on top.
+			let trimmedBoundary = boundaryMessages;
+			if (pendingDropTokens > 0) {
+				const dropped =
+					dropHeadTokensFromMessages(boundaryMessages, pendingDropTokens);
+				if (dropped) {
+					trimmedBoundary = dropped;
+					logForDebugging(
+						`[Compact] dropped head rounds to fit output budget (-${pendingDropTokens} est. tokens, ${boundaryMessages.length} -> ${dropped.length} messages)`,
+						{ level: "warn" },
+					);
+				} else {
+					// Single-round input: cannot drop head. Last resort — squeeze the
+					// output budget (old behavior) so the request still fits the window.
+					streamingMaxOutputTokens = Math.min(
+						streamingMaxOutputTokens,
+						Math.max(
+							COMPACT_OUTPUT_TOKEN_FLOOR,
+							getContextWindowForModel(context.options.mainLoopModel) -
+								tokenCountWithEstimation(boundaryMessages) -
+								COMPACT_OUTPUT_SAFETY_MARGIN,
+						),
+					);
+					logForDebugging(
+						`[Compact] cannot drop head (single round); squeezed output to ${streamingMaxOutputTokens}`,
+						{ level: "warn" },
+					);
+				}
+				pendingDropTokens = 0;
+			}
 
 			const streamingGen = queryModelWithStreaming({
 				messages: normalizeMessagesForAPI(
 					stripImagesFromMessages(
 						stripReinjectedAttachments([
-							...getMessagesAfterCompactBoundary(messages),
+							...trimmedBoundary,
 							summaryRequest,
 						]),
 					),
@@ -2037,6 +2105,29 @@ async function streamCompactSummary({
 			}
 
 			if (response) {
+				// A summary cut off by max_tokens (either the API error-message
+				// synthesis or a genuine stop_reason) is useless as a compact result —
+				// drop more head context to free output budget and retry.
+				const isMaxTokensCut =
+					response.message?.stop_reason === "max_tokens" ||
+					(response.isApiErrorMessage === true &&
+						response.apiError?.message === "max_output_tokens");
+				if (
+					isMaxTokensCut &&
+					attempt < maxAttempts &&
+					dropHeadTokensFromMessages(
+						trimmedBoundary,
+						tokenCountWithEstimation(trimmedBoundary) * 0.25,
+					)
+				) {
+					logEvent("fusion_compact_max_tokens_retry", {
+						attempt,
+						preCompactTokenCount,
+					});
+					pendingDropTokens =
+						tokenCountWithEstimation(trimmedBoundary) * 0.25;
+					continue;
+				}
 				return response;
 			}
 
