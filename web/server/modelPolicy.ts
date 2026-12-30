@@ -18,7 +18,7 @@ export type ModelPolicy = {
     allowlist?: string[];
 };
 
-export type ModelSource = 'session' | 'module' | 'platform' | 'manifest' | 'env';
+export type ModelSource = 'session' | 'module' | 'platform' | 'manifest' | 'endpoint' | 'env';
 
 const PLATFORM_TIMEOUT_MS = 2000;
 const PLATFORM_CACHE_MS = 60_000;
@@ -142,9 +142,14 @@ export async function resolveSessionModel(explicit?: string): Promise<ModelResol
         if (violation) return { error: violation, source: 'session' };
         return { model: explicit, source: 'session' };
     }
+    // The endpoint's own model list outranks the manifest default: the manifest
+    // may name a legacy id the endpoint does not serve, and the endpoint list
+    // is what the kernel can actually run.
+    const endpointModels = await fetchModelCandidates();
     const candidates: Array<[string | undefined, ModelSource]> = [
         [env.model, 'module'],
         [platform?.model, 'platform'],
+        [endpointModels[0], 'endpoint'],
         [manifest.suggestedModel, 'manifest'],
     ];
     for (const [model, source] of candidates) {

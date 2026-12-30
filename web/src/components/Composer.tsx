@@ -56,7 +56,10 @@ export function Composer(props: {
     };
 
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+        // WebKit quirk: the IME-confirm Enter can arrive with isComposing=false
+        // but keyCode 229 — treat 229 as in-composition and never send it.
+        const composing = e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229;
+        if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !composing) {
             e.preventDefault();
             if (!props.running && props.value.trim()) props.onSend();
             return;
