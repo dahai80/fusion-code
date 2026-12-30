@@ -1,16 +1,19 @@
-import { AlertCircle, ChevronDown, CircleDot, FolderGit2, MessageSquarePlus, Send } from 'lucide-react';
+import { AlertCircle, ChevronDown, CircleDot, Cloud, FolderGit2, MessageSquarePlus, Plus, Send } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ModelInfo, RepoRecord, WebSession } from '../../shared/types';
 import { navigate } from '../App';
 import { type Branch, api } from '../api';
 import { useT } from '../i18n';
 
-// /sessions — frame C1: composer with repo/branch selector row + session
-// list grouped by repo.
+// /sessions — Codex-style home: scope tabs (此计算机 | repo), centered
+// hero prompt when the scope is empty, pill composer with a "+" expander
+// for advanced options (repo/branch/worktree/model), session list below.
 export function SessionsPage() {
     const t = useT();
     const [repos, setRepos] = useState<RepoRecord[]>([]);
     const [sessions, setSessions] = useState<WebSession[]>([]);
+    // '' = 此计算机 (all repos); otherwise a repoId scopes the page.
+    const [scope, setScope] = useState('');
     const [repoId, setRepoId] = useState('');
     const [branch, setBranch] = useState('');
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -18,6 +21,7 @@ export function SessionsPage() {
     const [isolate, setIsolate] = useState(false);
     const [model, setModel] = useState('');
     const [models, setModels] = useState<ModelInfo | null>(null);
+    const [advanced, setAdvanced] = useState(false);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
@@ -41,46 +45,36 @@ export function SessionsPage() {
         void refresh();
     }, [refresh]);
 
-    useEffect(() => {
-        if (repos.length > 0 && !repoId) {
-            setRepoId(repos[0].id);
-        }
-    }, [repos, repoId]);
+    // Effective create-repo: explicit advanced selection, else current scope,
+    // else first repo.
+    const effectiveRepoId = repoId || scope || repos[0]?.id || '';
 
     useEffect(() => {
-        if (!repoId) {
+        if (!effectiveRepoId) {
             setBranches([]);
             return;
         }
         void api
-            .repoBranches(repoId)
+            .repoBranches(effectiveRepoId)
             .then((res) => {
                 setBranches(res.branches);
                 setBranch(res.current || res.branches[0]?.name || 'main');
             })
             .catch(() => setBranches([]));
-    }, [repoId]);
+    }, [effectiveRepoId]);
 
-    const grouped = useMemo(() => {
-        const map = new Map<string, WebSession[]>();
-        for (const session of sessions) {
-            const list = map.get(session.repoId) ?? [];
-            list.push(session);
-            map.set(session.repoId, list);
-        }
-        return map;
-    }, [sessions]);
+    const scoped = useMemo(() => (scope ? sessions.filter((s) => s.repoId === scope) : sessions), [sessions, scope]);
 
     const repoName = (id: string): string => repos.find((r) => r.id === id)?.name ?? id.slice(0, 8);
 
     const createSession = async () => {
-        if (!repoId || !branch || !title.trim()) return;
+        if (!effectiveRepoId || !branch || !title.trim()) return;
         setBusy(true);
         setError('');
         try {
             const { session } = await api.createSession({
                 title: title.trim(),
-                repoId,
+                repoId: effectiveRepoId,
                 branch,
                 isolateWorktree: isolate,
                 model: model.trim() || undefined,
@@ -93,8 +87,11 @@ export function SessionsPage() {
         }
     };
 
+    const scopeLabel = scope ? repoName(scope) : t('此计算机', 'This computer');
+    const hasRepos = repos.length > 0;
+
     return (
-        <div className="space-y-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 py-6">
             {error && (
                 <div className="flex items-start gap-2 rounded-[10px] border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
@@ -102,187 +99,261 @@ export function SessionsPage() {
                 </div>
             )}
 
-            {/* Composer: task description + repo/branch selector row (C1) */}
-            <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
-                <textarea
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder={t(
-                        '描述任务，如“修复登录超时并补测试”',
-                        'Describe the task, e.g. "Fix login timeout and add tests"'
-                    )}
-                    rows={6}
-                    className="w-full resize-none rounded-md border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
-                />
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                        <select
-                            value={repoId}
-                            onChange={(e) => setRepoId(e.target.value)}
-                            className="h-9 appearance-none rounded-md border border-border bg-bg pl-3 pr-8 text-sm outline-none focus:border-brand"
-                        >
-                            {repos.length === 0 && <option value="">{t('先连接仓库', 'Connect a repo first')}</option>}
-                            {repos.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                    {r.name}
-                                </option>
-                            ))}
-                        </select>
-                        <ChevronDown
-                            size={14}
-                            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted"
-                        />
-                    </div>
-                    <div className="relative">
-                        <select
-                            value={branch}
-                            onChange={(e) => setBranch(e.target.value)}
-                            className="h-9 appearance-none rounded-md border border-border bg-bg pl-3 pr-8 text-sm outline-none focus:border-brand"
-                        >
-                            {branches.map((b) => (
-                                <option key={b.name} value={b.name}>
-                                    ⎇ {b.name}
-                                </option>
-                            ))}
-                        </select>
-                        <ChevronDown
-                            size={14}
-                            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted"
-                        />
-                    </div>
-                    <label
-                        className="flex cursor-pointer items-center gap-1.5 text-sm text-text-secondary"
-                        title={t(
-                            '在独立 git worktree 中运行，编辑不直接落到仓库工作树',
-                            'Run in an isolated git worktree — edits never touch the repo checkout directly'
-                        )}
-                    >
-                        <FolderGit2 size={14} className="text-text-muted" />
-                        <input
-                            type="checkbox"
-                            checked={isolate}
-                            onChange={(e) => setIsolate(e.target.checked)}
-                            className="h-3.5 w-3.5 accent-[var(--color-brand)]"
-                        />
-                        {t('隔离 worktree', 'Isolated worktree')}
-                    </label>
-                    <input
-                        value={model}
-                        onChange={(e) => setModel(e.target.value)}
-                        list="session-model-options"
-                        placeholder={
-                            models?.defaultModel
-                                ? t(`默认模型 ${models.defaultModel}`, `Default model ${models.defaultModel}`)
-                                : t('模型（留空用默认）', 'Model (blank = default)')
-                        }
-                        title={
-                            models?.privacyMode === 'local_only'
-                                ? t('隐私模式 local_only：仅限本地模型', 'Privacy mode local_only: local models only')
-                                : models?.allowlist?.length
-                                  ? t(
-                                        `可选模型需匹配 ${models.allowlist.join(', ')}`,
-                                        `Must match ${models.allowlist.join(', ')}`
-                                    )
-                                  : undefined
-                        }
-                        className="h-9 w-44 rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
-                    />
-                    <datalist id="session-model-options">
-                        {models?.defaultModel && <option value={models.defaultModel} />}
-                        {models?.suggestedModel && models.suggestedModel !== models.defaultModel && (
-                            <option value={models.suggestedModel} />
-                        )}
-                        {(models?.allowlist ?? [])
-                            .filter((p) => p.includes('*'))
-                            .map((pattern) => (
-                                <option key={pattern} value={pattern.replace(/\*+$/, '')} />
-                            ))}
-                    </datalist>
-                    <button
-                        type="button"
-                        onClick={() => void createSession()}
-                        disabled={busy || !repoId || !title.trim()}
-                        className="ml-auto flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                    >
-                        <Send size={14} />
-                        {busy ? t('创建中…', 'Creating…') : t('新会话', 'New session')}
-                    </button>
-                </div>
-                {repos.length === 0 && (
-                    <button
-                        type="button"
-                        onClick={() => navigate('/repos')}
-                        className="mt-3 flex items-center gap-1.5 text-sm text-brand hover:underline"
-                    >
-                        <MessageSquarePlus size={14} />
-                        {t('前往 /repos 连接第一个仓库', 'Go to /repos to connect your first repo')}
-                    </button>
-                )}
-            </div>
-
-            {/* Session list grouped by repo (C1) */}
-            {[...grouped.entries()].map(([rid, list]) => (
-                <section key={rid} className="space-y-2">
-                    <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-                        {repoName(rid)}
-                        <span className="rounded-full bg-bg-muted px-2 py-0.5 text-xs font-normal tracking-normal text-text-muted">
-                            {list.length}
-                        </span>
-                    </h2>
-                    <div className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
-                        {list.map((session) => (
-                            <button
-                                key={session.id}
-                                type="button"
-                                onClick={() => navigate(`/session/${encodeURIComponent(session.id)}`)}
-                                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-muted/60"
-                            >
-                                <span
-                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                        session.status === 'running'
-                                            ? 'bg-running'
-                                            : session.status === 'error'
-                                              ? 'bg-error'
-                                              : 'bg-text-muted/40'
-                                    }`}
-                                />
-                                <span className="min-w-0 flex-1 truncate text-sm">{session.title}</span>
-                                <span className="hidden shrink-0 text-xs text-text-muted sm:inline">
-                                    ⎇ {session.branch}
-                                </span>
-                                {session.status === 'running' && (
-                                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-running/10 px-2 py-0.5 text-xs text-running">
-                                        <CircleDot size={12} className="animate-pulse" />
-                                        {t('执行中', 'Running')}
-                                    </span>
-                                )}
-                                {session.status === 'error' && (
-                                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-error/10 px-2 py-0.5 text-xs text-error">
-                                        <CircleDot size={12} />
-                                        {t('出错', 'Error')}
-                                    </span>
-                                )}
-                                {session.status === 'idle' && (
-                                    <span className="shrink-0 rounded-full bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
-                                        {t('空闲', 'Idle')}
-                                    </span>
-                                )}
-                                <span className="w-20 shrink-0 text-right text-xs text-text-muted">
-                                    {new Date(session.updatedAt).toLocaleDateString()}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                </section>
-            ))}
-            {sessions.length === 0 && (
-                <div className="flex flex-col items-center gap-2 py-12 text-text-muted">
-                    <MessageSquarePlus size={24} />
-                    <p className="text-sm">
-                        {t('暂无会话 — 在上方创建第一个。', 'No sessions yet — create the first one above.')}
+            {/* Hero prompt (Codex empty-state): "我们应该在 X 中做些什么?" */}
+            {scoped.length === 0 && (
+                <div className="flex flex-col items-center gap-4 pt-10 pb-4 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-muted text-text-muted">
+                        <Cloud size={24} />
+                    </span>
+                    <p className="text-xl font-medium tracking-tight">
+                        {hasRepos
+                            ? t(`我们应该在${scopeLabel}中做些什么？`, `What should we work on in ${scopeLabel}?`)
+                            : t('先连接一个仓库，开始第一段对话。', 'Connect a repo to start your first conversation.')}
                     </p>
                 </div>
             )}
+
+            {/* Scope tabs: 此计算机 | per-repo (Codex-aligned) */}
+            {hasRepos && (
+                <div className="flex items-center justify-center gap-1">
+                    <button
+                        type="button"
+                        onClick={() => setScope('')}
+                        className={`flex h-7 items-center rounded-full px-3 text-xs font-medium transition-colors ${
+                            scope === ''
+                                ? 'bg-brand/15 text-brand'
+                                : 'text-text-muted hover:bg-bg-muted hover:text-text-primary'
+                        }`}
+                    >
+                        {t('此计算机', 'This computer')}
+                    </button>
+                    {repos.map((r) => (
+                        <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setScope(r.id)}
+                            className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                                scope === r.id
+                                    ? 'bg-brand/15 text-brand'
+                                    : 'text-text-muted hover:bg-bg-muted hover:text-text-primary'
+                            }`}
+                        >
+                            <FolderGit2 size={12} />
+                            {r.name}
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {/* Pill composer: single-line pill + "+" advanced expander */}
+            <div className="rounded-[20px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5 focus-within:border-brand/50 dark:shadow-zinc-900/20">
+                <div className="flex items-end gap-2 px-3 pt-2.5 pb-2">
+                    <textarea
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                void createSession();
+                            }
+                        }}
+                        placeholder={
+                            hasRepos
+                                ? t('随心输入 — 描述你的任务', 'Type freely — describe your task')
+                                : t('先前往仓库页连接仓库', 'Connect a repo first')
+                        }
+                        rows={1}
+                        className="max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 text-sm outline-none placeholder:text-text-muted"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => void createSession()}
+                        disabled={busy || !effectiveRepoId || !title.trim()}
+                        title={t('开始新会话', 'Start a new session')}
+                        aria-label={t('开始新会话', 'Start a new session')}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                        {busy ? <CircleDot size={14} className="animate-pulse" /> : <Send size={14} />}
+                    </button>
+                </div>
+                <div className="flex items-center gap-2 border-t border-border/60 px-3 py-1.5">
+                    <button
+                        type="button"
+                        onClick={() => setAdvanced((v) => !v)}
+                        title={t(
+                            '更多选项：仓库 / 分支 / worktree / 模型',
+                            'More options: repo / branch / worktree / model'
+                        )}
+                        aria-label={t('更多选项', 'More options')}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border border-border text-text-secondary transition-colors hover:border-brand/40 hover:text-brand ${
+                            advanced ? 'bg-brand/10 text-brand' : ''
+                        }`}
+                    >
+                        <Plus size={14} />
+                    </button>
+                    {advanced ? (
+                        <span className="text-xs text-text-muted">
+                            {repoName(effectiveRepoId)} · ⎇ {branch || '—'}
+                            {isolate ? ` · ${t('隔离 worktree', 'isolated worktree')}` : ''}
+                            {model.trim() ? ` · ${model.trim()}` : ''}
+                        </span>
+                    ) : (
+                        <span className="text-xs text-text-muted">
+                            {models?.defaultModel
+                                ? t(`默认模型 ${models.defaultModel}`, `Default model ${models.defaultModel}`)
+                                : t('默认模型', 'Default model')}
+                        </span>
+                    )}
+                    {scope && !advanced && <span className="ml-auto text-xs text-text-muted">{scopeLabel}</span>}
+                </div>
+                {advanced && (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2.5">
+                        <div className="relative">
+                            <select
+                                value={repoId || scope || effectiveRepoId}
+                                onChange={(e) => setRepoId(e.target.value)}
+                                className="h-8 appearance-none rounded-md border border-border bg-bg pl-2.5 pr-7 text-xs outline-none focus:border-brand"
+                            >
+                                {repos.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                        {r.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown
+                                size={12}
+                                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-muted"
+                            />
+                        </div>
+                        <div className="relative">
+                            <select
+                                value={branch}
+                                onChange={(e) => setBranch(e.target.value)}
+                                className="h-8 appearance-none rounded-md border border-border bg-bg pl-2.5 pr-7 text-xs outline-none focus:border-brand"
+                            >
+                                {branches.map((b) => (
+                                    <option key={b.name} value={b.name}>
+                                        ⎇ {b.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <ChevronDown
+                                size={12}
+                                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-muted"
+                            />
+                        </div>
+                        <label
+                            className="flex cursor-pointer items-center gap-1.5 text-xs text-text-secondary"
+                            title={t(
+                                '在独立 git worktree 中运行，编辑不直接落到仓库工作树',
+                                'Run in an isolated git worktree — edits never touch the repo checkout directly'
+                            )}
+                        >
+                            <FolderGit2 size={12} className="text-text-muted" />
+                            <input
+                                type="checkbox"
+                                checked={isolate}
+                                onChange={(e) => setIsolate(e.target.checked)}
+                                className="h-3.5 w-3.5 accent-[var(--color-brand)]"
+                            />
+                            {t('隔离 worktree', 'Isolated worktree')}
+                        </label>
+                        <input
+                            value={model}
+                            onChange={(e) => setModel(e.target.value)}
+                            list="session-model-options"
+                            placeholder={
+                                models?.defaultModel
+                                    ? t(`默认模型 ${models.defaultModel}`, `Default model ${models.defaultModel}`)
+                                    : t('模型（留空用默认）', 'Model (blank = default)')
+                            }
+                            title={
+                                models?.privacyMode === 'local_only'
+                                    ? t(
+                                          '隐私模式 local_only：仅限本地模型',
+                                          'Privacy mode local_only: local models only'
+                                      )
+                                    : models?.allowlist?.length
+                                      ? t(
+                                            `可选模型需匹配 ${models.allowlist.join(', ')}`,
+                                            `Must match ${models.allowlist.join(', ')}`
+                                        )
+                                      : undefined
+                            }
+                            className="h-8 w-40 rounded-md border border-border bg-bg px-2.5 text-xs outline-none focus:border-brand"
+                        />
+                        <datalist id="session-model-options">
+                            {models?.defaultModel && <option value={models.defaultModel} />}
+                            {models?.suggestedModel && models.suggestedModel !== models.defaultModel && (
+                                <option value={models.suggestedModel} />
+                            )}
+                            {(models?.allowlist ?? [])
+                                .filter((p) => p.includes('*'))
+                                .map((pattern) => (
+                                    <option key={pattern} value={pattern.replace(/\*+$/, '')} />
+                                ))}
+                        </datalist>
+                    </div>
+                )}
+            </div>
+
+            {!hasRepos && (
+                <button
+                    type="button"
+                    onClick={() => navigate('/repos')}
+                    className="mx-auto flex items-center gap-1.5 rounded-full border border-border bg-bg-elevated px-4 py-2 text-sm text-brand transition-colors hover:border-brand/40"
+                >
+                    <MessageSquarePlus size={14} />
+                    {t('前往仓库页连接第一个仓库', 'Go to Repos to connect your first repo')}
+                </button>
+            )}
+
+            {/* Session list for the active scope */}
+            {scoped.map((session) => (
+                <button
+                    key={session.id}
+                    type="button"
+                    onClick={() => navigate(`/session/${encodeURIComponent(session.id)}`)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-border bg-bg-elevated px-4 py-3 text-left transition-colors hover:bg-bg-muted/60"
+                >
+                    <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            session.status === 'running'
+                                ? 'bg-running animate-pulse'
+                                : session.status === 'error'
+                                  ? 'bg-error'
+                                  : 'bg-text-muted/40'
+                        }`}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm">{session.title}</span>
+                    {!scope && (
+                        <span className="hidden shrink-0 text-xs text-text-muted sm:inline">
+                            {repoName(session.repoId)}
+                        </span>
+                    )}
+                    <span className="hidden shrink-0 text-xs text-text-muted sm:inline">⎇ {session.branch}</span>
+                    {session.status === 'running' && (
+                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-running/10 px-2 py-0.5 text-xs text-running">
+                            <CircleDot size={12} className="animate-pulse" />
+                            {t('执行中', 'Running')}
+                        </span>
+                    )}
+                    {session.status === 'error' && (
+                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-error/10 px-2 py-0.5 text-xs text-error">
+                            <CircleDot size={12} />
+                            {t('出错', 'Error')}
+                        </span>
+                    )}
+                    {session.status === 'idle' && (
+                        <span className="shrink-0 rounded-full bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
+                            {t('空闲', 'Idle')}
+                        </span>
+                    )}
+                    <span className="w-20 shrink-0 text-right text-xs text-text-muted">
+                        {new Date(session.updatedAt).toLocaleDateString()}
+                    </span>
+                </button>
+            ))}
         </div>
     );
 }

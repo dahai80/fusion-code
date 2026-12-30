@@ -1,17 +1,21 @@
 import {
     BarChart3,
+    ChevronDown,
     Code2,
     FolderGit2,
     Layers,
     LogOut,
-    MessageSquare,
+    type MessageSquare,
+    MessageSquarePlus,
     Settings,
     ShieldCheck,
     UserRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import pkg from '../../package.json';
+import { useCallback, useEffect, useState } from 'react';
+import type { RepoRecord, WebSession } from '../../shared/types';
+import { navigate } from '../App';
+import { api } from '../api';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { LoginDialog } from './LoginDialog';
@@ -20,6 +24,10 @@ import { LoginDialog } from './LoginDialog';
 // Active in the desktop build (html.macos) and degrades gracefully in the
 // browser: without the class the shell renders the same structure with the
 // stock palette, so pages do not need mode-specific layouts.
+//
+// Codex-aligned sidebar (docs/codex1.png): 新聊天 primary action on top,
+// then a 项目 section that groups live session threads under their repo
+// with status dots, then the secondary tool nav.
 export type ShellRoute = 'sessions' | 'repos' | 'reviews' | 'batches' | 'usage' | 'settings';
 
 interface AppShellProps {
@@ -30,22 +38,88 @@ interface AppShellProps {
     children: ReactNode;
 }
 
+function statusDotClass(status: string): string {
+    if (status === 'running') return 'bg-running animate-pulse';
+    if (status === 'error') return 'bg-error';
+    return 'bg-text-muted/40';
+}
+
 export function AppShell({ route, onNavigate, header, children }: AppShellProps) {
     const t = useT();
     const auth = useAuth();
     const [loginOpen, setLoginOpen] = useState(false);
+    const [repos, setRepos] = useState<RepoRecord[]>([]);
+    const [sessions, setSessions] = useState<WebSession[]>([]);
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const [activeSessionId, setActiveSessionId] = useState('');
+
+    const refresh = useCallback(async () => {
+        try {
+            const [repoRes, sessionRes] = await Promise.all([api.listRepos(), api.listSessions()]);
+            setRepos(repoRes.repos);
+            setSessions(sessionRes.sessions);
+        } catch {
+            // Sidebar is a navigation aid — silent retry on next poll.
+        }
+    }, []);
+
+    useEffect(() => {
+        void refresh();
+        const timer = setInterval(() => void refresh(), 8000);
+        return () => clearInterval(timer);
+    }, [refresh]);
+
+    // Track the active session from the hash so the sidebar can highlight it.
+    useEffect(() => {
+        const sync = () => {
+            const m = window.location.hash.match(/^#\/session\/(.+)$/);
+            setActiveSessionId(m ? decodeURIComponent(m[1]) : '');
+        };
+        sync();
+        window.addEventListener('hashchange', sync);
+        return () => window.removeEventListener('hashchange', sync);
+    }, []);
+
+    // Auto-expand the repo that owns the active session.
+    useEffect(() => {
+        if (!activeSessionId) return;
+        const session = sessions.find((s) => s.id === activeSessionId);
+        if (session) {
+            setExpanded((prev) => new Set(prev).add(session.repoId));
+        }
+    }, [activeSessionId, sessions]);
+
     const navItems: Array<{
         id: ShellRoute;
         label: string;
         icon: typeof MessageSquare;
     }> = [
-        { id: 'sessions', label: t('会话', 'Sessions'), icon: MessageSquare },
         { id: 'repos', label: t('仓库', 'Repos'), icon: FolderGit2 },
         { id: 'reviews', label: t('评审', 'Reviews'), icon: ShieldCheck },
         { id: 'batches', label: t('批量', 'Batches'), icon: Layers },
         { id: 'usage', label: t('用量', 'Usage'), icon: BarChart3 },
         { id: 'settings', label: t('权限与环境', 'Permissions'), icon: Settings },
     ];
+
+    const grouped = new Map<string, WebSession[]>();
+    for (const session of sessions) {
+        const list = grouped.get(session.repoId) ?? [];
+        list.push(session);
+        grouped.set(session.repoId, list);
+    }
+    const repoName = (id: string): string => repos.find((r) => r.id === id)?.name ?? id.slice(0, 8);
+
+    const toggleRepo = (repoId: string) => {
+        setExpanded((prev) => {
+            const next = new Set(prev);
+            if (next.has(repoId)) {
+                next.delete(repoId);
+            } else {
+                next.add(repoId);
+            }
+            return next;
+        });
+    };
 
     return (
         <div className="flex h-screen overflow-hidden bg-bg text-text-primary">
@@ -56,7 +130,90 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                     </span>
                     <span className="text-sm font-semibold tracking-tight">Fusion Code</span>
                 </div>
-                <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2">
+
+                {/* Primary action: 新聊天 (Codex-aligned) */}
+                <div className="px-2 pb-1">
+                    <button
+                        type="button"
+                        onClick={() => onNavigate('sessions')}
+                        className={`flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors ${
+                            route === 'sessions' ? 'bg-brand/15 text-brand' : 'text-text-primary hover:bg-bg-muted'
+                        }`}
+                    >
+                        <MessageSquarePlus size={15} />
+                        {t('新聊天', 'New chat')}
+                    </button>
+                </div>
+
+                {/* 项目 section: repos with nested live session threads */}
+                <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
+                    {grouped.size > 0 && (
+                        <div className="px-1.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                            {t('项目', 'Projects')}
+                        </div>
+                    )}
+                    {[...grouped.entries()].map(([repoId, list]) => {
+                        const isOpen = expanded.has(repoId);
+                        const repoHasActivity = list.some((s) => s.status === 'running');
+                        return (
+                            <div key={repoId}>
+                                <button
+                                    type="button"
+                                    onClick={() => toggleRepo(repoId)}
+                                    className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                >
+                                    <ChevronDown
+                                        size={12}
+                                        className={`shrink-0 text-text-muted transition-transform ${isOpen ? '' : '-rotate-90'}`}
+                                    />
+                                    <FolderGit2 size={13} className="shrink-0 text-text-muted" />
+                                    <span className="min-w-0 flex-1 truncate">{repoName(repoId)}</span>
+                                    {repoHasActivity && (
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-running animate-pulse" />
+                                    )}
+                                </button>
+                                {isOpen && (
+                                    <div className="ml-4 border-l border-border pl-1.5">
+                                        {list.slice(0, 12).map((session) => {
+                                            const active = session.id === activeSessionId;
+                                            return (
+                                                <button
+                                                    key={session.id}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        navigate(`/session/${encodeURIComponent(session.id)}`)
+                                                    }
+                                                    className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors ${
+                                                        active
+                                                            ? 'bg-brand/10 font-medium text-brand'
+                                                            : 'text-text-secondary hover:bg-bg-muted hover:text-text-primary'
+                                                    }`}
+                                                >
+                                                    <span
+                                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass(session.status)}`}
+                                                    />
+                                                    <span className="min-w-0 flex-1 truncate">{session.title}</span>
+                                                </button>
+                                            );
+                                        })}
+                                        {list.length > 12 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onNavigate('sessions')}
+                                                className="w-full rounded-md px-2 py-1 text-left text-[11px] text-text-muted hover:text-text-primary"
+                                            >
+                                                {t('展开显示', 'Show all')}
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* Secondary tool nav */}
+                <nav className="flex shrink-0 flex-col gap-0.5 border-t border-border px-2 py-2">
                     {navItems.map((item) => {
                         const active = item.id === route;
                         return (
@@ -76,6 +233,7 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                         );
                     })}
                 </nav>
+
                 <div className="border-t border-border px-3 py-2.5">
                     {auth.authenticated && auth.identity ? (
                         <div className="flex items-center justify-between gap-2">
@@ -110,7 +268,7 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                             {t('登录 / 注册', 'Sign in / Register')}
                         </button>
                     )}
-                    <div className="mt-2 px-1 text-[10px] text-text-muted">v{pkg.version}</div>
+                    <div className="mt-2 px-1 text-[10px] text-text-muted">Fusion Code Workbench</div>
                 </div>
             </aside>
             {loginOpen ? (

@@ -1,6 +1,7 @@
 import {
     ArrowLeft,
     CheckCircle2,
+    ChevronDown,
     FileDiff,
     FileDown,
     Folder,
@@ -205,6 +206,55 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
         return last && last.kind === 'file_changes' ? last.files : changes;
     }, [events, changes]);
 
+    // Codex-aligned activity feed: collapse each contiguous run of
+    // tool_use/tool_result events into one "已运行 N 条命令" row. The last
+    // group auto-expands while the session is running; completed groups
+    // collapse (click to reopen).
+    const toolGroups = useMemo(() => {
+        const groups: Array<{ firstSeq: number; items: SessionEvent[]; commands: number; errors: number }> = [];
+        let current: (typeof groups)[number] | null = null;
+        let prevTool = false;
+        for (const e of steps) {
+            const isTool = e.kind === 'tool_use' || e.kind === 'tool_result';
+            if (isTool) {
+                if (!prevTool || !current) {
+                    current = { firstSeq: e.seq, items: [], commands: 0, errors: 0 };
+                    groups.push(current);
+                }
+                current.items.push(e);
+                if (e.kind === 'tool_use') current.commands += 1;
+                if (e.kind === 'tool_result' && e.isError) current.errors += 1;
+            }
+            prevTool = isTool;
+        }
+        return groups;
+    }, [steps]);
+    const [openGroups, setOpenGroups] = useState<Set<number>>(new Set());
+    const toggleGroup = (seq: number) => {
+        setOpenGroups((prev) => {
+            const next = new Set(prev);
+            if (next.has(seq)) {
+                next.delete(seq);
+            } else {
+                next.add(seq);
+            }
+            return next;
+        });
+    };
+
+    // Processing pill: elapsed wall-clock since the current run started.
+    const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
+    const [, setTick] = useState(0);
+    useEffect(() => {
+        if (!running) {
+            setRunStartedAt(null);
+            return undefined;
+        }
+        setRunStartedAt((prev) => prev ?? Date.now());
+        const timer = setInterval(() => setTick((n) => n + 1), 1000);
+        return () => clearInterval(timer);
+    }, [running]);
+
     const TOOL_CHOICES = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'];
 
     // #229: open the per-file diff panel. #237: load its inline comments.
@@ -400,36 +450,89 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                 </div>
                             );
                         }
-                        if (event.kind === 'tool_use') {
+                        if (event.kind === 'tool_use' || event.kind === 'tool_result') {
+                            // Rendered as a collapsed Codex-style activity row at the
+                            // first event of each contiguous tool run.
+                            const group = toolGroups.find((g) => g.firstSeq === event.seq);
+                            if (!group) return null;
+                            const isLast = group === toolGroups[toolGroups.length - 1];
+                            const expanded = openGroups.has(group.firstSeq) || (running && isLast);
                             return (
                                 <div
-                                    key={event.seq}
-                                    className="flex max-w-[85%] items-center gap-2 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-xs text-text-secondary"
+                                    key={group.firstSeq}
+                                    className="max-w-[85%] overflow-hidden rounded-xl border border-border bg-bg-elevated"
                                 >
-                                    <Terminal size={13} className="shrink-0 text-brand" />
-                                    <span className="font-medium">{event.toolName}</span>
-                                    {event.input && <span className="truncate opacity-80">{event.input}</span>}
-                                </div>
-                            );
-                        }
-                        if (event.kind === 'tool_result') {
-                            return (
-                                <div
-                                    key={event.seq}
-                                    className={`flex max-w-[85%] items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
-                                        event.isError
-                                            ? 'border-error/25 bg-error/10 text-error'
-                                            : 'border-border bg-bg-elevated text-text-secondary'
-                                    }`}
-                                >
-                                    {event.isError ? (
-                                        <XCircle size={13} className="mt-0.5 shrink-0" />
-                                    ) : (
-                                        <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-success" />
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleGroup(group.firstSeq)}
+                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text-secondary transition-colors hover:bg-bg-muted/60"
+                                    >
+                                        {group.errors > 0 ? (
+                                            <XCircle size={13} className="shrink-0 text-error" />
+                                        ) : running && isLast ? (
+                                            <Loader2 size={13} className="shrink-0 animate-spin text-brand" />
+                                        ) : (
+                                            <CheckCircle2 size={13} className="shrink-0 text-success" />
+                                        )}
+                                        <span className="font-medium">
+                                            {t(
+                                                `已运行 ${group.commands} 条命令`,
+                                                `Ran ${group.commands} command${group.commands === 1 ? '' : 's'}`
+                                            )}
+                                        </span>
+                                        {group.errors > 0 && (
+                                            <span className="text-error">
+                                                {t(`${group.errors} 个失败`, `${group.errors} failed`)}
+                                            </span>
+                                        )}
+                                        <ChevronDown
+                                            size={13}
+                                            className={`ml-auto shrink-0 text-text-muted transition-transform ${expanded ? '' : '-rotate-90'}`}
+                                        />
+                                    </button>
+                                    {expanded && (
+                                        <div className="space-y-1 border-t border-border/60 px-3 py-2">
+                                            {group.items.map((item) => {
+                                                if (item.kind === 'tool_use') {
+                                                    return (
+                                                        <div
+                                                            key={item.seq}
+                                                            className="flex items-center gap-2 rounded-lg px-1 py-1 text-xs text-text-secondary"
+                                                        >
+                                                            <Terminal size={12} className="shrink-0 text-brand" />
+                                                            <span className="font-medium">{item.toolName}</span>
+                                                            {item.input && (
+                                                                <span className="truncate opacity-80">
+                                                                    {item.input}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                }
+                                                if (item.kind !== 'tool_result') return null;
+                                                return (
+                                                    <div
+                                                        key={item.seq}
+                                                        className={`flex items-start gap-2 rounded-lg px-1 py-1 text-xs ${
+                                                            item.isError ? 'text-error' : 'text-text-secondary'
+                                                        }`}
+                                                    >
+                                                        {item.isError ? (
+                                                            <XCircle size={12} className="mt-0.5 shrink-0" />
+                                                        ) : (
+                                                            <CheckCircle2
+                                                                size={12}
+                                                                className="mt-0.5 shrink-0 text-success"
+                                                            />
+                                                        )}
+                                                        <span className="max-h-24 overflow-y-auto whitespace-pre-wrap break-all">
+                                                            {item.content}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
                                     )}
-                                    <span className="max-h-24 overflow-y-auto whitespace-pre-wrap break-all">
-                                        {event.content}
-                                    </span>
                                 </div>
                             );
                         }
@@ -455,6 +558,26 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         return null;
                     })}
                     <div ref={bottomRef} />
+
+                    {/* Codex-aligned processing pill: elapsed time while running */}
+                    {running && runStartedAt !== null && (
+                        <div className="flex items-center gap-2 self-start rounded-full border border-border bg-bg-elevated px-3 py-1.5 text-xs text-text-secondary">
+                            <Loader2 size={12} className="animate-spin text-brand" />
+                            <span className="font-medium">{t('处理中', 'Working')}</span>
+                            <span className="text-text-muted">
+                                {Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000)) >= 3600
+                                    ? `${Math.floor((Date.now() - runStartedAt) / 3600000)}:${String(
+                                          Math.floor((((Date.now() - runStartedAt) / 1000) % 3600) / 60)
+                                      ).padStart(
+                                          2,
+                                          '0'
+                                      )}:${String(Math.floor(((Date.now() - runStartedAt) / 1000) % 60)).padStart(2, '0')}`
+                                    : `${Math.floor((Date.now() - runStartedAt) / 60000)}:${String(
+                                          Math.floor(((Date.now() - runStartedAt) / 1000) % 60)
+                                      ).padStart(2, '0')}`}
+                            </span>
+                        </div>
+                    )}
 
                     {/* Follow-up composer (mid-run instruction = next turn input).
                         FCS-1 five-zone anatomy: context chips / auto-grow input /
