@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type {
     FileChange,
@@ -8,7 +8,7 @@ import type {
     SessionEventBody,
     WebSession,
 } from '../shared/types';
-import { log, logWarn } from './config';
+import { dataDir, log, logWarn } from './config';
 import { fileChanges } from './gitRepo';
 import { resolveSessionModel } from './modelPolicy';
 import {
@@ -27,6 +27,35 @@ import {
 // events buffer in a per-session ring and replay on WS reconnect.
 
 const MAX_BUFFERED_EVENTS = 1000;
+
+// Session events are appended to <dataDir>/events/<sessionId>.jsonl so a
+// server restart can replay the conversation instead of showing an empty
+// pane (the in-memory ring dies with the process).
+function eventsPath(sessionId: string): string {
+    return join(dataDir(), 'events', `${sessionId}.jsonl`);
+}
+
+function loadPersistedEvents(sessionId: string): { buffer: SessionEvent[]; seq: number } {
+    try {
+        const raw = readFileSync(eventsPath(sessionId), 'utf-8').trim();
+        if (!raw) return { buffer: [], seq: 0 };
+        const lines = raw.split('\n');
+        const buffer = lines.slice(-MAX_BUFFERED_EVENTS).map((line) => JSON.parse(line) as SessionEvent);
+        const seq = buffer.length > 0 ? (buffer[buffer.length - 1].seq ?? 0) : 0;
+        return { buffer, seq };
+    } catch {
+        return { buffer: [], seq: 0 };
+    }
+}
+
+function persistEvent(sessionId: string, event: SessionEvent): void {
+    try {
+        mkdirSync(join(dataDir(), 'events'), { recursive: true });
+        appendFileSync(eventsPath(sessionId), `${JSON.stringify(event)}\n`);
+    } catch (err) {
+        logWarn(`event persist failed: session=${sessionId} — ${err}`);
+    }
+}
 
 type RunState = {
     proc: ReturnType<typeof Bun.spawn> | null;
@@ -50,7 +79,8 @@ export function runState(sessionId: string): RunState {
     const key = resolveSessionId(sessionId);
     let state = runs.get(key);
     if (!state) {
-        state = { proc: null, buffer: [], subscribers: new Set(), seq: 0, startedAt: 0 };
+        const persisted = loadPersistedEvents(key);
+        state = { proc: null, buffer: persisted.buffer, subscribers: new Set(), seq: persisted.seq, startedAt: 0 };
         runs.set(key, state);
     }
     return state;
@@ -74,10 +104,25 @@ export function cancelRun(sessionId: string): { ok: boolean; error?: string } {
     return { ok: true };
 }
 
+// Server shutdown: kill every live kernel proc. Without this a restart
+// orphans the child (ppid 1) — it keeps burning tokens with its output
+// piped into a dead server, unrecoverable.
+export function killAllRuns(reason: string): number {
+    let killed = 0;
+    for (const [sessionId, state] of runs) {
+        if (!state.proc) continue;
+        log(`run terminated on shutdown: session=${sessionId} reason=${reason}`);
+        state.proc.kill();
+        killed += 1;
+    }
+    return killed;
+}
+
 function emit(sessionId: string, event: SessionEventBody): void {
     const state = runState(sessionId);
     const full = { ...event, seq: ++state.seq } as SessionEvent;
     state.buffer.push(full);
+    persistEvent(resolveSessionId(sessionId), full);
     if (state.buffer.length > MAX_BUFFERED_EVENTS) {
         state.buffer.splice(0, state.buffer.length - MAX_BUFFERED_EVENTS);
     }
@@ -590,7 +635,7 @@ function handleKernelLine(sessionId: string, line: string): void {
     }
 }
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 // Light transcript reader for session history display (no kernel spawn).
 // Walks the session JSONL and extracts user text / assistant text + tool
 // names. Uses the CLI's own projects dir layout (~/.fusion-code/projects).

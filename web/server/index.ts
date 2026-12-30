@@ -24,6 +24,7 @@ import {
     cancelRun,
     cleanupSessionWorktree,
     isRunning,
+    killAllRuns,
     readHistory,
     readTranscriptMarkdown,
     rollbackToCheckpoint,
@@ -584,12 +585,14 @@ startDesignSync();
 
 process.on('SIGINT', () => {
     log('shutting down');
+    killAllRuns('server-sigint');
     stopGatewayRegistration();
     stopDesignSync();
     server.stop(true);
     process.exit(0);
 });
 process.on('SIGTERM', () => {
+    killAllRuns('server-sigterm');
     stopGatewayRegistration();
     stopDesignSync();
     server.stop(true);
