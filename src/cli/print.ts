@@ -22,6 +22,8 @@ import {
 } from "src/services/analytics/index.js";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
 import { logForDebugging } from "src/utils/debug.js";
+import { memoryProbe } from "src/utils/memoryProbe.js";
+import { maybeTurnGC } from "src/utils/turnGC.js";
 import { logForDiagnosticsNoPII } from "src/utils/diagLogs.js";
 import { toolMatchesName, type Tool, type Tools } from "src/Tool.js";
 import {
@@ -849,6 +851,7 @@ export async function runHeadless(
 		options,
 		turnInterruptionState,
 	)) {
+		memoryProbe(message.type);
 		if (transformToStreamlined) {
 			// Streamlined mode: transform messages and stream immediately
 			const transformed = transformToStreamlined(message);
@@ -864,6 +867,7 @@ export async function runHeadless(
 			await structuredIO.write(message);
 			if (message.type === "result") {
 				logForDiagnosticsNoPII("info", "headless_result_write_completed");
+				maybeTurnGC();
 			}
 		}
 		// Should not be getting control messages or stream events in non-stream mode.

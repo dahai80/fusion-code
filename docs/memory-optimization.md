@@ -3,6 +3,31 @@
 Status: in progress. Goal — fusion-code REPL memory usage at or below
 claude-code levels for equivalent 10h+ interactive sessions.
 
+## ROOT CAUSE FOUND + FIXED (2026-12-30)
+
+Earlier soak runs bulk-fed all turns up front; the CLI drained only ~2
+queued turns and exited — every "plateau" number from those runs was
+invalid. After fixing the harness to ping-pong turn-by-turn (wait for each
+`"type":"result"` event before sending the next user turn):
+
+- Real growth is **linear**: ~0.58 MB/turn RSS (300 turns, 2KB payloads),
+  while JS heap and external stay flat (~80-107MB). The ratchet is
+  **reclaimable garbage that JSC's incremental GC never catches up on** —
+  eden/region churn, not live data and not unreturnable bmalloc regions.
+- Forcing a full sync GC per turn (`Bun.gc(true)`) collapses the slope
+  ~10x (0.58 → 0.06 MB/turn; heap flat at 33MB).
+- Shipping fix: `maybeTurnGC()` (`src/utils/turnGC.ts`) — a full sync GC
+  at every turn boundary (REPL: after the query loop; print: after the
+  result message). Pause is single-digit ms and lands while the user reads
+  the response. Measured with the shipped fix: 0.105 MB/turn (300 turns,
+  216MB end vs 353MB without). Opt out with `FUSION_CODE_DISABLE_TURN_GC=1`.
+- Live cross-check: 4 real REPLs on the --smol binary sat at 1.2-1.7GB
+  footprint after 1-1.7h (thousands of small turns, tiny tool results
+  ≤50KB) — consistent with 0.58MB/turn × turn count plus base overhead.
+- Per-event RSS/heap timeline: `FUSION_CODE_MEMORY_PROBE=1` appends to
+  `<configDir>/memory-probe.log` (`src/utils/memoryProbe.ts`); optional
+  `FUSION_CODE_MEMORY_GC=1` adds the GC to the probe for experiments.
+
 ## Observed problem (2026-12-29)
 
 Long-lived interactive REPLs reached 2-4GB RSS after 12-13h, while claude

@@ -306,6 +306,8 @@ import { useSkillsChange } from "../hooks/useSkillsChange.js";
 import { useTasksV2WithCollapseEffect } from "../hooks/useTasksV2.js";
 import { maybeMarkProjectOnboardingComplete } from "../projectOnboardingState.js";
 import { query } from "../query.js";
+import { memoryProbe } from "../utils/memoryProbe.js";
+import { maybeTurnGC } from "../utils/turnGC.js";
 import { partialCompactConversation } from "../services/compact/index.js";
 import { runPostCompactCleanup } from "../services/compact/index.js";
 import type {
@@ -2639,6 +2641,7 @@ export function REPL({
 				toolUseContext,
 				querySource: getQuerySourceForREPL(),
 			})) {
+				memoryProbe(event.type);
 				onQueryEvent(event);
 			}
 			if (feature("BUDDY")) {
@@ -2665,6 +2668,7 @@ export function REPL({
 			logQueryProfileReport();
 
 			// Signal that a query turn has completed successfully
+			maybeTurnGC();
 			await onTurnComplete?.(messagesRef.current);
 		},
 		[
