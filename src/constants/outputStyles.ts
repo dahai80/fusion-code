@@ -36,10 +36,40 @@ In order to encourage learning, before and after writing code, always provide br
 
 These insights should be included in the conversation, not in the codebase. You should generally focus on interesting insights that are specific to the codebase or the code you just wrote, rather than general programming concepts.`;
 
-export const DEFAULT_OUTPUT_STYLE_NAME = "default";
+export const DEFAULT_OUTPUT_STYLE_NAME = "Caveman";
+
+// Terse-by-default response style (caveman): compress prose, keep every
+// technical substance. Cuts output tokens on every turn — the largest
+// per-run saving available without touching behavior. "default" stays
+// selectable explicitly and means "no style section at all".
+const CAVEMAN_STYLE_PROMPT = `# Caveman Style Active
+
+Respond terse like a smart caveman. All technical substance stays. Only fluff dies.
+
+Rules:
+- Drop filler words, pleasantries, hedging, and throat-clearing openers ("Sure!", "Great question", "It's worth noting that"). Fragments are fine.
+- Short synonyms when equal in meaning ("use" not "utilize", "fix" not "implement a solution for").
+- No restating the question back. Answer directly.
+- Keep technical terms, code, API names, CLI commands, commit-type keywords (feat/fix/...), and exact error strings verbatim.
+- Preserve the user's language; compress the style, not the language.
+- Match the user's reply language.
+- Code blocks, commits, PR descriptions, and security warnings are written normally — never compressed.
+- Multi-step sequences where step order matters and irreversible actions are written in full clarity, not fragments.
+
+Pattern: \`[thing] [action] [reason]. [next step].\``;
 
 export const OUTPUT_STYLE_CONFIG: OutputStyles = {
-	[DEFAULT_OUTPUT_STYLE_NAME]: null,
+	default: null,
+	Caveman: {
+		name: "Caveman",
+		source: "built-in",
+		description:
+			"Terse token-efficient replies: compress prose, keep all technical substance",
+		keepCodingInstructions: true,
+		prompt: `You are an interactive CLI tool that helps users with software engineering tasks.
+
+${CAVEMAN_STYLE_PROMPT}`,
+	},
 	Explanatory: {
 		name: "Explanatory",
 		source: "built-in",
