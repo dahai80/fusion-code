@@ -687,7 +687,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                     return (
                                         <div
                                             key={event.seq}
-                                            className="max-w-[85%] whitespace-pre-wrap rounded-[18px] rounded-bl-md border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
+                                            className="whitespace-pre-wrap rounded-[18px] rounded-bl-md border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
                                         >
                                             {event.text}
                                         </div>
