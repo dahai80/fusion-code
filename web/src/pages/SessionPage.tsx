@@ -183,6 +183,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     const [modelCandidates, setModelCandidates] = useState<string[]>([]);
     const [setupBusy, setSetupBusy] = useState(false);
     const bottomRef = useRef<HTMLDivElement>(null);
+    // Autoscroll only while the user is pinned to the bottom; scrolling up to
+    // read history must not be yanked back by the streaming feed.
+    const pinnedRef = useRef(true);
+    const feedRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         api.listCommands()
@@ -252,9 +256,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
         return disconnect;
     }, [sessionId]);
 
-    // biome notes: runs each render on purpose — autoscroll as the stream grows
+    // biome notes: runs each render on purpose — autoscroll as the stream grows,
+    // but only when the user has not scrolled up into history.
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (pinnedRef.current) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
 
     // #229: checkpoints are recorded server-side at each prompt; refresh the
@@ -510,8 +515,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     };
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-3">
+        <div className="flex h-full min-h-0 flex-col gap-3">
+            <div className="flex shrink-0 items-center gap-3">
                 <button
                     type="button"
                     onClick={() => navigate('/sessions')}
@@ -581,7 +586,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 {/* Conversation column: feed scrolls centered at thread width,
                     composer floats as a bottom dock (Codex full-layout shots +
                     layout.css .thread/.dock geometry). */}
-                <div className="relative flex min-h-0 flex-col max-lg:space-y-3 lg:h-[calc(100vh-4rem)]">
+                <div className="relative flex min-h-0 flex-col max-lg:space-y-3 lg:flex-1">
                     {/* User-message tick rail (spec §10) */}
                     {userSeqs.length > 1 && (
                         <div className="pointer-events-none absolute inset-y-0 -left-1 z-10 flex flex-col items-center justify-center gap-2">
@@ -608,386 +613,411 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             ))}
                         </div>
                     )}
-                    <div className="min-h-0 flex-1 overflow-y-auto">
-                    <div className="mx-auto w-full max-w-[736px] space-y-3">
-                    {/* #231: design handoff context card */}
-                    {session?.designContext && (
-                        <div className="rounded-[10px] border border-brand/25 bg-brand/10 p-4">
-                            <div className="flex items-center gap-2">
-                                <Palette size={15} className="text-brand" />
-                                <span className="text-sm font-medium">
-                                    {t('设计交付', 'Design handoff')}: {session.designContext.component}
-                                </span>
-                                <span
-                                    className={`ml-auto rounded-lg px-2 py-0.5 text-xs ${
-                                        session.designPending ? 'bg-brand/15 text-brand' : 'bg-bg-muted text-text-muted'
-                                    }`}
-                                >
-                                    {session.designPending
-                                        ? t('将随首条指令发送', 'Attached to first run')
-                                        : t('已注入首轮上下文', 'Delivered in first run')}
-                                </span>
-                            </div>
-                            <div className="mt-2 space-y-1">
-                                {session.designContext.files.map((file) => (
-                                    <details key={file.path} className="rounded-lg bg-bg-elevated/80 px-3 py-2">
-                                        <summary className="cursor-pointer truncate font-mono text-xs text-text-secondary">
-                                            {file.name}
-                                            <span className="ml-2 text-text-muted">{file.language}</span>
-                                        </summary>
-                                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-text-secondary">
-                                            {file.content}
-                                        </pre>
-                                    </details>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                    {steps.length === 0 && (
-                        <div className="flex flex-col items-center justify-center gap-4 py-28 text-center">
-                            <Terminal size={40} strokeWidth={1.5} className="text-text-muted/60" />
-                            <p className="max-w-[560px] text-2xl font-medium text-text-primary">
-                                {repo
-                                    ? t(`我们要在 ${repo.name} 中做些什么？`, `What should we do in ${repo.name}?`)
-                                    : t('我们要做些什么？', 'What should we do?')}
-                            </p>
-                        </div>
-                    )}
-                    {steps.map((event) => {
-                        if (event.kind === 'turn_started') {
-                            return (
-                                <div
-                                    key={event.seq}
-                                    id={`user-msg-${event.seq}`}
-                                    className="ml-auto max-w-[85%] rounded-[18px] rounded-br-md bg-brand/15 px-4 py-2.5 text-sm leading-relaxed"
-                                >
-                                    {event.text}
-                                </div>
-                            );
-                        }
-                        if (event.kind === 'assistant_text') {
-                            return (
-                                <div
-                                    key={event.seq}
-                                    className="max-w-[85%] whitespace-pre-wrap rounded-[18px] rounded-bl-md border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
-                                >
-                                    {event.text}
-                                </div>
-                            );
-                        }
-                        if (event.kind === 'tool_use' || event.kind === 'tool_result') {
-                            // Rendered as a collapsed Codex-style activity row at the
-                            // first event of each contiguous tool run.
-                            const group = toolGroups.find((g) => g.firstSeq === event.seq);
-                            if (!group) return null;
-                            const isLast = group === toolGroups[toolGroups.length - 1];
-                            const expanded = openGroups.has(group.firstSeq) || (running && isLast);
-                            return (
-                                <div
-                                    key={group.firstSeq}
-                                    className="max-w-[85%] overflow-hidden rounded-xl border border-border bg-bg-elevated"
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={() => toggleGroup(group.firstSeq)}
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text-secondary transition-colors hover:bg-bg-muted/60"
-                                    >
-                                        {group.errors > 0 ? (
-                                            <XCircle size={13} className="shrink-0 text-error" />
-                                        ) : running && isLast ? (
-                                            <Loader2 size={13} className="shrink-0 animate-spin text-brand" />
-                                        ) : (
-                                            <CheckCircle2 size={13} className="shrink-0 text-success" />
-                                        )}
-                                        <span className="font-medium">
-                                            {t(
-                                                `已运行 ${group.commands} 条命令`,
-                                                `Ran ${group.commands} command${group.commands === 1 ? '' : 's'}`
-                                            )}
+                    <div
+                        ref={feedRef}
+                        onScroll={() => {
+                            const el = feedRef.current;
+                            if (!el) return;
+                            pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+                        }}
+                        className="min-h-0 flex-1 overflow-y-auto"
+                    >
+                        <div className="mx-auto w-full max-w-[736px] space-y-3">
+                            {/* #231: design handoff context card */}
+                            {session?.designContext && (
+                                <div className="rounded-[10px] border border-brand/25 bg-brand/10 p-4">
+                                    <div className="flex items-center gap-2">
+                                        <Palette size={15} className="text-brand" />
+                                        <span className="text-sm font-medium">
+                                            {t('设计交付', 'Design handoff')}: {session.designContext.component}
                                         </span>
-                                        {group.errors > 0 && (
-                                            <span className="text-error">
-                                                {t(`${group.errors} 个失败`, `${group.errors} failed`)}
-                                            </span>
-                                        )}
-                                        <ChevronDown
-                                            size={13}
-                                            className={`ml-auto shrink-0 text-text-muted transition-transform ${expanded ? '' : '-rotate-90'}`}
-                                        />
-                                    </button>
-                                    {expanded && (
-                                        <div className="space-y-1 border-t border-border/60 px-3 py-2">
-                                            {group.items.map((item) => {
-                                                if (item.kind === 'tool_use') {
-                                                    return (
-                                                        <div
-                                                            key={item.seq}
-                                                            className="flex items-center gap-2 rounded-lg px-1 py-1 text-xs text-text-secondary"
-                                                        >
-                                                            <Terminal size={12} className="shrink-0 text-brand" />
-                                                            <span className="font-medium">{item.toolName}</span>
-                                                            {item.input && (
-                                                                <span className="truncate opacity-80">
-                                                                    {item.input}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                }
-                                                if (item.kind !== 'tool_result') return null;
-                                                return (
-                                                    <div
-                                                        key={item.seq}
-                                                        className={`flex items-start gap-2 rounded-lg px-1 py-1 text-xs ${
-                                                            item.isError ? 'text-error' : 'text-text-secondary'
-                                                        }`}
-                                                    >
-                                                        {item.isError ? (
-                                                            <XCircle size={12} className="mt-0.5 shrink-0" />
-                                                        ) : (
-                                                            <CheckCircle2
-                                                                size={12}
-                                                                className="mt-0.5 shrink-0 text-success"
-                                                            />
-                                                        )}
-                                                        <span className="max-h-24 overflow-y-auto whitespace-pre-wrap break-all">
-                                                            {item.content}
-                                                        </span>
-                                                    </div>
-                                                );
-                                            })}
+                                        <span
+                                            className={`ml-auto rounded-lg px-2 py-0.5 text-xs ${
+                                                session.designPending
+                                                    ? 'bg-brand/15 text-brand'
+                                                    : 'bg-bg-muted text-text-muted'
+                                            }`}
+                                        >
+                                            {session.designPending
+                                                ? t('将随首条指令发送', 'Attached to first run')
+                                                : t('已注入首轮上下文', 'Delivered in first run')}
+                                        </span>
+                                    </div>
+                                    <div className="mt-2 space-y-1">
+                                        {session.designContext.files.map((file) => (
+                                            <details key={file.path} className="rounded-lg bg-bg-elevated/80 px-3 py-2">
+                                                <summary className="cursor-pointer truncate font-mono text-xs text-text-secondary">
+                                                    {file.name}
+                                                    <span className="ml-2 text-text-muted">{file.language}</span>
+                                                </summary>
+                                                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-text-secondary">
+                                                    {file.content}
+                                                </pre>
+                                            </details>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {steps.length === 0 && (
+                                <div className="flex flex-col items-center justify-center gap-4 py-28 text-center">
+                                    <Terminal size={40} strokeWidth={1.5} className="text-text-muted/60" />
+                                    <p className="max-w-[560px] text-2xl font-medium text-text-primary">
+                                        {repo
+                                            ? t(
+                                                  `我们要在 ${repo.name} 中做些什么？`,
+                                                  `What should we do in ${repo.name}?`
+                                              )
+                                            : t('我们要做些什么？', 'What should we do?')}
+                                    </p>
+                                </div>
+                            )}
+                            {steps.map((event) => {
+                                if (event.kind === 'turn_started') {
+                                    return (
+                                        <div
+                                            key={event.seq}
+                                            id={`user-msg-${event.seq}`}
+                                            className="ml-auto max-w-[85%] rounded-[18px] rounded-br-md bg-brand/15 px-4 py-2.5 text-sm leading-relaxed"
+                                        >
+                                            {event.text}
                                         </div>
-                                    )}
-                                </div>
-                            );
-                        }
-                        if (event.kind === 'turn_completed') {
-                            return (
-                                <div key={event.seq} className="flex items-center gap-2 text-xs text-success">
-                                    <CheckCircle2 size={13} />
-                                    {t(
-                                        `完成 · ${event.num_turns} 轮 · ${(event.duration_ms / 1000).toFixed(1)}s`,
-                                        `Done · ${event.num_turns} turns · ${(event.duration_ms / 1000).toFixed(1)}s`
-                                    )}
-                                </div>
-                            );
-                        }
-                        if (event.kind === 'turn_error') {
-                            return (
-                                <div key={event.seq} className="flex items-center gap-2 text-xs text-error">
-                                    <XCircle size={13} />
-                                    {event.text}
-                                </div>
-                            );
-                        }
-                        return null;
-                    })}
-                    <div ref={bottomRef} />
-                    </div>
+                                    );
+                                }
+                                if (event.kind === 'assistant_text') {
+                                    return (
+                                        <div
+                                            key={event.seq}
+                                            className="max-w-[85%] whitespace-pre-wrap rounded-[18px] rounded-bl-md border border-border bg-bg-elevated px-4 py-3 text-sm leading-relaxed"
+                                        >
+                                            {event.text}
+                                        </div>
+                                    );
+                                }
+                                if (event.kind === 'tool_use' || event.kind === 'tool_result') {
+                                    // Rendered as a collapsed Codex-style activity row at the
+                                    // first event of each contiguous tool run.
+                                    const group = toolGroups.find((g) => g.firstSeq === event.seq);
+                                    if (!group) return null;
+                                    const isLast = group === toolGroups[toolGroups.length - 1];
+                                    const expanded = openGroups.has(group.firstSeq) || (running && isLast);
+                                    return (
+                                        <div
+                                            key={group.firstSeq}
+                                            className="max-w-[85%] overflow-hidden rounded-xl border border-border bg-bg-elevated"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleGroup(group.firstSeq)}
+                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-text-secondary transition-colors hover:bg-bg-muted/60"
+                                            >
+                                                {group.errors > 0 ? (
+                                                    <XCircle size={13} className="shrink-0 text-error" />
+                                                ) : running && isLast ? (
+                                                    <Loader2 size={13} className="shrink-0 animate-spin text-brand" />
+                                                ) : (
+                                                    <CheckCircle2 size={13} className="shrink-0 text-success" />
+                                                )}
+                                                <span className="font-medium">
+                                                    {t(
+                                                        `已运行 ${group.commands} 条命令`,
+                                                        `Ran ${group.commands} command${group.commands === 1 ? '' : 's'}`
+                                                    )}
+                                                </span>
+                                                {group.errors > 0 && (
+                                                    <span className="text-error">
+                                                        {t(`${group.errors} 个失败`, `${group.errors} failed`)}
+                                                    </span>
+                                                )}
+                                                <ChevronDown
+                                                    size={13}
+                                                    className={`ml-auto shrink-0 text-text-muted transition-transform ${expanded ? '' : '-rotate-90'}`}
+                                                />
+                                            </button>
+                                            {expanded && (
+                                                <div className="space-y-1 border-t border-border/60 px-3 py-2">
+                                                    {group.items.map((item) => {
+                                                        if (item.kind === 'tool_use') {
+                                                            return (
+                                                                <div
+                                                                    key={item.seq}
+                                                                    className="flex items-center gap-2 rounded-lg px-1 py-1 text-xs text-text-secondary"
+                                                                >
+                                                                    <Terminal
+                                                                        size={12}
+                                                                        className="shrink-0 text-brand"
+                                                                    />
+                                                                    <span className="font-medium">{item.toolName}</span>
+                                                                    {item.input && (
+                                                                        <span className="truncate opacity-80">
+                                                                            {item.input}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        }
+                                                        if (item.kind !== 'tool_result') return null;
+                                                        return (
+                                                            <div
+                                                                key={item.seq}
+                                                                className={`flex items-start gap-2 rounded-lg px-1 py-1 text-xs ${
+                                                                    item.isError ? 'text-error' : 'text-text-secondary'
+                                                                }`}
+                                                            >
+                                                                {item.isError ? (
+                                                                    <XCircle size={12} className="mt-0.5 shrink-0" />
+                                                                ) : (
+                                                                    <CheckCircle2
+                                                                        size={12}
+                                                                        className="mt-0.5 shrink-0 text-success"
+                                                                    />
+                                                                )}
+                                                                <span className="max-h-24 overflow-y-auto whitespace-pre-wrap break-all">
+                                                                    {item.content}
+                                                                </span>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                }
+                                if (event.kind === 'turn_completed') {
+                                    return (
+                                        <div key={event.seq} className="flex items-center gap-2 text-xs text-success">
+                                            <CheckCircle2 size={13} />
+                                            {t(
+                                                `完成 · ${event.num_turns} 轮 · ${(event.duration_ms / 1000).toFixed(1)}s`,
+                                                `Done · ${event.num_turns} turns · ${(event.duration_ms / 1000).toFixed(1)}s`
+                                            )}
+                                        </div>
+                                    );
+                                }
+                                if (event.kind === 'turn_error') {
+                                    return (
+                                        <div key={event.seq} className="flex items-center gap-2 text-xs text-error">
+                                            <XCircle size={13} />
+                                            {event.text}
+                                        </div>
+                                    );
+                                }
+                                return null;
+                            })}
+                            <div ref={bottomRef} />
+                        </div>
                     </div>
 
                     {/* Bottom dock (Codex full layout): processing pill centered
                         above the floating composer, both at thread width. */}
                     <div className="shrink-0 px-2 pb-4">
-                    {/* Codex-aligned processing pill (spec §06/§10): centered
+                        {/* Codex-aligned processing pill (spec §06/§10): centered
                         above the composer, ∞ + 处理中 + mm:ss in tabular
                         numerals, 7px gap to the composer surface. */}
-                    {running && runStartedAt !== null && (
-                        <div className="mb-[7px] flex items-center justify-center">
-                            <div className="flex h-[34px] items-center gap-2 rounded-[17px] border border-border bg-bg-elevated px-3 text-[13px] text-text-secondary">
-                                <span className="text-brand">∞</span>
-                                <span className="font-medium">{t('处理中', 'Working')}</span>
-                                <span className="tabular-nums text-text-muted">
-                                    {Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000)) >= 3600
-                                        ? `${Math.floor((Date.now() - runStartedAt) / 3600000)}:${String(
-                                              Math.floor((((Date.now() - runStartedAt) / 1000) % 3600) / 60)
-                                          ).padStart(
-                                              2,
-                                              '0'
-                                          )}:${String(Math.floor(((Date.now() - runStartedAt) / 1000) % 60)).padStart(2, '0')}`
-                                        : `${Math.floor((Date.now() - runStartedAt) / 60000)}:${String(
-                                              Math.floor(((Date.now() - runStartedAt) / 1000) % 60)
-                                          ).padStart(2, '0')}`}
-                                </span>
+                        {running && runStartedAt !== null && (
+                            <div className="mb-[7px] flex items-center justify-center">
+                                <div className="flex h-[34px] items-center gap-2 rounded-[17px] border border-border bg-bg-elevated px-3 text-[13px] text-text-secondary">
+                                    <span className="text-brand">∞</span>
+                                    <span className="font-medium">{t('处理中', 'Working')}</span>
+                                    <span className="tabular-nums text-text-muted">
+                                        {Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000)) >= 3600
+                                            ? `${Math.floor((Date.now() - runStartedAt) / 3600000)}:${String(
+                                                  Math.floor((((Date.now() - runStartedAt) / 1000) % 3600) / 60)
+                                              ).padStart(
+                                                  2,
+                                                  '0'
+                                              )}:${String(Math.floor(((Date.now() - runStartedAt) / 1000) % 60)).padStart(2, '0')}`
+                                            : `${Math.floor((Date.now() - runStartedAt) / 60000)}:${String(
+                                                  Math.floor(((Date.now() - runStartedAt) / 1000) % 60)
+                                              ).padStart(2, '0')}`}
+                                    </span>
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {/* Follow-up composer (mid-run instruction = next turn input).
+                        {/* Follow-up composer (mid-run instruction = next turn input).
                         FCS-1 five-zone anatomy: context chips / auto-grow input /
                         tool row (📎→＠ left, ⚙+⬆ right) / persistent hint row. */}
-                    <div className="mx-auto w-full max-w-[738px]">
-                    <Composer
-                        value={input}
-                        onChange={setInput}
-                        onSend={() => void send()}
-                        onStop={() => void stop()}
-                        running={running}
-                        onOpenPalette={() => setPaletteOpen(true)}
-                        rightExtra={
-                            <span className="flex h-8 items-center px-1.5 text-xs text-text-muted">
-                                {modelPick.trim() || modelDefault || ''}
-                            </span>
-                        }
-                        placeholder={t('输入消息，@ 引用，/ 命令', 'Type a message, @ to reference, / for commands')}
-                        chips={
-                            repo ? (
-                                <div className="flex items-center gap-2 px-4 pt-3">
-                                    <span className="flex items-center gap-1.5 rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-secondary">
-                                        <Folder size={12} />
-                                        {repo.name}
+                        <div className="mx-auto w-full max-w-[738px]">
+                            <Composer
+                                value={input}
+                                onChange={setInput}
+                                onSend={() => void send()}
+                                onStop={() => void stop()}
+                                running={running}
+                                onOpenPalette={() => setPaletteOpen(true)}
+                                rightExtra={
+                                    <span className="flex h-8 items-center px-1.5 text-xs text-text-muted">
+                                        {modelPick.trim() || modelDefault || ''}
                                     </span>
-                                    <span className="flex items-center gap-1.5 rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-secondary">
-                                        <GitBranch size={12} />
-                                        {session?.branch ?? ''}
-                                    </span>
-                                </div>
-                            ) : undefined
-                        }
-                        leftExtra={
-                            permissions && (
-                                <div className="relative">
-                                    <button
-                                        type="button"
-                                        onClick={() => setPermOpen((v) => !v)}
-                                        title={t('权限', 'Permissions')}
-                                        aria-label={t('权限', 'Permissions')}
-                                        className={`flex h-8 items-center gap-1.5 rounded-xl px-2 text-xs transition-colors hover:bg-bg-muted ${
-                                            permOpen ? 'text-brand' : 'text-text-muted hover:text-text-primary'
-                                        }`}
-                                    >
-                                        <ShieldCheck size={15} />
-                                        <span className="hidden md:inline">
-                                            {permissions.mode === 'allowlist'
-                                                ? t('帮我批准', 'Auto-approve')
-                                                : t('请求批准', 'Ask first')}
-                                        </span>
-                                    </button>
-                                    {permOpen && (
-                                        <div className="absolute bottom-10 left-0 z-30 w-64 rounded-2xl border border-border bg-bg-elevated p-2 shadow-md shadow-zinc-900/10">
-                                            <div className="px-2 py-1.5 text-xs font-medium text-text-secondary">
-                                                {t('应如何批准操作？', 'How should actions be approved?')}
+                                }
+                                placeholder={t(
+                                    '输入消息，@ 引用，/ 命令',
+                                    'Type a message, @ to reference, / for commands'
+                                )}
+                                chips={
+                                    repo ? (
+                                        <div className="flex items-center gap-2 px-4 pt-3">
+                                            <span className="flex items-center gap-1.5 rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-secondary">
+                                                <Folder size={12} />
+                                                {repo.name}
+                                            </span>
+                                            <span className="flex items-center gap-1.5 rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-secondary">
+                                                <GitBranch size={12} />
+                                                {session?.branch ?? ''}
+                                            </span>
+                                        </div>
+                                    ) : undefined
+                                }
+                                leftExtra={
+                                    permissions && (
+                                        <div className="relative">
+                                            <button
+                                                type="button"
+                                                onClick={() => setPermOpen((v) => !v)}
+                                                title={t('权限', 'Permissions')}
+                                                aria-label={t('权限', 'Permissions')}
+                                                className={`flex h-8 items-center gap-1.5 rounded-xl px-2 text-xs transition-colors hover:bg-bg-muted ${
+                                                    permOpen ? 'text-brand' : 'text-text-muted hover:text-text-primary'
+                                                }`}
+                                            >
+                                                <ShieldCheck size={15} />
+                                                <span className="hidden md:inline">
+                                                    {permissions.mode === 'allowlist'
+                                                        ? t('帮我批准', 'Auto-approve')
+                                                        : t('请求批准', 'Ask first')}
+                                                </span>
+                                            </button>
+                                            {permOpen && (
+                                                <div className="absolute bottom-10 left-0 z-30 w-64 rounded-2xl border border-border bg-bg-elevated p-2 shadow-md shadow-zinc-900/10">
+                                                    <div className="px-2 py-1.5 text-xs font-medium text-text-secondary">
+                                                        {t('应如何批准操作？', 'How should actions be approved?')}
+                                                    </div>
+                                                    {(
+                                                        [
+                                                            {
+                                                                mode: 'ask' as PermissionMode,
+                                                                label: t('请求批准', 'Ask first'),
+                                                                desc: t(
+                                                                    '只读工具自动执行，其余逐项询问',
+                                                                    'Read-only tools run automatically; the rest are denied'
+                                                                ),
+                                                            },
+                                                            {
+                                                                mode: 'allowlist' as PermissionMode,
+                                                                label: t('帮我批准', 'Auto-approve'),
+                                                                desc: t(
+                                                                    '允许列表内的工具自动执行',
+                                                                    'Tools on the allowlist run automatically'
+                                                                ),
+                                                            },
+                                                        ] satisfies Array<{
+                                                            mode: PermissionMode;
+                                                            label: string;
+                                                            desc: string;
+                                                        }>
+                                                    ).map((opt) => (
+                                                        <button
+                                                            key={opt.mode}
+                                                            type="button"
+                                                            onClick={() => void setPermMode(opt.mode)}
+                                                            className="flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-bg-muted"
+                                                        >
+                                                            <span className="min-w-0 flex-1">
+                                                                <span className="block text-xs font-medium text-text-primary">
+                                                                    {opt.label}
+                                                                </span>
+                                                                <span className="block text-[11px] text-text-muted">
+                                                                    {opt.desc}
+                                                                </span>
+                                                            </span>
+                                                            {permissions.mode === opt.mode && (
+                                                                <CheckCircle2
+                                                                    size={14}
+                                                                    className="mt-0.5 shrink-0 text-success"
+                                                                />
+                                                            )}
+                                                        </button>
+                                                    ))}
+                                                    <div className="px-2 py-1 text-[11px] text-text-muted">
+                                                        {t(
+                                                            '工具列表在右侧“权限”面板调整',
+                                                            'Adjust tools in the Permissions rail'
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+                                }
+                                params={
+                                    <div className="space-y-3">
+                                        <div>
+                                            <div className="text-xs font-medium text-text-secondary">
+                                                {t('模型', 'Model')}
                                             </div>
-                                            {(
-                                                [
-                                                    {
-                                                        mode: 'ask' as PermissionMode,
-                                                        label: t('请求批准', 'Ask first'),
-                                                        desc: t(
-                                                            '只读工具自动执行，其余逐项询问',
-                                                            'Read-only tools run automatically; the rest are denied'
-                                                        ),
-                                                    },
-                                                    {
-                                                        mode: 'allowlist' as PermissionMode,
-                                                        label: t('帮我批准', 'Auto-approve'),
-                                                        desc: t(
-                                                            '允许列表内的工具自动执行',
-                                                            'Tools on the allowlist run automatically'
-                                                        ),
-                                                    },
-                                                ] satisfies Array<{
-                                                    mode: PermissionMode;
-                                                    label: string;
-                                                    desc: string;
-                                                }>
-                                            ).map((opt) => (
-                                                <button
-                                                    key={opt.mode}
-                                                    type="button"
-                                                    onClick={() => void setPermMode(opt.mode)}
-                                                    className="flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-bg-muted"
+                                            {modelCandidates.length > 0 ? (
+                                                <select
+                                                    value={modelPick}
+                                                    onChange={(e) => setModelPick(e.target.value)}
+                                                    aria-label={t('模型', 'Model')}
+                                                    className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
                                                 >
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className="block text-xs font-medium text-text-primary">
-                                                            {opt.label}
-                                                        </span>
-                                                        <span className="block text-[11px] text-text-muted">
-                                                            {opt.desc}
-                                                        </span>
-                                                    </span>
-                                                    {permissions.mode === opt.mode && (
-                                                        <CheckCircle2
-                                                            size={14}
-                                                            className="mt-0.5 shrink-0 text-success"
-                                                        />
-                                                    )}
-                                                </button>
-                                            ))}
-                                            <div className="px-2 py-1 text-[11px] text-text-muted">
-                                                {t(
-                                                    '工具列表在右侧“权限”面板调整',
-                                                    'Adjust tools in the Permissions rail'
+                                                    <option value="">
+                                                        {modelDefault
+                                                            ? t('默认：', 'Default: ') + modelDefault
+                                                            : t('默认（策略链）', 'default (policy chain)')}
+                                                    </option>
+                                                    {modelCandidates.map((id) => (
+                                                        <option key={id} value={id}>
+                                                            {id}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                <input
+                                                    value={modelPick}
+                                                    onChange={(e) => setModelPick(e.target.value)}
+                                                    placeholder={
+                                                        modelDefault ?? t('默认（策略链）', 'default (policy chain)')
+                                                    }
+                                                    className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                                                />
+                                            )}
+                                        </div>
+                                        <div>
+                                            <div className="text-xs font-medium text-text-secondary">
+                                                {t('环境模板', 'Environment template')}
+                                            </div>
+                                            <div className="mt-1 rounded-lgbg-bg-muted px-3 py-2 text-xs text-text-secondary">
+                                                <div>{repo?.environment || t('未配置', 'not configured')}</div>
+                                                {repo?.setupCommand && (
+                                                    <div className="mt-1 font-mono text-[11px] text-text-muted">
+                                                        {repo.setupCommand}
+                                                    </div>
                                                 )}
                                             </div>
+                                            {repo?.setupCommand && (
+                                                <button
+                                                    type="button"
+                                                    disabled={setupBusy}
+                                                    onClick={() => {
+                                                        setSetupBusy(true);
+                                                        api.runSetup(repo.id)
+                                                            .catch(() => {})
+                                                            .finally(() => setSetupBusy(false));
+                                                    }}
+                                                    className="mt-2 rounded-lg border border-border px-3 py-1 text-xs transition-colors hover:bg-bg-muted disabled:opacity-40"
+                                                >
+                                                    {setupBusy
+                                                        ? t('运行中…', 'Running…')
+                                                        : t('运行 setup', 'Run setup')}
+                                                </button>
+                                            )}
                                         </div>
-                                    )}
-                                </div>
-                            )
-                        }
-                        params={
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="text-xs font-medium text-text-secondary">{t('模型', 'Model')}</div>
-                                    {modelCandidates.length > 0 ? (
-                                        <select
-                                            value={modelPick}
-                                            onChange={(e) => setModelPick(e.target.value)}
-                                            aria-label={t('模型', 'Model')}
-                                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
-                                        >
-                                            <option value="">
-                                                {modelDefault
-                                                    ? t('默认：', 'Default: ') + modelDefault
-                                                    : t('默认（策略链）', 'default (policy chain)')}
-                                            </option>
-                                            {modelCandidates.map((id) => (
-                                                <option key={id} value={id}>
-                                                    {id}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <input
-                                            value={modelPick}
-                                            onChange={(e) => setModelPick(e.target.value)}
-                                            placeholder={modelDefault ?? t('默认（策略链）', 'default (policy chain)')}
-                                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
-                                        />
-                                    )}
-                                </div>
-                                <div>
-                                    <div className="text-xs font-medium text-text-secondary">
-                                        {t('环境模板', 'Environment template')}
                                     </div>
-                                    <div className="mt-1 rounded-lgbg-bg-muted px-3 py-2 text-xs text-text-secondary">
-                                        <div>{repo?.environment || t('未配置', 'not configured')}</div>
-                                        {repo?.setupCommand && (
-                                            <div className="mt-1 font-mono text-[11px] text-text-muted">
-                                                {repo.setupCommand}
-                                            </div>
-                                        )}
-                                    </div>
-                                    {repo?.setupCommand && (
-                                        <button
-                                            type="button"
-                                            disabled={setupBusy}
-                                            onClick={() => {
-                                                setSetupBusy(true);
-                                                api.runSetup(repo.id)
-                                                    .catch(() => {})
-                                                    .finally(() => setSetupBusy(false));
-                                            }}
-                                            className="mt-2 rounded-lg border border-border px-3 py-1 text-xs transition-colors hover:bg-bg-muted disabled:opacity-40"
-                                        >
-                                            {setupBusy ? t('运行中…', 'Running…') : t('运行 setup', 'Run setup')}
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        }
-                    />
-                    </div>
+                                }
+                            />
+                        </div>
                     </div>
                     {paletteOpen && (
                         <CommandPalette
@@ -1004,7 +1034,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 {/* Spec §11 summary sidebar — wraps the legacy panels as
                     children; the file list itself moved into SummaryPane. */}
                 {showSummary && (
-                    <aside className="min-h-0 lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)]">
+                    <aside className="min-h-0 lg:h-full">
                         <div className="h-full overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
                             <SummaryPane
                                 prUrl={session?.prUrl}
@@ -1202,7 +1232,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 )}
                 {/* Spec §12 workspace tabs pane */}
                 {showTabs && (
-                    <aside className="min-h-0 lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)]">
+                    <aside className="min-h-0 lg:h-full">
                         <div className="h-full overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
                             <TabsPane
                                 tabs={tabs}
