@@ -19,6 +19,8 @@ export function Composer(props: {
     running: boolean;
     chips?: ReactNode;
     params?: ReactNode;
+    /** Codex §08: left-group accessory (permission popover trigger). */
+    leftExtra?: ReactNode;
     placeholder: string;
     onOpenPalette?: () => void;
 }) {
@@ -98,6 +100,7 @@ export function Composer(props: {
                 className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm outline-none placeholder:text-text-muted"
             />
             <div className="flex items-center gap-1 px-3 pb-2">
+                {props.leftExtra}
                 <button
                     type="button"
                     title={t('@ 引用文件', '@ reference a file')}

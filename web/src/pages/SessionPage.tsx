@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
     DiffComment,
     FileChange,
+    PermissionMode,
     RepoRecord,
     SessionEvent,
     SessionPermissions,
@@ -61,6 +62,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     const [exporting, setExporting] = useState(false);
     // FCS-1 (issue #228): composer context chips + ⚙ params (model pick,
     // environment template display).
+    const [permOpen, setPermOpen] = useState(false);
     const [repo, setRepo] = useState<RepoRecord | null>(null);
     const [modelPick, setModelPick] = useState('');
     const [modelDefault, setModelDefault] = useState<string | undefined>(undefined);
@@ -278,6 +280,16 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     }, [running]);
 
     const TOOL_CHOICES = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'];
+
+    // Codex §08 permission popover: two tiers backed by the session
+    // permission engine ('ask' = read-only auto / writes denied, 'allowlist'
+    // = listed tools auto-approved). A full-access tier needs backend
+    // support and is deliberately not offered here.
+    const setPermMode = async (mode: PermissionMode) => {
+        if (!permissions) return;
+        setPermOpen(false);
+        await updatePermissions(mode, permissions.allowedTools);
+    };
 
     // #229: open the per-file diff panel. #237: load its inline comments.
     const openDiff = async (filePath: string) => {
@@ -656,6 +668,87 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                     </span>
                                 </div>
                             ) : undefined
+                        }
+                        leftExtra={
+                            permissions && (
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPermOpen((v) => !v)}
+                                        title={t('权限', 'Permissions')}
+                                        aria-label={t('权限', 'Permissions')}
+                                        className={`flex h-8 items-center gap-1.5 rounded-xl px-2 text-xs transition-colors hover:bg-bg-muted ${
+                                            permOpen ? 'text-brand' : 'text-text-muted hover:text-text-primary'
+                                        }`}
+                                    >
+                                        <ShieldCheck size={15} />
+                                        <span className="hidden md:inline">
+                                            {permissions.mode === 'allowlist'
+                                                ? t('帮我批准', 'Auto-approve')
+                                                : t('请求批准', 'Ask first')}
+                                        </span>
+                                    </button>
+                                    {permOpen && (
+                                        <div className="absolute bottom-10 left-0 z-30 w-64 rounded-2xl border border-border bg-bg-elevated p-2 shadow-md shadow-zinc-900/10">
+                                            <div className="px-2 py-1.5 text-xs font-medium text-text-secondary">
+                                                {t('应如何批准操作？', 'How should actions be approved?')}
+                                            </div>
+                                            {(
+                                                [
+                                                    {
+                                                        mode: 'ask' as PermissionMode,
+                                                        label: t('请求批准', 'Ask first'),
+                                                        desc: t(
+                                                            '只读工具自动执行，其余逐项询问',
+                                                            'Read-only tools run automatically; the rest are denied'
+                                                        ),
+                                                    },
+                                                    {
+                                                        mode: 'allowlist' as PermissionMode,
+                                                        label: t('帮我批准', 'Auto-approve'),
+                                                        desc: t(
+                                                            '允许列表内的工具自动执行',
+                                                            'Tools on the allowlist run automatically'
+                                                        ),
+                                                    },
+                                                ] satisfies Array<{
+                                                    mode: PermissionMode;
+                                                    label: string;
+                                                    desc: string;
+                                                }>
+                                            ).map((opt) => (
+                                                <button
+                                                    key={opt.mode}
+                                                    type="button"
+                                                    onClick={() => void setPermMode(opt.mode)}
+                                                    className="flex w-full items-start gap-2 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-bg-muted"
+                                                >
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block text-xs font-medium text-text-primary">
+                                                            {opt.label}
+                                                        </span>
+                                                        <span className="block text-[11px] text-text-muted">
+                                                            {opt.desc}
+                                                        </span>
+                                                    </span>
+                                                    {permissions.mode === opt.mode && (
+                                                        <CheckCircle2
+                                                            size={14}
+                                                            className="mt-0.5 shrink-0 text-success"
+                                                        />
+                                                    )}
+                                                </button>
+                                            ))}
+                                            <div className="px-2 py-1 text-[11px] text-text-muted">
+                                                {t(
+                                                    '工具列表在右侧“权限”面板调整',
+                                                    'Adjust tools in the Permissions rail'
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )
                         }
                         params={
                             <div className="space-y-3">

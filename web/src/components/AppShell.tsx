@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import type { RepoRecord, WebSession } from '../../shared/types';
+import type { RepoRecord, UsageSummary, WebSession } from '../../shared/types';
 import { navigate } from '../App';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -52,6 +52,11 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
     const [sessions, setSessions] = useState<WebSession[]>([]);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [activeSessionId, setActiveSessionId] = useState('');
+    // Codex §19: bottom-left quota entry — popover over the account bar.
+    // No quota-total field exists in the backend, so we show real measured
+    // usage only and never fabricate a percentage.
+    const [usageOpen, setUsageOpen] = useState(false);
+    const [usage, setUsage] = useState<UsageSummary | null>(null);
 
     const refresh = useCallback(async () => {
         try {
@@ -236,7 +241,48 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                     })}
                 </nav>
 
-                <div className="border-t border-border px-3 py-2.5">
+                <div className="relative border-t border-border px-3 py-2.5">
+                    {/* Codex §19 usage popover: real measured numbers only
+                        (no quota totals exist server-side, so no percentage). */}
+                    {usageOpen && (
+                        <div className="absolute bottom-14 left-3 z-30 w-64 rounded-2xl border border-border bg-bg-elevated p-3 shadow-md shadow-zinc-900/10">
+                            <div className="text-xs font-medium text-text-secondary">
+                                {t('用量概览', 'Usage overview')}
+                            </div>
+                            {usage ? (
+                                <div className="mt-2 space-y-1 text-xs text-text-primary">
+                                    <div className="flex justify-between">
+                                        <span className="text-text-muted">{t('累计费用', 'Total cost')}</span>
+                                        <span className="tabular-nums">${usage.totalCostUsd.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-text-muted">{t('输入 tokens', 'Input tokens')}</span>
+                                        <span className="tabular-nums">{usage.totalInputTokens.toLocaleString()}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-text-muted">{t('输出 tokens', 'Output tokens')}</span>
+                                        <span className="tabular-nums">{usage.totalOutputTokens.toLocaleString()}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-text-muted">{t('轮次', 'Turns')}</span>
+                                        <span className="tabular-nums">{usage.totalTurns.toLocaleString()}</span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="mt-2 text-xs text-text-muted">{t('加载中…', 'Loading…')}</div>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setUsageOpen(false);
+                                    onNavigate('usage');
+                                }}
+                                className="mt-2 flex w-full items-center justify-center rounded-xl border border-border py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-muted"
+                            >
+                                {t('管理用量', 'Manage usage')}
+                            </button>
+                        </div>
+                    )}
                     {auth.authenticated && auth.identity ? (
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
@@ -250,25 +296,61 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                                     <div className="text-[10px] text-text-muted">{auth.identity.role}</div>
                                 </div>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => void auth.logout()}
-                                title={t('退出登录', 'Sign out')}
-                                aria-label={t('退出登录', 'Sign out')}
-                                className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
-                            >
-                                <LogOut size={13} />
-                            </button>
+                            <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (!usageOpen)
+                                            void api
+                                                .usage()
+                                                .then(setUsage)
+                                                .catch(() => {});
+                                        setUsageOpen((v) => !v);
+                                    }}
+                                    title={t('用量', 'Usage')}
+                                    aria-label={t('用量', 'Usage')}
+                                    className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                >
+                                    <BarChart3 size={13} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => void auth.logout()}
+                                    title={t('退出登录', 'Sign out')}
+                                    aria-label={t('退出登录', 'Sign out')}
+                                    className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                >
+                                    <LogOut size={13} />
+                                </button>
+                            </div>
                         </div>
                     ) : (
-                        <button
-                            type="button"
-                            onClick={() => setLoginOpen(true)}
-                            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border bg-bg text-xs font-medium text-text-secondary transition-colors hover:border-brand/40 hover:text-brand"
-                        >
-                            <UserRound size={13} />
-                            {t('登录 / 注册', 'Sign in / Register')}
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => setLoginOpen(true)}
+                                className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border bg-bg text-xs font-medium text-text-secondary transition-colors hover:border-brand/40 hover:text-brand"
+                            >
+                                <UserRound size={13} />
+                                {t('登录 / 注册', 'Sign in / Register')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (!usageOpen)
+                                        void api
+                                            .usage()
+                                            .then(setUsage)
+                                            .catch(() => {});
+                                    setUsageOpen((v) => !v);
+                                }}
+                                title={t('用量', 'Usage')}
+                                aria-label={t('用量', 'Usage')}
+                                className="shrink-0 rounded-md p-1.5 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
+                            >
+                                <BarChart3 size={13} />
+                            </button>
+                        </div>
                     )}
                     <div className="mt-2 px-1 text-[10px] text-text-muted">Fusion Code Workbench</div>
                 </div>
