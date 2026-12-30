@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+    __resetModelCandidatesCacheForTest,
     __resetModelPolicyCacheForTest,
     envPolicy,
     fetchPlatformPolicy,
@@ -32,7 +33,13 @@ beforeEach(() => {
     Reflect.deleteProperty(process.env, 'FUSION_CODE_WEB_LOCAL_MODELS');
     Reflect.deleteProperty(process.env, 'FUSION_SHELL_GATEWAY_URL');
     Reflect.deleteProperty(process.env, 'FUSION_MODEL');
+    // A developer shell that exports kernel credentials would let the
+    // endpoint candidates outrank the manifest default in these tests.
+    Reflect.deleteProperty(process.env, 'FUSION_BASE_URL');
+    Reflect.deleteProperty(process.env, 'FUSION_AUTH_TOKEN');
+    Reflect.deleteProperty(process.env, 'FUSION_CLIENT_KEY');
     __resetModelPolicyCacheForTest();
+    __resetModelCandidatesCacheForTest();
 });
 
 afterAll(() => {
@@ -46,6 +53,11 @@ afterAll(() => {
         'FUSION_CODE_WEB_LOCAL_MODELS',
         'FUSION_SHELL_GATEWAY_URL',
         'FUSION_MODEL',
+        // Endpoint candidates outrank the manifest default now; a developer
+        // shell that exports these must not flip policy-chain tests.
+        'FUSION_BASE_URL',
+        'FUSION_AUTH_TOKEN',
+        'FUSION_CLIENT_KEY',
     ]) {
         delete process.env[key];
     }

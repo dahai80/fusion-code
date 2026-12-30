@@ -21,9 +21,9 @@ export type ModelPolicy = {
 export type ModelSource = 'session' | 'module' | 'platform' | 'manifest' | 'endpoint' | 'env';
 
 const PLATFORM_TIMEOUT_MS = 2000;
-const PLATFORM_CACHE_MS = 60_000;
+const PLATFORM_CACHE_MS = 600_000;
 
-let platformCache: { at: number; policy: ModelPolicy | null } = { at: 0, policy: null };
+let platformCache: { at: number; policy: ModelPolicy | null; lastStatus?: number } = { at: 0, policy: null };
 
 export function __resetModelPolicyCacheForTest(): void {
     platformCache = { at: 0, policy: null };
@@ -75,13 +75,23 @@ export async function fetchPlatformPolicy(): Promise<ModelPolicy | null> {
     platformCache.at = Date.now();
     platformCache.policy = null;
     try {
+        // The gateway requires a client credential; without it every call
+        // 401s and the fail-open log line spams stdout every cache expiry.
+        const key = process.env.FUSION_AUTH_TOKEN ?? process.env.FUSION_CLIENT_KEY ?? '';
         const res = await fetch(`${base.replace(/\/+$/, '')}/api/v1/model-policy`, {
+            headers: key ? { Authorization: `Bearer ${key}` } : {},
             signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
         });
         if (!res.ok) {
-            log(`model policy: gateway returned ${res.status} for model-policy — fail-open`);
+            // A persistent auth failure would otherwise re-log every cache
+            // expiry; only speak up when the status changes.
+            if (platformCache.lastStatus !== res.status) {
+                log(`model policy: gateway returned ${res.status} for model-policy — fail-open (suppressing repeats)`);
+            }
+            platformCache.lastStatus = res.status;
             return null;
         }
+        platformCache.lastStatus = res.status;
         const body = (await res.json()) as Record<string, unknown>;
         const policy: ModelPolicy = {
             model: typeof body.model === 'string' && body.model ? body.model : undefined,
