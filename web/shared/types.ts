@@ -131,6 +131,7 @@ export type SessionEvent =
     | { seq: number; kind: 'tool_result'; toolName: string; content: string; isError: boolean }
     | { seq: number; kind: 'turn_completed'; is_error: boolean; duration_ms: number; num_turns: number }
     | { seq: number; kind: 'turn_error'; text: string }
+    | { seq: number; kind: 'run_stats'; inputTokens: number; outputTokens: number; costUsd: number; turns: number; durationMs: number }
     | { seq: number; kind: 'file_changes'; files: FileChange[] };
 
 export type FileChange = {

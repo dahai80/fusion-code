@@ -5,6 +5,7 @@ import {
     FileDiff,
     FileDown,
     Folder,
+    Gauge,
     GitBranch,
     GitPullRequest,
     History,
@@ -19,6 +20,13 @@ import {
     XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+// Compact token display for run_stats: 123456 -> "123k", 1234 -> "1.2k".
+function fmtTokens(n: number): string {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k`;
+    return String(n);
+}
 import type {
     DiffComment,
     FileChange,
@@ -798,6 +806,22 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                         <div key={event.seq} className="flex items-center gap-2 text-xs text-error">
                                             <XCircle size={13} />
                                             {event.text}
+                                        </div>
+                                    );
+                                }
+                                if (event.kind === 'run_stats') {
+                                    return (
+                                        <div
+                                            key={event.seq}
+                                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-muted"
+                                        >
+                                            <Gauge size={13} />
+                                            <span className="tabular-nums">
+                                                {t(
+                                                    `${event.turns} 轮 · 输入 ${fmtTokens(event.inputTokens)} · 输出 ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · ${(event.durationMs / 1000).toFixed(0)}s`,
+                                                    `${event.turns} turns · in ${fmtTokens(event.inputTokens)} · out ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · ${(event.durationMs / 1000).toFixed(0)}s`
+                                                )}
+                                            </span>
                                         </div>
                                     );
                                 }

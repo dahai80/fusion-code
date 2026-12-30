@@ -57,12 +57,15 @@ function persistEvent(sessionId: string, event: SessionEvent): void {
     }
 }
 
+type RunUsage = { inputTokens: number; outputTokens: number; costUsd: number; turns: number };
+
 type RunState = {
     proc: ReturnType<typeof Bun.spawn> | null;
     buffer: SessionEvent[];
     subscribers: Set<(event: SessionEvent) => void>;
     seq: number;
     startedAt: number;
+    usage: RunUsage;
 };
 
 const runs = new Map<string, RunState>();
@@ -80,7 +83,7 @@ export function runState(sessionId: string): RunState {
     let state = runs.get(key);
     if (!state) {
         const persisted = loadPersistedEvents(key);
-        state = { proc: null, buffer: persisted.buffer, subscribers: new Set(), seq: persisted.seq, startedAt: 0 };
+        state = { proc: null, buffer: persisted.buffer, subscribers: new Set(), seq: persisted.seq, startedAt: 0, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0 } };
         runs.set(key, state);
     }
     return state;
@@ -443,6 +446,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
 
     const state = runState(sessionId);
     state.startedAt = Date.now();
+    state.usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0 };
 
     const spawnAttempt = (() => {
         try {
@@ -488,7 +492,6 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
     const decoder = new TextDecoder();
     let buffer = '';
     const startedAt = state.startedAt;
-    const numTurns = 0;
 
     void (async () => {
         try {
@@ -511,7 +514,18 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         const exitCode = await proc.exited;
         state.proc = null;
         const durationMs = Date.now() - startedAt;
-        log(`run end: session=${sessionId} exit=${exitCode} duration=${durationMs}ms turns=${numTurns}`);
+        const runUsage = state.usage;
+        log(
+            `run end: session=${sessionId} exit=${exitCode} duration=${durationMs}ms turns=${runUsage.turns} tokens_in=${runUsage.inputTokens} tokens_out=${runUsage.outputTokens} cost_usd=${runUsage.costUsd.toFixed(4)}`
+        );
+        emit(sessionId, {
+            kind: 'run_stats',
+            inputTokens: runUsage.inputTokens,
+            outputTokens: runUsage.outputTokens,
+            costUsd: runUsage.costUsd,
+            turns: runUsage.turns,
+            durationMs,
+        });
 
         const sawResult = state.buffer.some((e) => e.kind === 'turn_completed' || e.kind === 'turn_error');
         if (!sawResult) {
@@ -622,16 +636,25 @@ function handleKernelLine(sessionId: string, line: string): void {
                       num_turns: Number(msg.num_turns) || 0,
                   }),
         } as SessionEventBody);
-        // #230: record per-turn usage for the /usage view.
+        // #230: record per-turn usage for the /usage view. The kernel result
+        // usage is cumulative for the run, so latest-wins mirrors the totals.
         const usage = msg.usage as { input_tokens?: number; output_tokens?: number } | undefined;
-        addTurnUsage(sessionId, {
-            at: Date.now(),
+        const turnUsage = {
             inputTokens: Number(usage?.input_tokens) || 0,
             outputTokens: Number(usage?.output_tokens) || 0,
             costUsd: Number(msg.total_cost_usd) || 0,
+            turns: Number(msg.num_turns) || 0,
+        };
+        addTurnUsage(sessionId, {
+            at: Date.now(),
+            inputTokens: turnUsage.inputTokens,
+            outputTokens: turnUsage.outputTokens,
+            costUsd: turnUsage.costUsd,
             durationMs: Number(msg.duration_ms) || 0,
             model: typeof msg.model === 'string' ? msg.model : undefined,
         });
+        const runSt = runState(sessionId);
+        runSt.usage = turnUsage;
     }
 }
 

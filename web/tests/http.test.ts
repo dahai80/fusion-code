@@ -131,12 +131,26 @@ describe('http + ws stack', () => {
         // Step 4/5: start run, watch events over WS
         const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/${session.id}`);
         const events: string[] = [];
+        let runStats: { inputTokens: number; outputTokens: number; costUsd: number; turns: number } | null = null;
         const wsOpen = new Promise<void>((resolve) => {
             ws.onopen = () => resolve();
         });
         ws.onmessage = (raw) => {
-            const msg = JSON.parse(String(raw.data)) as { type: string; event?: { kind: string } };
-            if (msg.type === 'event' && msg.event) events.push(msg.event.kind);
+            const msg = JSON.parse(String(raw.data)) as {
+                type: string;
+                event?: { kind: string; inputTokens?: number; outputTokens?: number; costUsd?: number; turns?: number };
+            };
+            if (msg.type === 'event' && msg.event) {
+                events.push(msg.event.kind);
+                if (msg.event.kind === 'run_stats') {
+                    runStats = {
+                        inputTokens: msg.event.inputTokens ?? 0,
+                        outputTokens: msg.event.outputTokens ?? 0,
+                        costUsd: msg.event.costUsd ?? 0,
+                        turns: msg.event.turns ?? 0,
+                    };
+                }
+            }
         };
         await wsOpen;
 
@@ -158,6 +172,10 @@ describe('http + ws stack', () => {
         expect(events).toContain('tool_result');
         expect(events).toContain('turn_completed');
         expect(events).toContain('file_changes');
+
+        // Run-level token stats follow the result line (mock: 1200 in / 300 out / $0.01 / 3 turns).
+        expect(events).toContain('run_stats');
+        expect(runStats).toEqual({ inputTokens: 1200, outputTokens: 300, costUsd: 0.01, turns: 3 });
 
         // Session detail now carries history + kernel link
         const detailRes = await fetch(`http://127.0.0.1:${PORT}/api/sessions/${session.id}`);
