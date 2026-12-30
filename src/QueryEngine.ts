@@ -42,6 +42,7 @@ import { loadMemoryPrompt } from "./memdir/memdir.js";
 import { hasAutoMemPathOverride } from "./memdir/paths.js";
 import { query } from "./query.js";
 import { categorizeRetryableAPIError } from "./services/api/index.js";
+import { createCheckpoint } from "./services/checkpoint/index.js";
 // ar-plan PR #8 (S2.2): dual-write assertion (dev-only, prod byte-identical)
 // ar-plan PR #7 (S2.1): event-sourcing shadow write
 import {
@@ -55,7 +56,6 @@ import {
 	takeTurnSnapshot,
 	lastHint as turnSnapshotHint,
 } from "./services/executor/index.js";
-import { createCheckpoint } from "./services/checkpoint/index.js";
 import type { MCPServerConnection } from "./services/mcp/index.js";
 import type { AppState } from "./state/AppState.js";
 import { type Tools, type ToolUseContext, toolMatchesName } from "./Tool.js";
@@ -335,7 +335,10 @@ export class QueryEngine {
 		// enabled both run, which is harmless — two independent git snapshots).
 		// Fail-soft: never blocks the turn.
 		try {
-			await createCheckpoint(`turn ${turnSnapshotId.slice(0, 8)}`, turnSnapshotId);
+			await createCheckpoint(
+				`turn ${turnSnapshotId.slice(0, 8)}`,
+				turnSnapshotId,
+			);
 		} catch {}
 
 		// Wrap canUseTool to track permission denials

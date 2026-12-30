@@ -136,9 +136,10 @@ function userTurn(text: string): string {
 async function main(): Promise<void> {
 	const { server, port } = await startMockServer();
 	// Honor a pre-set FUSION_CODE_CONFIG_DIR (kept after the run, e.g. to
-// inspect memory-probe.log); otherwise use a throwaway temp dir.
-const configDir =
-    process.env.FUSION_CODE_CONFIG_DIR ?? mkdtempSync(join(tmpdir(), "fc-soak-"));
+	// inspect memory-probe.log); otherwise use a throwaway temp dir.
+	const configDir =
+		process.env.FUSION_CODE_CONFIG_DIR ??
+		mkdtempSync(join(tmpdir(), "fc-soak-"));
 	const started = Date.now();
 
 	const child = spawn(

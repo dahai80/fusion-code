@@ -8,12 +8,12 @@
 import { isEnvTruthy } from "./envUtils.js";
 
 export function maybeTurnGC(): void {
-    if (isEnvTruthy(process.env.FUSION_CODE_DISABLE_TURN_GC)) {
-        return;
-    }
-    try {
-        Bun.gc(true);
-    } catch {
-        // Non-Bun runtimes or embedding hosts: never break the turn.
-    }
+	if (isEnvTruthy(process.env.FUSION_CODE_DISABLE_TURN_GC)) {
+		return;
+	}
+	try {
+		Bun.gc(true);
+	} catch {
+		// Non-Bun runtimes or embedding hosts: never break the turn.
+	}
 }
