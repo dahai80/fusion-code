@@ -7,7 +7,6 @@ import {
 	writeSync,
 } from "fs";
 import noop from "lodash-es/noop.js";
-import throttle from "lodash-es/throttle.js";
 import type { ReactNode } from "react";
 import type { FiberRoot } from "react-reconciler";
 import { ConcurrentRoot } from "react-reconciler/constants.js";
@@ -40,6 +39,7 @@ import type { ParsedKey } from "./parse-keypress.js";
 import reconciler, {
 	dispatcher,
 	getLastCommitMs,
+	getLastCommitPhaseMs,
 	getLastYogaMs,
 	isDebugRepaintsEnabled,
 	recordYogaMs,
@@ -56,7 +56,7 @@ import {
 } from "./render-to-screen.js";
 import createRenderer, { type Renderer } from "./renderer.js";
 import { isRenderProbeEnabled, recordFrame } from "./renderProbe.js";
-import { getLastCommitPhaseMs } from "./reconciler.js";
+import { nextRenderIntervalMs } from "./renderBackoff.js";
 import {
 	CellWidth,
 	CharPool,
@@ -162,6 +162,9 @@ export default class Ink {
 	private scheduleRender: (() => void) & {
 		cancel?: () => void;
 	};
+	// Current min spacing between renders. Widened after expensive frames by
+	// nextRenderIntervalMs (see scheduleRender setup).
+	private renderIntervalMs: number = FRAME_INTERVAL_MS;
 	// Ignore last render after unmounting a tree to prevent empty output before exit
 	private isUnmounted = false;
 	private isPaused = false;
@@ -304,11 +307,38 @@ export default class Ink {
 		// a one-keystroke lag. Same event-loop tick, so throughput is unchanged.
 		// Test env uses onImmediateRender (direct onRender, no throttle) so
 		// existing synchronous lastFrame() tests are unaffected.
-		const deferredRender = (): void => queueMicrotask(this.onRender);
-		this.scheduleRender = throttle(deferredRender, FRAME_INTERVAL_MS, {
-			leading: true,
-			trailing: true,
-		});
+		//
+		// Adaptive throttle: interval widens after expensive frames
+		// (nextRenderIntervalMs, set in onRender from the measured renderer
+		// cost) so animation-clock commits coalesce instead of re-rendering
+		// a huge tree at 60Hz. Cheap frames keep the normal cadence.
+		let lastScheduledAt = 0;
+		let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+		const fireScheduled = (): void => {
+			lastScheduledAt = performance.now();
+			pendingTimer = null;
+			queueMicrotask(this.onRender);
+		};
+		this.scheduleRender = (): void => {
+			if (pendingTimer !== null) {
+				return;
+			}
+			const wait = Math.max(
+				0,
+				this.renderIntervalMs - (performance.now() - lastScheduledAt),
+			);
+			if (wait === 0) {
+				fireScheduled();
+			} else {
+				pendingTimer = setTimeout(fireScheduled, wait);
+			}
+		};
+		this.scheduleRender.cancel = (): void => {
+			if (pendingTimer !== null) {
+				clearTimeout(pendingTimer);
+				pendingTimer = null;
+			}
+		};
 
 		// Ignore last render after unmounting a tree to prevent empty output before exit
 		this.isUnmounted = false;
@@ -573,6 +603,11 @@ export default class Ink {
 			prevFrameContaminated: this.prevFrameContaminated,
 		});
 		const rendererMs = performance.now() - renderStart;
+
+		// Adaptive backoff: widen the render interval after an expensive
+		// frame so spinner/shimmer ticks coalesce on big trees (bounds
+		// render CPU ~10% of a core). Cheap frames keep the 16ms cadence.
+		this.renderIntervalMs = nextRenderIntervalMs(rendererMs);
 
 		// Fleet-ops diagnostic: FUSION_CODE_RENDER_PROBE=1 emits render rate
 		// and per-phase cost (renderer / React commit / yoga layout) to stderr
