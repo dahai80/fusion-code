@@ -57,6 +57,7 @@ gh issue comment <ISSUE_NUM> --repo dahai80/fusion-code --body "Implementation c
 - Every claim needs evidence: run the command, read the output, cite the line. "It should work" is not verification; a test that passes for the wrong reason is worse than none.
 - Any new feature that affects the architecture gets a PoC before it lands: a minimal throwaway spike proving the approach works against the real system (real engine, real repo, real data — not mocks alone). Keep the PoC or its findings, then build the real thing on proven ground.
 - No doubt gets skipped over. When something looks off — a number that should not be zero, a log line that should not exist, a path that should not be hit — chase it to the bottom before moving on. "Unrelated" is a conclusion you earn with evidence, not a default.
+- Never answer by guessing. Every question gets investigated — read the code, run the check, query the live system. "Probably", "most likely", and "I assume" are not answers; if investigation is temporarily impossible, say what is unknown and what would settle it, then go find out.
 - Report honestly: state what was verified and how, what was skipped, and what remains uncertain. Never present an unverified step as done.
 
 ### Port rules
