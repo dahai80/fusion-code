@@ -259,41 +259,66 @@ export function SessionsPage() {
                             />
                             {t('隔离 worktree', 'Isolated worktree')}
                         </label>
-                        <input
-                            value={model}
-                            onChange={(e) => setModel(e.target.value)}
-                            list="session-model-options"
-                            placeholder={
-                                models?.defaultModel
-                                    ? t(`默认模型 ${models.defaultModel}`, `Default model ${models.defaultModel}`)
-                                    : t('模型（留空用默认）', 'Model (blank = default)')
-                            }
-                            title={
-                                models?.privacyMode === 'local_only'
-                                    ? t(
-                                          '隐私模式 local_only：仅限本地模型',
-                                          'Privacy mode local_only: local models only'
-                                      )
-                                    : models?.allowlist?.length
-                                      ? t(
-                                            `可选模型需匹配 ${models.allowlist.join(', ')}`,
-                                            `Must match ${models.allowlist.join(', ')}`
-                                        )
-                                      : undefined
-                            }
-                            className="h-8 w-40 rounded-md border border-border bg-bg px-2.5 text-xs outline-none focus:border-brand"
-                        />
-                        <datalist id="session-model-options">
-                            {models?.defaultModel && <option value={models.defaultModel} />}
-                            {models?.suggestedModel && models.suggestedModel !== models.defaultModel && (
-                                <option value={models.suggestedModel} />
-                            )}
-                            {(models?.allowlist ?? [])
-                                .filter((p) => p.includes('*'))
-                                .map((pattern) => (
-                                    <option key={pattern} value={pattern.replace(/\*+$/, '')} />
+                        {(models?.candidates?.length ?? 0) > 0 ? (
+                            <select
+                                value={model}
+                                onChange={(e) => setModel(e.target.value)}
+                                aria-label={t('模型', 'Model')}
+                                className="h-8 appearance-none rounded-md border border-border bg-bg px-2.5 text-xs outline-none focus:border-brand"
+                            >
+                                <option value="">
+                                    {models?.defaultModel
+                                        ? t(`默认：${models.defaultModel}`, `Default: ${models.defaultModel}`)
+                                        : t('默认（策略链）', 'default (policy chain)')}
+                                </option>
+                                {(models?.candidates ?? []).map((id) => (
+                                    <option key={id} value={id}>
+                                        {id}
+                                    </option>
                                 ))}
-                        </datalist>
+                            </select>
+                        ) : (
+                            <>
+                                <input
+                                    value={model}
+                                    onChange={(e) => setModel(e.target.value)}
+                                    list="session-model-options"
+                                    placeholder={
+                                        models?.defaultModel
+                                            ? t(
+                                                  `默认模型 ${models.defaultModel}`,
+                                                  `Default model ${models.defaultModel}`
+                                              )
+                                            : t('模型（留空用默认）', 'Model (blank = default)')
+                                    }
+                                    title={
+                                        models?.privacyMode === 'local_only'
+                                            ? t(
+                                                  '隐私模式 local_only：仅限本地模型',
+                                                  'Privacy mode local_only: local models only'
+                                              )
+                                            : models?.allowlist?.length
+                                              ? t(
+                                                    `可选模型需匹配 ${models.allowlist.join(', ')}`,
+                                                    `Must match ${models.allowlist.join(', ')}`
+                                                )
+                                              : undefined
+                                    }
+                                    className="h-8 w-40 rounded-md border border-border bg-bg px-2.5 text-xs outline-none focus:border-brand"
+                                />
+                                <datalist id="session-model-options">
+                                    {models?.defaultModel && <option value={models.defaultModel} />}
+                                    {models?.suggestedModel && models.suggestedModel !== models.defaultModel && (
+                                        <option value={models.suggestedModel} />
+                                    )}
+                                    {(models?.allowlist ?? [])
+                                        .filter((p) => p.includes('*'))
+                                        .map((pattern) => (
+                                            <option key={pattern} value={pattern.replace(/\*+$/, '')} />
+                                        ))}
+                                </datalist>
+                            </>
+                        )}
                     </div>
                 )}
             </div>
