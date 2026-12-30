@@ -47,6 +47,12 @@ gh issue comment <ISSUE_NUM> --repo dahai80/fusion-code --body "Implementation c
 
 ## Global Engineering Rules (mandatory, all fusion-* repos)
 
+### Root-cause only
+- Every problem must be fixed at the root. Workarounds, manual one-off patches, symptom-level fixes, and "temporary" mitigations are not acceptable deliverables.
+- Before fixing, find the actual cause (trace the data flow, read the error, reproduce it). A fix that only silences the current symptom is incomplete — treat it as not done.
+- If a true fix is blocked (upstream repo, missing backend field, owner decision), file the issue/PR that tracks the root fix and state explicitly that the symptom is still present — never present the bypass as resolved.
+- Manual runtime interventions (killing stray processes, hand-editing generated output, restarting to clear state) may stop the bleeding but do not close the task; the code fix that makes the intervention unnecessary is still required.
+
 ### Port rules
 - Single source of truth: `/Users/dahai/fusion/architecture/port-registry.yaml`. **Register BEFORE binding.** Never pick a port already claimed by another service.
 - Allocation ranges: `11400-11499` fusion-* services; `11500-11599` business/* apps; `11600-11699` throwaway demos/experiments (release when done, never long-running). `8000-9999` legacy entries, see registry.
