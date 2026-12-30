@@ -703,7 +703,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                     return (
                                         <div
                                             key={group.firstSeq}
-                                            className="max-w-[85%] overflow-hidden rounded-xl border border-border bg-bg-elevated"
+                                            className="overflow-hidden rounded-xl border border-border bg-bg-elevated"
                                         >
                                             <button
                                                 type="button"
