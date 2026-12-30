@@ -194,6 +194,8 @@ let _lastCommitAt = 0;
 let _maxGapMs = 0;
 let _createCount = 0;
 let _prepareAt = 0;
+// Last commit's mutation-phase span in ms (render-probe reads this).
+let _lastCommitPhaseMs = 0;
 // --- END ---
 
 // --- SCROLL PROFILING (bench/scroll-e2e.sh reads via getLastYogaMs) ---
@@ -212,6 +214,9 @@ export function markCommitStart(): void {
 }
 export function getLastCommitMs(): number {
 	return _lastCommitMs;
+}
+export function getLastCommitPhaseMs(): number {
+	return _lastCommitPhaseMs;
 }
 export function resetProfileCounters(): void {
 	_lastYogaMs = 0;
@@ -238,7 +243,8 @@ const reconciler = createReconciler<
 >({
 	getRootHostContext: () => ({ isInsideText: false }),
 	prepareForCommit: () => {
-		if (COMMIT_LOG) _prepareAt = performance.now();
+		if (COMMIT_LOG || process.env.FUSION_CODE_RENDER_PROBE === "1")
+			_prepareAt = performance.now();
 		return null;
 	},
 	preparePortalMount: () => null,
@@ -246,6 +252,11 @@ const reconciler = createReconciler<
 	resetAfterCommit(rootNode) {
 		_lastCommitMs = _commitStart > 0 ? performance.now() - _commitStart : 0;
 		_commitStart = 0;
+		// Render-probe phase cost: mutation+layout span of this commit
+		// (prepareForCommit -> resetAfterCommit).
+		if (_prepareAt > 0) {
+			_lastCommitPhaseMs = performance.now() - _prepareAt;
+		}
 		if (COMMIT_LOG) {
 			const now = performance.now();
 			_commits++;

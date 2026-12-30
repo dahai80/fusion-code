@@ -51,6 +51,32 @@ describe("renderProbe", () => {
 		expect(captured[0]).toContain("max=2.0ms");
 	});
 
+	test("recordFrame with phase costs emits commit and yoga averages", async () => {
+		process.env.FUSION_CODE_RENDER_PROBE = "1";
+		const mod = await import("../../src/ink/renderProbe.js");
+		mod.resetProbe();
+		const captured: string[] = [];
+		const originalWrite = process.stderr.write.bind(process.stderr);
+		process.stderr.write = ((chunk: string) => {
+			captured.push(chunk);
+			return true;
+		}) as typeof process.stderr.write;
+		try {
+			let t = 0;
+			for (let i = 0; i < 102; i++) {
+				t += 50;
+				mod.recordFrame(t, 1, 3, 5);
+			}
+			process.stderr.write = originalWrite;
+		} catch (e) {
+			process.stderr.write = originalWrite;
+			throw e;
+		}
+		expect(captured).toHaveLength(1);
+		expect(captured[0]).toContain("commit=3.0ms");
+		expect(captured[0]).toContain("yoga=5.0ms");
+	});
+
 	test("no emission when no frames recorded", async () => {
 		process.env.FUSION_CODE_RENDER_PROBE = "1";
 		const mod = await import("../../src/ink/renderProbe.js");

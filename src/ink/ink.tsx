@@ -56,6 +56,7 @@ import {
 } from "./render-to-screen.js";
 import createRenderer, { type Renderer } from "./renderer.js";
 import { isRenderProbeEnabled, recordFrame } from "./renderProbe.js";
+import { getLastCommitPhaseMs } from "./reconciler.js";
 import {
 	CellWidth,
 	CharPool,
@@ -574,10 +575,15 @@ export default class Ink {
 		const rendererMs = performance.now() - renderStart;
 
 		// Fleet-ops diagnostic: FUSION_CODE_RENDER_PROBE=1 emits render rate
-		// and cost to stderr every 5s so idle-CPU burn can be attributed to
-		// render churn (stray ticker) vs per-render cost (big tree).
+		// and per-phase cost (renderer / React commit / yoga layout) to stderr
+		// every 5s so idle-CPU burn can be attributed to the right phase.
 		if (isRenderProbeEnabled()) {
-			recordFrame(performance.now(), rendererMs);
+			recordFrame(
+				performance.now(),
+				rendererMs,
+				getLastCommitPhaseMs(),
+				getLastYogaMs(),
+			);
 		}
 
 		// Sticky/auto-follow scrolled the ScrollBox this frame. Translate the
