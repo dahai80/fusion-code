@@ -183,6 +183,10 @@ export function isApiErrorLike(error: unknown): error is {
 }
 
 // Transport error: SDK APIConnectionError (name contains "Connection") or LlmRequestError(code=TRANSPORT/TIMEOUT).
+// Bun's fetch throws a raw TypeError for connect failures and mid-stream socket
+// closes ("Unable to connect. Is the computer able to access the url?" /
+// "The socket connection was closed unexpectedly") — name carries no
+// "Connection" token, so the message must be matched too.
 export function isConnectionErrorLike(error: unknown): error is Error {
 	if (!(error instanceof Error)) return false;
 	if (error instanceof LlmRequestError) {
@@ -191,7 +195,14 @@ export function isConnectionErrorLike(error: unknown): error is Error {
 		);
 	}
 	const name = (error as { name?: string }).name ?? "";
-	return /Connection/.test(name);
+	if (/Connection/.test(name)) return true;
+	if (error.name === "TypeError") {
+		return (
+			error.message.startsWith("Unable to connect.") ||
+			error.message.startsWith("The socket connection was closed")
+		);
+	}
+	return false;
 }
 
 // Transport + timeout: SDK APIConnectionTimeoutError (name contains "Timeout") or message contains timeout.

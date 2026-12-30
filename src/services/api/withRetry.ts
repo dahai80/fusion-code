@@ -486,11 +486,23 @@ export async function* withRetry<T>(
 			// AWS/GCP errors aren't always APIError, but can be retried
 			const handledCloudAuthError =
 				handleAwsCredentialError(error) || handleGcpCredentialError(error);
-			if (
-				!handledCloudAuthError &&
-				(!isApiErrorLike(error) || !shouldRetry(error))
-			) {
-				throw new CannotRetryError(error, retryContext);
+			if (!handledCloudAuthError) {
+				// Raw transport errors (Bun fetch TypeError: connect failure /
+				// mid-stream socket close) carry no status/requestID, so they fail
+				// isApiErrorLike. They must reach shouldRetry via the
+				// connection/timeout paths instead of being rejected here — a
+				// single gateway TCP blip otherwise kills the session with zero
+				// retries (observed 2026-12-30).
+				const rawTransportError =
+					error instanceof Error &&
+					(isConnectionErrorLike(error) || isTimeoutErrorLike(error));
+				if (
+					rawTransportError
+						? !shouldRetry(error as ApiErrorLike)
+						: !isApiErrorLike(error) || !shouldRetry(error)
+				) {
+					throw new CannotRetryError(error, retryContext);
+				}
 			}
 
 			// Handle max tokens context overflow errors by adjusting max_tokens for the next attempt
