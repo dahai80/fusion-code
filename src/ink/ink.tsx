@@ -55,6 +55,7 @@ import {
 	scanPositions,
 } from "./render-to-screen.js";
 import createRenderer, { type Renderer } from "./renderer.js";
+import { isRenderProbeEnabled, recordFrame } from "./renderProbe.js";
 import {
 	CellWidth,
 	CharPool,
@@ -571,6 +572,13 @@ export default class Ink {
 			prevFrameContaminated: this.prevFrameContaminated,
 		});
 		const rendererMs = performance.now() - renderStart;
+
+		// Fleet-ops diagnostic: FUSION_CODE_RENDER_PROBE=1 emits render rate
+		// and cost to stderr every 5s so idle-CPU burn can be attributed to
+		// render churn (stray ticker) vs per-render cost (big tree).
+		if (isRenderProbeEnabled()) {
+			recordFrame(performance.now(), rendererMs);
+		}
 
 		// Sticky/auto-follow scrolled the ScrollBox this frame. Translate the
 		// selection by the same delta so the highlight stays anchored to the
