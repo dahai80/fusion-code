@@ -34,8 +34,8 @@ function parseArgs(argv: string[]): Record<string, string> {
 }
 
 const args = parseArgs(process.argv);
-const BIN = args["bin"] ?? "./dist/fusion-code";
-const TURNS = Number(args["turns"] ?? 200);
+const BIN = args.bin ?? "./dist/fusion-code";
+const TURNS = Number(args.turns ?? 200);
 const SIZE_KB = Number(args["size-kb"] ?? 256);
 const FILLER = "filler ".repeat((SIZE_KB * 1024) / 7);
 
@@ -123,14 +123,12 @@ function startMockServer(): Promise<{ server: Server; port: number }> {
 }
 
 function userTurn(text: string): string {
-	return (
-		JSON.stringify({
-			type: "user",
-			session_id: "",
-			parent_tool_use_id: null,
-			message: { role: "user", content: text },
-		}) + "\n"
-	);
+	return `${JSON.stringify({
+		type: "user",
+		session_id: "",
+		parent_tool_use_id: null,
+		message: { role: "user", content: text },
+	})}\n`;
 }
 
 async function main(): Promise<void> {

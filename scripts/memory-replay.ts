@@ -19,14 +19,12 @@ const BIN = args.bin;
 const TURNS = Number(args.turns ?? 100);
 
 function userTurn(text: string): string {
-	return (
-		JSON.stringify({
-			type: "user",
-			session_id: "",
-			parent_tool_use_id: null,
-			message: { role: "user", content: text },
-		}) + "\n"
-	);
+	return `${JSON.stringify({
+		type: "user",
+		session_id: "",
+		parent_tool_use_id: null,
+		message: { role: "user", content: text },
+	})}\n`;
 }
 
 const configDir = mkdtempSync(join(tmpdir(), "fc-replay-"));
@@ -87,12 +85,13 @@ const writeTurn = (t: number): void => {
 const stdoutDone = new Promise<void>((resolve) => {
 	child.stdout.on("data", (chunk: Buffer) => {
 		buffer += chunk.toString();
-		let idx: number;
-		while ((idx = buffer.indexOf("\n")) >= 0) {
+		for (;;) {
+			const idx = buffer.indexOf("\n");
+			if (idx < 0) break;
 			const line = buffer.slice(0, idx);
 			buffer = buffer.slice(idx + 1);
 			if (!line.trim()) continue;
-			let ev: any;
+			let ev: Record<string, unknown>;
 			try {
 				ev = JSON.parse(line);
 			} catch {
@@ -139,9 +138,9 @@ const probeLines = (await import("node:fs"))
 const userEvents = probeLines.filter((l) => l.includes("event=user"));
 const sampleEvery = Math.max(1, Math.floor(userEvents.length / 20));
 console.log("REPLAY rss trajectory (event=user samples):");
-userEvents
-	.filter((_, i) => i % sampleEvery === 0 || i === userEvents.length - 1)
-	.forEach((l) => console.log("  " + l));
+for (const [i, l] of userEvents.entries()) {
+	if (i % sampleEvery === 0 || i === userEvents.length - 1) console.log(`  ${l}`);
+}
 
 const wallS = ((Date.now() - started) / 1000).toFixed(1);
 console.log(

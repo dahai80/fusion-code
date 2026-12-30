@@ -1,9 +1,9 @@
 import { ArrowLeft, Bell, ChevronRight, Info, Palette, Save, ShieldCheck, SlidersHorizontal, User } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { PermissionMode, SessionPermissions } from '../../shared/types';
+import { navigate } from '../App';
 import { API_BASE, api } from '../api';
 import { Segmented, Select, SettingsRow, Toggle } from '../components/settings/controls';
-import { navigate } from '../App';
 import { useT } from '../i18n';
 import { isEmbedded, setTheme } from '../theme';
 

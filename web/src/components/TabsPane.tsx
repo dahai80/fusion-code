@@ -60,10 +60,7 @@ export function TabsPane({
     const [query, setQuery] = useState('');
     const active = tabs.find((tab) => tab.id === activeTabId) ?? null;
     const match = query.trim().toLowerCase();
-    const filtered = (match
-        ? changedFiles.filter((f) => f.toLowerCase().includes(match))
-        : changedFiles
-    ).slice(0, 8);
+    const filtered = (match ? changedFiles.filter((f) => f.toLowerCase().includes(match)) : changedFiles).slice(0, 8);
 
     return (
         <div className="flex h-full flex-col">
