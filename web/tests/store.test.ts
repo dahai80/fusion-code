@@ -96,7 +96,7 @@ describe('store: permissions defaults', () => {
         const session = createSession({ title: 'task', repoId: repo.id, branch: 'main', environment: 'default' });
         const perms = getPermissions(session.id);
         expect(perms.mode).toBe('allowlist');
-        expect(perms.allowedTools).toEqual(['Read', 'Glob', 'Grep']);
+        expect(perms.allowedTools).toEqual(['Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'TodoWrite', 'Bash']);
     });
 
     test('ask mode stored', () => {

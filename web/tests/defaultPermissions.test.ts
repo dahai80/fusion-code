@@ -33,7 +33,7 @@ describe('default permissions', () => {
     test('unset default falls back to read-only allowlist', () => {
         const perms = getDefaultPermissions();
         expect(perms.mode).toBe('allowlist');
-        expect(perms.allowedTools).toEqual(['Read', 'Glob', 'Grep']);
+        expect(perms.allowedTools).toEqual(['Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'TodoWrite', 'Bash']);
     });
 
     test('setDefaultPermissions persists and copies are isolated', () => {

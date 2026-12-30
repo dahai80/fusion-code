@@ -181,10 +181,18 @@ export function getSessionByKernelId(kernelSessionId: string): WebSession | unde
     return s().sessions.find((sess) => sess.kernelSessionId === kernelSessionId);
 }
 
-const DEFAULT_PERMISSIONS: SessionPermissions = { mode: 'allowlist', allowedTools: ['Read', 'Glob', 'Grep'] };
+const DEFAULT_PERMISSIONS: SessionPermissions = {
+    mode: 'allowlist',
+    allowedTools: ['Read', 'Glob', 'Grep', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'TodoWrite', 'Bash'],
+};
+
+// Sessions created before the write-tool default shipped stored the old
+// read-only trio under allowlist mode — "Auto-approve" then denied every
+// write with "you haven't granted it yet". Upgrade them on read.
+const LEGACY_READ_ONLY_TRIO = ['Read', 'Glob', 'Grep'];
 
 // Global default permissions for new sessions (settings-editable); falls
-// back to the hardcoded read-only default when never configured.
+// back to the hardcoded default when never configured.
 export function getDefaultPermissions(): SessionPermissions {
     const configured = s().defaultPermissions;
     return configured ? { ...configured, allowedTools: [...configured.allowedTools] } : { ...DEFAULT_PERMISSIONS };
@@ -199,7 +207,16 @@ export function setDefaultPermissions(mode: PermissionMode, allowedTools: string
 }
 
 export function getPermissions(sessionId: string): SessionPermissions {
-    return s().permissions[sessionId] ?? getDefaultPermissions();
+    const configured = s().permissions[sessionId];
+    if (!configured) return getDefaultPermissions();
+    if (
+        configured.mode === 'allowlist' &&
+        configured.allowedTools.length === LEGACY_READ_ONLY_TRIO.length &&
+        LEGACY_READ_ONLY_TRIO.every((tool, i) => configured.allowedTools[i] === tool)
+    ) {
+        return { ...getDefaultPermissions() };
+    }
+    return { ...configured, allowedTools: [...configured.allowedTools] };
 }
 
 export function setPermissions(sessionId: string, mode: PermissionMode, allowedTools: string[]): SessionPermissions {
