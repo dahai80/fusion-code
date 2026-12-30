@@ -245,6 +245,28 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     // Processing pill: elapsed wall-clock since the current run started.
     const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
     const [, setTick] = useState(0);
+
+    // User-message tick rail (spec §10): one short line per user message on
+    // the left edge; click jumps, the line inside the viewport-center band
+    // reads darker.
+    const userSeqs = useMemo(() => steps.filter((e) => e.kind === 'turn_started').map((e) => e.seq), [steps]);
+    const [activeTick, setActiveTick] = useState('');
+    useEffect(() => {
+        const els = userSeqs
+            .map((seq) => document.getElementById(`user-msg-${seq}`))
+            .filter((el): el is HTMLElement => el !== null);
+        if (els.length === 0) return undefined;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting) setActiveTick(entry.target.id);
+                }
+            },
+            { rootMargin: '-40% 0px -50% 0px' }
+        );
+        els.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+    }, [userSeqs]);
     useEffect(() => {
         if (!running) {
             setRunStartedAt(null);
@@ -390,7 +412,33 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 
             <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
                 {/* Conversation column */}
-                <div className="space-y-3">
+                <div className="relative space-y-3">
+                    {/* User-message tick rail (spec §10) */}
+                    {userSeqs.length > 1 && (
+                        <div className="pointer-events-none absolute inset-y-0 -left-1 z-10 flex flex-col items-center justify-center gap-2">
+                            {userSeqs.map((seq) => (
+                                <button
+                                    key={seq}
+                                    type="button"
+                                    aria-label={t(`跳转到用户消息 ${seq}`, `Go to message ${seq}`)}
+                                    onClick={() =>
+                                        document
+                                            .getElementById(`user-msg-${seq}`)
+                                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                    }
+                                    className="pointer-events-auto flex h-2.5 w-5 items-center justify-center"
+                                >
+                                    <span
+                                        className={`h-[2px] w-1.5 rounded-full transition-colors ${
+                                            activeTick === `user-msg-${seq}`
+                                                ? 'bg-text-primary'
+                                                : 'bg-text-muted/50 hover:bg-text-muted'
+                                        }`}
+                                    />
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {/* #231: design handoff context card */}
                     {session?.designContext && (
                         <div className="rounded-[10px] border border-brand/25 bg-brand/10 p-4">
@@ -434,6 +482,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             return (
                                 <div
                                     key={event.seq}
+                                    id={`user-msg-${event.seq}`}
                                     className="ml-auto max-w-[85%] rounded-[18px] rounded-br-md bg-brand/15 px-4 py-2.5 text-sm leading-relaxed"
                                 >
                                     {event.text}
@@ -559,23 +608,27 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                     })}
                     <div ref={bottomRef} />
 
-                    {/* Codex-aligned processing pill: elapsed time while running */}
+                    {/* Codex-aligned processing pill (spec §06/§10): centered
+                        above the composer, ∞ + 处理中 + mm:ss in tabular
+                        numerals, 7px gap to the composer surface. */}
                     {running && runStartedAt !== null && (
-                        <div className="flex items-center gap-2 self-start rounded-full border border-border bg-bg-elevated px-3 py-1.5 text-xs text-text-secondary">
-                            <Loader2 size={12} className="animate-spin text-brand" />
-                            <span className="font-medium">{t('处理中', 'Working')}</span>
-                            <span className="text-text-muted">
-                                {Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000)) >= 3600
-                                    ? `${Math.floor((Date.now() - runStartedAt) / 3600000)}:${String(
-                                          Math.floor((((Date.now() - runStartedAt) / 1000) % 3600) / 60)
-                                      ).padStart(
-                                          2,
-                                          '0'
-                                      )}:${String(Math.floor(((Date.now() - runStartedAt) / 1000) % 60)).padStart(2, '0')}`
-                                    : `${Math.floor((Date.now() - runStartedAt) / 60000)}:${String(
-                                          Math.floor(((Date.now() - runStartedAt) / 1000) % 60)
-                                      ).padStart(2, '0')}`}
-                            </span>
+                        <div className="mb-[7px] flex items-center justify-center">
+                            <div className="flex h-[34px] items-center gap-2 rounded-[17px] border border-border bg-bg-elevated px-3 text-[13px] text-text-secondary">
+                                <span className="text-brand">∞</span>
+                                <span className="font-medium">{t('处理中', 'Working')}</span>
+                                <span className="tabular-nums text-text-muted">
+                                    {Math.max(0, Math.floor((Date.now() - runStartedAt) / 1000)) >= 3600
+                                        ? `${Math.floor((Date.now() - runStartedAt) / 3600000)}:${String(
+                                              Math.floor((((Date.now() - runStartedAt) / 1000) % 3600) / 60)
+                                          ).padStart(
+                                              2,
+                                              '0'
+                                          )}:${String(Math.floor(((Date.now() - runStartedAt) / 1000) % 60)).padStart(2, '0')}`
+                                        : `${Math.floor((Date.now() - runStartedAt) / 60000)}:${String(
+                                              Math.floor(((Date.now() - runStartedAt) / 1000) % 60)
+                                          ).padStart(2, '0')}`}
+                                </span>
+                            </div>
                         </div>
                     )}
 

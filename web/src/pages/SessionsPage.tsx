@@ -145,8 +145,9 @@ export function SessionsPage() {
                 </div>
             )}
 
-            {/* Pill composer: single-line pill + "+" advanced expander */}
-            <div className="rounded-[20px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5 focus-within:border-brand/50 dark:shadow-zinc-900/20">
+            {/* Pill composer (spec §06): one rounded surface — text on top,
+                tools below, no divider. Radius 23, soft shadow. */}
+            <div className="rounded-[23px] border border-border bg-bg-elevated shadow-[0_5px_32px_rgba(49,32,22,0.04),0_1px_6px_rgba(49,32,22,0.02)] focus-within:border-brand/50">
                 <div className="flex items-end gap-2 px-3 pt-2.5 pb-2">
                     <textarea
                         value={title}
@@ -163,7 +164,7 @@ export function SessionsPage() {
                                 : t('先前往仓库页连接仓库', 'Connect a repo first')
                         }
                         rows={1}
-                        className="max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 text-sm outline-none placeholder:text-text-muted"
+                        className="max-h-[200px] min-h-8 flex-1 resize-none bg-transparent px-1 text-sm outline-none placeholder:text-text-muted/70"
                     />
                     <button
                         type="button"
@@ -176,7 +177,7 @@ export function SessionsPage() {
                         {busy ? <CircleDot size={14} className="animate-pulse" /> : <Send size={14} />}
                     </button>
                 </div>
-                <div className="flex items-center gap-2 border-t border-border/60 px-3 py-1.5">
+                <div className="flex items-center gap-2 px-3 pb-2">
                     <button
                         type="button"
                         onClick={() => setAdvanced((v) => !v)}

@@ -29,22 +29,27 @@ html.macos {
 }
 
 html.macos.light {
-    --fs-bg: #f5f5f7;
-    --fs-bg-elevated: #ffffff;
-    --fs-bg-muted: #e9e9ec;
-    --fs-border: #d9d9de;
-    --fs-text-primary: #1d1d1f;
-    --fs-text-secondary: #55565b;
-    --fs-text-muted: #8e8e93;
-    --fs-success: #28a745;
-    --fs-running: #007aff;
-    --fs-warning: #cc8800;
-    --fs-error: #d70015;
-    --fs-offline: #8e8e93;
-    --fs-brand: #4f46e5;
-    --macos-sidebar: rgba(245, 245, 247, 0.88);
-    --macos-titlebar: rgba(255, 255, 255, 0.9);
-    --macos-content: #f5f5f7;
+    /* Codex-aligned Rose Pine light palette (docs spec tokens.json §colors):
+       canvas #faf4ed, surface #fbf5ef, selected #e7e1de, rule #e8e3dd,
+       ink #181622, nav #44424c, muted #8b8688, accent #d7827e. */
+    --fs-bg: #faf4ed;
+    --fs-bg-elevated: #fbf5ef;
+    --fs-bg-muted: #e7e1de;
+    --fs-border: #e8e3dd;
+    --fs-text-primary: #181622;
+    --fs-text-secondary: #44424c;
+    --fs-text-muted: #8b8688;
+    --fs-success: #31734e;
+    --fs-running: #907aa9;
+    --fs-warning: #b48e3f;
+    --fs-error: #b66a5c;
+    --fs-offline: #8b8688;
+    --fs-brand: #d7827e;
+    --fs-link: #814e4c;
+    --fs-access: #704442;
+    --macos-sidebar: rgba(243, 238, 232, 0.92);
+    --macos-titlebar: rgba(250, 244, 237, 0.94);
+    --macos-content: #faf4ed;
 }
 
 /* Translucent sidebar with backdrop vibrancy (real NSVisualEffectView

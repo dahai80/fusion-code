@@ -123,7 +123,7 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
 
     return (
         <div className="flex h-screen overflow-hidden bg-bg text-text-primary">
-            <aside className="macos-sidebar flex w-56 shrink-0 flex-col border-r border-border">
+            <aside className="macos-sidebar flex w-60 shrink-0 flex-col border-r border-border">
                 <div className="traffic-light-inset flex h-12 items-center gap-2 px-4">
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand/15 text-brand">
                         <Code2 size={16} />
@@ -136,8 +136,10 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                     <button
                         type="button"
                         onClick={() => onNavigate('sessions')}
-                        className={`flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors ${
-                            route === 'sessions' ? 'bg-brand/15 text-brand' : 'text-text-primary hover:bg-bg-muted'
+                        className={`flex h-[30px] w-full items-center gap-2 rounded-[10px] px-2 text-left text-sm transition-colors ${
+                            route === 'sessions'
+                                ? 'bg-bg-muted text-text-primary'
+                                : 'text-text-primary hover:bg-bg-muted'
                         }`}
                     >
                         <MessageSquarePlus size={15} />
@@ -160,7 +162,7 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                                 <button
                                     type="button"
                                     onClick={() => toggleRepo(repoId)}
-                                    className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
+                                    className="flex h-[30px] w-full items-center gap-1.5 rounded-[10px] px-2 text-left text-sm text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
                                 >
                                     <ChevronDown
                                         size={12}
@@ -183,9 +185,9 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                                                     onClick={() =>
                                                         navigate(`/session/${encodeURIComponent(session.id)}`)
                                                     }
-                                                    className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors ${
+                                                    className={`flex h-[30px] w-full items-center gap-1.5 rounded-[10px] px-2 text-left text-xs transition-colors ${
                                                         active
-                                                            ? 'bg-brand/10 font-medium text-brand'
+                                                            ? 'bg-bg-muted font-medium text-text-primary'
                                                             : 'text-text-secondary hover:bg-bg-muted hover:text-text-primary'
                                                     }`}
                                                 >
@@ -221,9 +223,9 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                                 key={item.id}
                                 type="button"
                                 onClick={() => onNavigate(item.id)}
-                                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
+                                className={`flex h-[30px] items-center gap-2.5 rounded-[10px] px-2 text-left text-sm transition-colors ${
                                     active
-                                        ? 'bg-brand/15 font-medium text-brand'
+                                        ? 'bg-bg-muted font-medium text-text-primary'
                                         : 'text-text-secondary hover:bg-bg-muted hover:text-text-primary'
                                 }`}
                             >
