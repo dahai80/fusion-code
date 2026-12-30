@@ -31,7 +31,10 @@ export function serveStatic(pathAfterPrefix: string, distDir = join(import.meta.
             continue;
         }
         const type = MIME[extname(file)] ?? 'application/octet-stream';
-        return new Response(Bun.file(file), { headers: { 'content-type': type } });
+        // index.html must revalidate so desktop webviews pick up new hashed
+        // assets after rebuild; hashed assets themselves are immutable.
+        const cacheControl = extname(file) === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable';
+        return new Response(Bun.file(file), { headers: { 'content-type': type, 'cache-control': cacheControl } });
     }
     return null;
 }
