@@ -10,6 +10,8 @@ import {
     History,
     Loader2,
     Palette,
+    PanelRightClose,
+    PanelRightOpen,
     RotateCcw,
     ShieldCheck,
     Terminal,
@@ -31,7 +33,40 @@ import { navigate } from '../App';
 import { API_BASE, api, connectSessionWs } from '../api';
 import { CommandPalette } from '../components/CommandPalette';
 import { Composer } from '../components/Composer';
+import { SummaryPane } from '../components/SummaryPane';
+import { TabsPane, type WorkTab } from '../components/TabsPane';
 import { useT } from '../i18n';
+
+// Spec §21 workspace-layer state: summary and tabs are INDEPENDENT booleans
+// (closing tabs after switching from summary restores summary). Display shows
+// the most recently opened visible pane; never stack both columns.
+type RightPaneState = {
+    summaryVisible: boolean;
+    tabsVisible: boolean;
+    lastOpened: 'summary' | 'tabs';
+};
+
+const RIGHT_PANE_KEY = 'fs.session.rightPane';
+
+function loadRightPaneState(): RightPaneState {
+    try {
+        const raw = localStorage.getItem(RIGHT_PANE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw) as Partial<RightPaneState>;
+            if (typeof parsed.summaryVisible === 'boolean' && typeof parsed.tabsVisible === 'boolean') {
+                return {
+                    summaryVisible: parsed.summaryVisible,
+                    tabsVisible: parsed.tabsVisible,
+                    lastOpened:
+                        parsed.lastOpened === 'summary' || parsed.lastOpened === 'tabs' ? parsed.lastOpened : 'summary',
+                };
+            }
+        }
+    } catch {
+        // corrupt state falls through to the default (both hidden)
+    }
+    return { summaryVisible: false, tabsVisible: false, lastOpened: 'summary' };
+}
 
 // /session/:id — frame C2: conversation with inline per-step commands, live
 // right-rail file changes, permission panel, follow-up composer. #229 adds
@@ -46,6 +81,85 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     const [input, setInput] = useState('');
     const [error, setError] = useState('');
     const [diffView, setDiffView] = useState<{ path: string; text: string; loading: boolean } | null>(null);
+    // Spec §11/§12/§21: right pane = independent summary/tabs visibility +
+    // workspace tabs. Persisted at workspace layer (localStorage).
+    const [rightPane, setRightPane] = useState<RightPaneState>(loadRightPaneState);
+    const [tabs, setTabs] = useState<WorkTab[]>([]);
+    const [activeTabId, setActiveTabId] = useState<string | null>(null);
+    useEffect(() => {
+        try {
+            localStorage.setItem(RIGHT_PANE_KEY, JSON.stringify(rightPane));
+        } catch {
+            // storage unavailable (private mode): state stays in-memory
+        }
+    }, [rightPane]);
+
+    const toggleSummary = () =>
+        setRightPane((prev) => ({
+            ...prev,
+            summaryVisible: !prev.summaryVisible,
+            lastOpened: 'summary',
+        }));
+    const toggleTabs = () =>
+        setRightPane((prev) => ({
+            summaryVisible: prev.summaryVisible,
+            tabsVisible: !prev.tabsVisible,
+            lastOpened: 'tabs',
+        }));
+
+    // §13: a file name enters the tab bar. Opens (or focuses) a file tab and
+    // loads its diff; switching to tabs is implicit (lastOpened tracks it).
+    const openFileTab = useCallback(
+        async (filePath: string) => {
+            if (!filePath) return;
+            setRightPane((prev) => (prev.tabsVisible ? prev : { ...prev, tabsVisible: true, lastOpened: 'tabs' }));
+            const existing = tabs.find((tab) => tab.kind === 'file' && tab.path === filePath);
+            if (existing) {
+                setActiveTabId(existing.id);
+                return;
+            }
+            const id = `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            setTabs((prev) => [
+                ...prev,
+                { id, kind: 'file', title: filePath.split('/').pop() ?? filePath, path: filePath, loading: true },
+            ]);
+            setActiveTabId(id);
+            try {
+                const res = await api.fileDiff(sessionId, filePath);
+                setTabs((prev) =>
+                    prev.map((tab) => (tab.id === id ? { ...tab, diff: res.diff, loading: false } : tab))
+                );
+            } catch (err) {
+                setTabs((prev) =>
+                    prev.map((tab) => (tab.id === id ? { ...tab, error: String(err), loading: false } : tab))
+                );
+            }
+        },
+        [sessionId, tabs]
+    );
+
+    const closeTab = (id: string) => {
+        setTabs((prev) => {
+            const next = prev.filter((tab) => tab.id !== id);
+            if (activeTabId === id) {
+                setActiveTabId(next.length > 0 ? next[next.length - 1].id : null);
+            }
+            return next;
+        });
+    };
+
+    const newBlankTab = () => {
+        const id = `blank-${Date.now()}`;
+        setTabs((prev) => [...prev, { id, kind: 'blank', title: t('新标签页', 'New tab') }]);
+        setActiveTabId(id);
+        setRightPane((prev) => (prev.tabsVisible ? prev : { ...prev, tabsVisible: true, lastOpened: 'tabs' }));
+    };
+
+    // §12: display the most recently opened visible pane; closing it falls
+    // back to the other one if its flag is still on ("close tabs → summary
+    // reappears"). Never render both columns at once.
+    const showSummary = rightPane.summaryVisible && (!rightPane.tabsVisible || rightPane.lastOpened === 'summary');
+    const showTabs = rightPane.tabsVisible && (rightPane.lastOpened === 'tabs' || !rightPane.summaryVisible);
     // #237: inline diff comments — anchored to a clicked diff line.
     const [diffComments, setDiffComments] = useState<DiffComment[]>([]);
     const [commentLine, setCommentLine] = useState<number | null>(null);
@@ -414,6 +528,33 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         {t('空闲', 'Idle')}
                     </span>
                 )}
+                {/* Spec §11/§12: right-pane toggles — summary + workspace tabs */}
+                <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        aria-label={t('摘要侧栏', 'Summary sidebar')}
+                        aria-pressed={rightPane.summaryVisible}
+                        title={t('摘要侧栏', 'Summary sidebar')}
+                        onClick={toggleSummary}
+                        className={`rounded-lg p-1.5 transition-colors hover:bg-bg-muted ${
+                            rightPane.summaryVisible ? 'text-text-primary' : 'text-text-muted'
+                        }`}
+                    >
+                        <PanelRightOpen size={16} />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t('工作标签页', 'Workspace tabs')}
+                        aria-pressed={rightPane.tabsVisible}
+                        title={t('工作标签页', 'Workspace tabs')}
+                        onClick={toggleTabs}
+                        className={`rounded-lg p-1.5 transition-colors hover:bg-bg-muted ${
+                            rightPane.tabsVisible ? 'text-text-primary' : 'text-text-muted'
+                        }`}
+                    >
+                        <PanelRightClose size={16} />
+                    </button>
+                </div>
             </div>
 
             {error && (
@@ -422,7 +563,17 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 </div>
             )}
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+            {/* Spec §21 three layouts: closed → full chat; summary 539px;
+                tabs 642px. Below lg the pane is hidden (chat-first). */}
+            <div
+                className={`grid gap-4 ${
+                    showTabs
+                        ? 'lg:grid-cols-[minmax(0,1fr)_642px]'
+                        : showSummary
+                          ? 'lg:grid-cols-[minmax(0,1fr)_539px]'
+                          : 'grid-cols-1'
+                }`}
+            >
                 {/* Conversation column */}
                 <div className="relative space-y-3">
                     {/* User-message tick rail (spec §10) */}
@@ -804,220 +955,223 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                     )}
                 </div>
 
-                {/* Right rail: live file changes + permissions (C2) */}
-                <aside className="space-y-4">
-                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
-                        <h2 className="flex items-center gap-2 text-sm font-medium">
-                            <FileDiff size={15} className="text-brand" />
-                            {t('改动', 'Changes')}
-                            <span className="rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
-                                {shownChanges.length}
-                            </span>
-                        </h2>
-                        <div className="mt-3 space-y-1.5">
-                            {shownChanges.length === 0 && (
-                                <div className="text-xs text-text-muted">
-                                    {t('暂无文件改动', 'No file changes yet')}
-                                </div>
-                            )}
-                            {shownChanges.map((file) => (
-                                <button
-                                    key={file.path}
-                                    type="button"
-                                    onClick={() => void openDiff(file.path)}
-                                    title={t('查看 diff', 'View diff')}
-                                    className="flex w-full items-center gap-2 rounded-lg px-1 py-0.5 text-left text-xs transition-colors hover:bg-bg-muted"
-                                >
-                                    <span
-                                        className={`w-4 shrink-0 text-center font-mono ${
-                                            file.status === 'A'
-                                                ? 'text-success'
-                                                : file.status === 'D'
-                                                  ? 'text-error'
-                                                  : 'text-warning'
-                                        }`}
-                                    >
-                                        {file.status}
-                                    </span>
-                                    <span className="min-w-0 flex-1 truncate text-text-secondary" title={file.path}>
-                                        {file.path}
-                                    </span>
-                                    <span className="shrink-0 font-mono text-success">+{file.additions}</span>
-                                    <span className="shrink-0 font-mono text-error">-{file.deletions}</span>
-                                </button>
-                            ))}
-                        </div>
-                        {/* #229: PR flow entry */}
-                        {session?.prUrl ? (
-                            <a
-                                href={session.prUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-success/10 px-3 py-1.5 text-xs font-medium text-success transition-colors hover:bg-success/20"
+                {/* Spec §11 summary sidebar — wraps the legacy panels as
+                    children; the file list itself moved into SummaryPane. */}
+                {showSummary && (
+                    <aside className="min-h-0 lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)]">
+                        <div className="h-full overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
+                            <SummaryPane
+                                title={session?.title ?? sessionId}
+                                prUrl={session?.prUrl}
+                                changes={shownChanges}
+                                onOpenFile={(path) => void openFileTab(path)}
                             >
-                                <GitPullRequest size={13} />
-                                {t('查看 PR', 'View PR')}
-                            </a>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={openPrDialog}
-                                disabled={running || shownChanges.length === 0}
-                                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
-                            >
-                                <GitPullRequest size={13} />
-                                {t('创建 PR', 'Create PR')}
-                            </button>
-                        )}
-                    </div>
-
-                    {/* #229: checkpoints (prompt snapshots) with verify/rollback */}
-                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
-                        <h2 className="flex items-center gap-2 text-sm font-medium">
-                            <History size={15} className="text-brand" />
-                            {t('检查点', 'Checkpoints')}
-                            <span className="rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
-                                {session?.checkpoints?.length ?? 0}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => void exportTranscript()}
-                                disabled={exporting || !session?.kernelSessionId}
-                                title={t('导出会话记录 (Markdown)', 'Export session transcript (Markdown)')}
-                                className="ml-auto rounded-lg p-1 opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
-                            >
-                                <FileDown size={15} />
-                            </button>
-                        </h2>
-                        <div className="mt-3 space-y-2">
-                            {(session?.checkpoints ?? []).length === 0 && (
-                                <div className="text-xs text-text-muted">
-                                    {t('每次发送指令时自动创建检查点。', 'A checkpoint is created at every prompt.')}
-                                </div>
-                            )}
-                            {[...(session?.checkpoints ?? [])].reverse().map((cp) => (
-                                <div key={cp.messageUuid} className="rounded-lg bg-bg-muted px-2.5 py-2">
-                                    <div className="flex items-center gap-1.5">
-                                        {cp.verified && (
-                                            <span
-                                                className={`shrink-0 ${cp.verified.ok ? 'text-success' : 'text-error'}`}
-                                                title={cp.verified.output}
-                                            >
-                                                {cp.verified.ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                                            </span>
-                                        )}
-                                        <span
-                                            className="min-w-0 flex-1 truncate text-xs text-text-secondary"
-                                            title={cp.label}
+                                {/* #229: PR flow entry */}
+                                <div className="rounded-[10px] border border-border bg-bg p-3">
+                                    {session?.prUrl ? (
+                                        <a
+                                            href={session.prUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-success/10 px-3 py-1.5 text-xs font-medium text-success transition-colors hover:bg-success/20"
                                         >
-                                            {cp.label}
-                                        </span>
-                                    </div>
-                                    <div className="mt-1.5 flex gap-1.5">
+                                            <GitPullRequest size={13} />
+                                            {t('查看 PR', 'View PR')}
+                                        </a>
+                                    ) : (
                                         <button
                                             type="button"
-                                            onClick={() => void verifyCheckpoint(cp.messageUuid)}
-                                            disabled={cpBusy !== null || running}
-                                            className="rounded-lg bg-bg px-2 py-1 text-[11px] text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40"
+                                            onClick={openPrDialog}
+                                            disabled={running || shownChanges.length === 0}
+                                            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20 disabled:opacity-40"
                                         >
-                                            {cpBusy === cp.messageUuid
-                                                ? t('验证中…', 'Verifying…')
-                                                : t('验证', 'Verify')}
+                                            <GitPullRequest size={13} />
+                                            {t('创建 PR', 'Create PR')}
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => void rollbackCheckpoint(cp.messageUuid)}
-                                            disabled={cpBusy !== null || running}
-                                            className="flex items-center gap-1 rounded-lg bg-bg px-2 py-1 text-[11px] text-text-secondary transition-colors hover:text-error disabled:opacity-40"
-                                        >
-                                            <RotateCcw size={11} />
-                                            {t('回滚', 'Rollback')}
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
-                        <h2 className="flex items-center gap-2 text-sm font-medium">
-                            <ShieldCheck size={15} className="text-brand" />
-                            {t('权限', 'Permissions')}
-                        </h2>
-                        <div className="mt-3 flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    void updatePermissions(
-                                        'allowlist',
-                                        permissions?.allowedTools ?? ['Read', 'Glob', 'Grep']
-                                    )
-                                }
-                                className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
-                                    permissions?.mode === 'allowlist'
-                                        ? 'bg-brand/15 text-brand'
-                                        : 'bg-bg-muted text-text-secondary'
-                                }`}
-                            >
-                                {t('允许列表', 'Allowlist')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => void updatePermissions('ask', permissions?.allowedTools ?? [])}
-                                className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
-                                    permissions?.mode === 'ask'
-                                        ? 'bg-brand/15 text-brand'
-                                        : 'bg-bg-muted text-text-secondary'
-                                }`}
-                            >
-                                {t('每次确认', 'Ask every time')}
-                            </button>
-                        </div>
-                        {/* #237: permission-tier hint — what the current tier lets the kernel do. */}
-                        <p className="mt-2 text-xs leading-relaxed text-text-muted">
-                            {permissions?.mode === 'ask'
-                                ? t(
-                                      '当前层级：每次确认 — 只读工具直接放行，写操作被拒绝并在会话中提示。',
-                                      'Current tier: ask — read-only tools run, writes are denied and surfaced in-session.'
-                                  )
-                                : permissions?.allowedTools.every((x) => ['Read', 'Glob', 'Grep'].includes(x))
-                                  ? t(
-                                        '当前层级：只读 — 会话无法修改文件；勾选 Edit / Write / Bash 授予写入。',
-                                        'Current tier: read-only — the session cannot modify files; check Edit / Write / Bash to grant writes.'
-                                    )
-                                  : t(
-                                        '当前层级：允许列表 — 勾选的工具可执行，其余一律拒绝。',
-                                        'Current tier: allowlist — checked tools run, everything else is denied.'
                                     )}
-                        </p>
-                        <div className="mt-3 space-y-1">
-                            {TOOL_CHOICES.map((tool) => {
-                                const active = permissions?.allowedTools.includes(tool) ?? false;
-                                return (
-                                    <button
-                                        key={tool}
-                                        type="button"
-                                        onClick={() => void toggleTool(tool)}
-                                        className={`flex w-full items-center gap-2 rounded-lgpx-2.5 py-1.5 text-xs transition-colors ${
-                                            active ? 'bg-success/10 text-success' : 'text-text-muted hover:bg-bg-muted'
-                                        }`}
-                                    >
-                                        <span
-                                            className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-success' : 'bg-border'}`}
-                                        />
-                                        {tool}
-                                    </button>
-                                );
-                            })}
+                                </div>
+
+                                {/* #229: checkpoints (prompt snapshots) with verify/rollback */}
+                                <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
+                                    <h2 className="flex items-center gap-2 text-sm font-medium">
+                                        <History size={15} className="text-brand" />
+                                        {t('检查点', 'Checkpoints')}
+                                        <span className="rounded-lg bg-bg-muted px-2 py-0.5 text-xs text-text-muted">
+                                            {session?.checkpoints?.length ?? 0}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => void exportTranscript()}
+                                            disabled={exporting || !session?.kernelSessionId}
+                                            title={t('导出会话记录 (Markdown)', 'Export session transcript (Markdown)')}
+                                            className="ml-auto rounded-lg p-1 opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
+                                        >
+                                            <FileDown size={15} />
+                                        </button>
+                                    </h2>
+                                    <div className="mt-3 space-y-2">
+                                        {(session?.checkpoints ?? []).length === 0 && (
+                                            <div className="text-xs text-text-muted">
+                                                {t(
+                                                    '每次发送指令时自动创建检查点。',
+                                                    'A checkpoint is created at every prompt.'
+                                                )}
+                                            </div>
+                                        )}
+                                        {[...(session?.checkpoints ?? [])].reverse().map((cp) => (
+                                            <div key={cp.messageUuid} className="rounded-lg bg-bg-muted px-2.5 py-2">
+                                                <div className="flex items-center gap-1.5">
+                                                    {cp.verified && (
+                                                        <span
+                                                            className={`shrink-0 ${cp.verified.ok ? 'text-success' : 'text-error'}`}
+                                                            title={cp.verified.output}
+                                                        >
+                                                            {cp.verified.ok ? (
+                                                                <CheckCircle2 size={12} />
+                                                            ) : (
+                                                                <XCircle size={12} />
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    <span
+                                                        className="min-w-0 flex-1 truncate text-xs text-text-secondary"
+                                                        title={cp.label}
+                                                    >
+                                                        {cp.label}
+                                                    </span>
+                                                </div>
+                                                <div className="mt-1.5 flex gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void verifyCheckpoint(cp.messageUuid)}
+                                                        disabled={cpBusy !== null || running}
+                                                        className="rounded-lg bg-bg px-2 py-1 text-[11px] text-text-secondary transition-colors hover:text-text-primary disabled:opacity-40"
+                                                    >
+                                                        {cpBusy === cp.messageUuid
+                                                            ? t('验证中…', 'Verifying…')
+                                                            : t('验证', 'Verify')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void rollbackCheckpoint(cp.messageUuid)}
+                                                        disabled={cpBusy !== null || running}
+                                                        className="flex items-center gap-1 rounded-lg bg-bg px-2 py-1 text-[11px] text-text-secondary transition-colors hover:text-error disabled:opacity-40"
+                                                    >
+                                                        <RotateCcw size={11} />
+                                                        {t('回滚', 'Rollback')}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="rounded-[10px] border border-border bg-bg-elevated p-4">
+                                    <h2 className="flex items-center gap-2 text-sm font-medium">
+                                        <ShieldCheck size={15} className="text-brand" />
+                                        {t('权限', 'Permissions')}
+                                    </h2>
+                                    <div className="mt-3 flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                void updatePermissions(
+                                                    'allowlist',
+                                                    permissions?.allowedTools ?? ['Read', 'Glob', 'Grep']
+                                                )
+                                            }
+                                            className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
+                                                permissions?.mode === 'allowlist'
+                                                    ? 'bg-brand/15 text-brand'
+                                                    : 'bg-bg-muted text-text-secondary'
+                                            }`}
+                                        >
+                                            {t('允许列表', 'Allowlist')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                void updatePermissions('ask', permissions?.allowedTools ?? [])
+                                            }
+                                            className={`flex-1 rounded-lgpx-3 py-1.5 text-xs transition-colors ${
+                                                permissions?.mode === 'ask'
+                                                    ? 'bg-brand/15 text-brand'
+                                                    : 'bg-bg-muted text-text-secondary'
+                                            }`}
+                                        >
+                                            {t('每次确认', 'Ask every time')}
+                                        </button>
+                                    </div>
+                                    {/* #237: permission-tier hint — what the current tier lets the kernel do. */}
+                                    <p className="mt-2 text-xs leading-relaxed text-text-muted">
+                                        {permissions?.mode === 'ask'
+                                            ? t(
+                                                  '当前层级：每次确认 — 只读工具直接放行，写操作被拒绝并在会话中提示。',
+                                                  'Current tier: ask — read-only tools run, writes are denied and surfaced in-session.'
+                                              )
+                                            : permissions?.allowedTools.every((x) =>
+                                                    ['Read', 'Glob', 'Grep'].includes(x)
+                                                )
+                                              ? t(
+                                                    '当前层级：只读 — 会话无法修改文件；勾选 Edit / Write / Bash 授予写入。',
+                                                    'Current tier: read-only — the session cannot modify files; check Edit / Write / Bash to grant writes.'
+                                                )
+                                              : t(
+                                                    '当前层级：允许列表 — 勾选的工具可执行，其余一律拒绝。',
+                                                    'Current tier: allowlist — checked tools run, everything else is denied.'
+                                                )}
+                                    </p>
+                                    <div className="mt-3 space-y-1">
+                                        {TOOL_CHOICES.map((tool) => {
+                                            const active = permissions?.allowedTools.includes(tool) ?? false;
+                                            return (
+                                                <button
+                                                    key={tool}
+                                                    type="button"
+                                                    onClick={() => void toggleTool(tool)}
+                                                    className={`flex w-full items-center gap-2 rounded-lgpx-2.5 py-1.5 text-xs transition-colors ${
+                                                        active
+                                                            ? 'bg-success/10 text-success'
+                                                            : 'text-text-muted hover:bg-bg-muted'
+                                                    }`}
+                                                >
+                                                    <span
+                                                        className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-success' : 'bg-border'}`}
+                                                    />
+                                                    {tool}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
+                                        {t(
+                                            '“每次确认”模式下仅允许只读工具；写操作会被内核拒绝并在会话中提示。',
+                                            '"Ask every time" allows read-only tools only; writes are denied by the kernel and surfaced in the session.'
+                                        )}
+                                    </p>
+                                </div>
+                            </SummaryPane>
                         </div>
-                        <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-                            {t(
-                                '“每次确认”模式下仅允许只读工具；写操作会被内核拒绝并在会话中提示。',
-                                '"Ask every time" allows read-only tools only; writes are denied by the kernel and surfaced in the session.'
-                            )}
-                        </p>
-                    </div>
-                </aside>
+                    </aside>
+                )}
+                {/* Spec §12 workspace tabs pane */}
+                {showTabs && (
+                    <aside className="min-h-0 lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)]">
+                        <div className="h-full overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
+                            <TabsPane
+                                tabs={tabs}
+                                activeTabId={activeTabId}
+                                changedFiles={shownChanges.map((f) => f.path)}
+                                onActivate={setActiveTabId}
+                                onClose={closeTab}
+                                onNewBlank={newBlankTab}
+                                onHide={toggleTabs}
+                                onOpenFile={(path) => void openFileTab(path)}
+                                onOpenComments={(path) => void openDiff(path)}
+                            />
+                        </div>
+                    </aside>
+                )}
             </div>
 
             {/* #229: diff viewer overlay */}
