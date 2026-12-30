@@ -11,6 +11,10 @@ const pkg = (await Bun.file(
 const args = process.argv.slice(2);
 const compile = args.includes("--compile");
 const dev = args.includes("--dev");
+// --node-bundle: emit a plain JS ESM bundle that runs under a system node
+// (used to package the CLI as a kernel.js rawfile for the HarmonyOS HAP,
+// where the kernel is booted in-process via fork + node::Start).
+const nodeBundle = args.includes("--node-bundle");
 
 // P1-30: fullExperimentalFeatures — regenerated from the 90 unique feature('X')
 // call sites in src/. `--feature-set=dev-full` now flips ALL flags the bundle
@@ -177,13 +181,15 @@ const features = [...featureSet];
 
 const targetSuffix =
 	compileTarget !== "bun" ? `-${compileTarget.replace(/^bun-/, "")}` : "";
-const outfile = compile
-	? dev
-		? `./dist/fusion-code-dev${targetSuffix}`
-		: `./dist/fusion-code${targetSuffix}`
-	: dev
-		? "./fusion-code-dev"
-		: "./fusion-code";
+const outfile = nodeBundle
+	? "./dist/kernel-bundle.mjs"
+	: compile
+		? dev
+			? `./dist/fusion-code-dev${targetSuffix}`
+			: `./dist/fusion-code${targetSuffix}`
+		: dev
+			? "./fusion-code-dev"
+			: "./fusion-code";
 const buildTime = new Date().toISOString();
 const version = dev ? getDevVersion(pkg.version) : pkg.version;
 
@@ -254,9 +260,15 @@ const cmd = [
 	"bun",
 	"build",
 	"./src/entrypoints/cli.tsx",
-	"--compile",
+];
+if (!nodeBundle) {
+	// --compile embeds the Bun runtime; the node-target kernel bundle is a
+	// plain .mjs meant to run under the in-process libnode on OHOS.
+	cmd.push("--compile");
+}
+cmd.push(
 	"--target",
-	compileTarget,
+	nodeBundle ? "node" : compileTarget,
 	"--format",
 	"esm",
 	"--outfile",
@@ -266,12 +278,12 @@ const cmd = [
 	"bundle",
 	"--conditions",
 	"bun",
-];
+);
 if (useBytecode) {
 	cmd.push("--bytecode");
 }
 
-if (compile && useSmol) {
+if (compile && useSmol && !nodeBundle) {
 	cmd.push("--smol");
 }
 
@@ -337,7 +349,7 @@ for (const file of playwrightFiles) {
 	}
 }
 
-if (existsSync(outfile) && !dev) {
+if (existsSync(outfile) && !dev && !nodeBundle) {
 	const buf = Buffer.from(await Bun.file(outfile).arrayBuffer());
 	let mutated = false;
 	for (const [from, to] of brandReplacements) {
