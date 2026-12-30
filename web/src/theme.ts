@@ -42,3 +42,14 @@ export function initTheme(): () => void {
 export function isEmbedded(): boolean {
     return typeof window !== 'undefined' && window.parent !== window;
 }
+
+// Settings page (§16): standalone-only theme switch. Embedded mode keeps the
+// host shell as the single writer — sdk.theme.subscribe overrides here anyway.
+export function setTheme(mode: ThemeMode): void {
+    applyTheme(mode);
+    try {
+        localStorage.setItem(STORAGE_KEY, mode);
+    } catch {
+        // storage unavailable — theme still applies for this session
+    }
+}

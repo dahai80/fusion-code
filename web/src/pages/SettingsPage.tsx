@@ -1,12 +1,26 @@
-import { Info, Save, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronRight, Info, Save, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PermissionMode, SessionPermissions } from '../../shared/types';
 import { API_BASE, api } from '../api';
+import { Segmented, Select, SettingsRow, Toggle } from '../components/settings/controls';
 import { useT } from '../i18n';
+import { isEmbedded, setTheme } from '../theme';
 
-// /settings — global default permissions for new sessions (editable) +
-// permission rule reference + environment template info. Per-session rules
-// still live in the session view right rail.
+// §14 settings shell: left directory (search + sections, 224×30 selected row)
+// + right content column. §18 controls only carry REAL data: language
+// (current session lang), theme (standalone switch), permission defaults
+// (existing API). Entries without a backend render disabled "coming soon" —
+// never faked.
+type SectionId = 'general' | 'appearance' | 'notifications' | 'permissions' | 'account';
+
+const SECTIONS: { id: SectionId; zh: string; en: string; group: string }[] = [
+    { id: 'account', zh: '账户', en: 'Account', group: 'account' },
+    { id: 'general', zh: '常规', en: 'General', group: 'app' },
+    { id: 'appearance', zh: '外观', en: 'Appearance', group: 'app' },
+    { id: 'notifications', zh: '通知', en: 'Notifications', group: 'app' },
+    { id: 'permissions', zh: '权限', en: 'Permissions', group: 'coding' },
+];
+
 const TOOL_DOCS: { name: string; zh: string; en: string; write: boolean }[] = [
     { name: 'Read', zh: '读取文件', en: 'Read files', write: false },
     { name: 'Glob', zh: '文件名匹配', en: 'Filename globbing', write: false },
@@ -16,13 +30,34 @@ const TOOL_DOCS: { name: string; zh: string; en: string; write: boolean }[] = [
     { name: 'Bash', zh: '执行命令', en: 'Run commands', write: true },
 ];
 
+const COMING_SOON_ROWS = {
+    general: [
+        { zh: '项目外聊天文件夹', en: 'Chat folder outside projects' },
+        { zh: '默认文件打开位置', en: 'Default file open location' },
+        { zh: '启动界面', en: 'Launch surface' },
+        { zh: '运行时防止系统休眠', en: 'Prevent system sleep while running' },
+    ],
+    notifications: [
+        { zh: '轮次完成通知', en: 'Turn-complete notifications' },
+        { zh: '权限通知', en: 'Permission notifications' },
+        { zh: '通知提示音', en: 'Notification sound' },
+    ],
+} as const;
+
 export function SettingsPage() {
     const t = useT();
+    const [section, setSection] = useState<SectionId>('general');
+    const [query, setQuery] = useState('');
     const [version, setVersion] = useState('');
     // Global default permissions applied to NEW sessions; existing sessions
     // keep their own rules.
     const [defaults, setDefaults] = useState<SessionPermissions | null>(null);
     const [saved, setSaved] = useState(false);
+    const [saveError, setSaveError] = useState(false);
+    const themeEditable = !isEmbedded();
+    const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() =>
+        typeof document !== 'undefined' && document.documentElement.classList.contains('light') ? 'light' : 'dark'
+    );
 
     useEffect(() => {
         void fetch(`${API_BASE}/health`)
@@ -45,166 +80,306 @@ export function SettingsPage() {
 
     const saveDefaults = async () => {
         if (!defaults) return;
+        setSaveError(false);
         try {
             const { permissions } = await api.setDefaultPermissions(defaults.mode, defaults.allowedTools);
             setDefaults(permissions);
             setSaved(true);
         } catch {
             setSaved(false);
+            setSaveError(true);
         }
     };
 
-    return (
-        <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
-            <div>
-                <h1 className="text-xl font-semibold tracking-tight">{t('权限与环境', 'Permissions & Environment')}</h1>
-                <p className="mt-1 text-sm text-text-muted">
-                    {t(
-                        '会话级权限规则在会话视图右栏设置；此页说明规则语义与环境模板。',
-                        'Per-session rules live in the session view right rail; this page documents rule semantics and environment templates.'
-                    )}
-                </p>
-            </div>
+    const navRows = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return SECTIONS.filter((s) => !q || t(s.zh, s.en).toLowerCase().includes(q));
+    }, [query, t]);
 
-            <section className="space-y-2">
-                <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-                    {t('权限模式', 'Permission modes')}
-                </h2>
-                <div className="rounded-[10px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5">
-                    <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
-                        <ShieldCheck size={15} className="text-brand" />
-                        {t('权限语义', 'Rule semantics')}
+    const grouped: { group: string; rows: typeof SECTIONS }[] = [
+        { group: t('账户', 'Account'), rows: navRows.filter((s) => s.group === 'account') },
+        { group: t('应用', 'App'), rows: navRows.filter((s) => s.group === 'app') },
+        { group: t('编码', 'Coding'), rows: navRows.filter((s) => s.group === 'coding') },
+    ].filter((g) => g.rows.length > 0);
+
+    const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[1];
+
+    return (
+        <div className="mx-auto flex w-full max-w-5xl gap-6 p-6">
+            {/* §14 left directory: search persists above the list */}
+            <nav className="w-[224px] shrink-0 space-y-4">
+                <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t('搜索设置', 'Search settings')}
+                    aria-label={t('搜索设置', 'Search settings')}
+                    className="h-[30px] w-full rounded-lg border border-border bg-bg px-2.5 text-[13px] outline-none placeholder:text-text-muted/70 focus:border-brand"
+                />
+                {grouped.map((group) => (
+                    <div key={group.group}>
+                        <div className="px-2 pb-1 text-xs text-text-muted">{group.group}</div>
+                        {group.rows.map((s) => (
+                            <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => setSection(s.id)}
+                                aria-current={s.id === section}
+                                className={`flex h-[30px] w-full items-center justify-between rounded-lg px-2 text-left text-[13px] transition-colors ${
+                                    s.id === section
+                                        ? 'bg-bg-muted text-text-primary'
+                                        : 'text-text-secondary hover:bg-bg-muted/60'
+                                }`}
+                            >
+                                <span>{t(s.zh, s.en)}</span>
+                                <ChevronRight size={13} className="text-text-muted" />
+                            </button>
+                        ))}
                     </div>
-                    <div className="divide-y divide-border px-4 text-sm text-text-secondary">
-                        <div className="py-3">
-                            <div className="font-medium text-text-primary">
-                                {t('允许列表 (Allowlist)', 'Allowlist')}
-                            </div>
-                            <p className="mt-1 text-xs leading-relaxed">
-                                {t(
-                                    '仅勾选的工具可被会话调用，其余一律拒绝。默认：Read、Glob、Grep（只读）。',
-                                    'Only checked tools may be invoked; everything else is denied. Default: Read, Glob, Grep (read-only).'
+                ))}
+            </nav>
+
+            {/* §14 right content column */}
+            <div className="min-w-0 flex-1">
+                <h1 className="text-2xl font-semibold tracking-tight">{t(current.zh, current.en)}</h1>
+                <p className="mt-1 text-sm text-text-muted">
+                    {t('fusion-code 会话与权限偏好。', 'fusion-code session and permission preferences.')}
+                </p>
+
+                <div className="mt-5">
+                    {section === 'general' && (
+                        <div className="rounded-[10px] border border-border bg-bg-elevated px-4 shadow-sm shadow-zinc-900/5">
+                            <SettingsRow
+                                label={t('界面语言', 'Interface language')}
+                                description={t(
+                                    '语言由桌面宿主切换；独立网页模式跟随浏览器。',
+                                    'Language follows the desktop host; standalone web follows the browser.'
                                 )}
-                            </p>
-                        </div>
-                        <div className="py-3">
-                            <div className="font-medium text-text-primary">
-                                {t('每次确认 (Ask every time)', 'Ask every time')}
-                            </div>
-                            <p className="mt-1 text-xs leading-relaxed">
-                                {t(
-                                    '写操作默认拒绝，内核以错误形式在会话中提示，由你决定是否加入允许列表后重试。',
-                                    'Writes are denied by default; the kernel surfaces the denial in-session and you decide whether to grant and retry.'
-                                )}
-                            </p>
-                        </div>
-                    </div>
-                    {/* Global default for new sessions — editable. */}
-                    {defaults && (
-                        <div className="border-t border-border px-4 py-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                                {(['allowlist', 'ask'] as PermissionMode[]).map((mode) => (
-                                    <button
-                                        key={mode}
-                                        type="button"
-                                        onClick={() => {
-                                            setDefaults({ ...defaults, mode });
-                                            setSaved(false);
-                                        }}
-                                        className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
-                                            defaults.mode === mode
-                                                ? 'bg-brand/15 text-brand'
-                                                : 'bg-bg-muted text-text-secondary hover:text-text-primary'
-                                        }`}
-                                    >
-                                        {mode === 'allowlist'
-                                            ? t('新会话默认：允许列表', 'New sessions: allowlist')
-                                            : t('新会话默认：每次确认', 'New sessions: ask every time')}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="mt-3 divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-bg">
-                                {TOOL_DOCS.map((tool) => {
-                                    const on = defaults.allowedTools.includes(tool.name);
-                                    return (
-                                        <button
-                                            key={tool.name}
-                                            type="button"
-                                            onClick={() => toggleDefaultTool(tool.name)}
-                                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-bg-muted/60"
-                                        >
-                                            <span className="flex items-center gap-3">
-                                                <span className="font-mono text-text-primary">{tool.name}</span>
-                                                <span className="text-text-muted">{t(tool.zh, tool.en)}</span>
-                                            </span>
-                                            <span
-                                                className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
-                                                    on ? 'bg-brand' : 'bg-bg-muted'
-                                                }`}
-                                            >
-                                                <span
-                                                    className={`h-4 w-4 rounded-full bg-bg-elevated shadow-sm transition-transform ${
-                                                        on ? 'translate-x-4' : 'translate-x-0'
-                                                    }`}
-                                                />
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <div className="mt-3 flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => void saveDefaults()}
-                                    className="flex items-center gap-1.5 rounded-md bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20"
-                                >
-                                    <Save size={12} />
-                                    {t('保存默认权限', 'Save defaults')}
-                                </button>
-                                {saved && <span className="text-xs text-success">{t('已保存', 'Saved')}</span>}
-                            </div>
-                        </div>
-                    )}
-                    <div className="border-t border-border px-4 py-3">
-                        <div className="divide-y divide-border">
-                            {TOOL_DOCS.map((tool) => (
-                                <div key={tool.name} className="flex items-center justify-between py-2 text-xs">
-                                    <span className="font-mono text-text-primary">{tool.name}</span>
-                                    <span className="flex items-center gap-2 text-text-muted">
-                                        <span>{t(tool.zh, tool.en)}</span>
-                                        <span
-                                            className={`rounded-md px-1.5 py-0.5 ${
-                                                tool.write ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success'
-                                            }`}
-                                        >
-                                            {tool.write ? t('写', 'write') : t('读', 'read')}
-                                        </span>
-                                    </span>
-                                </div>
+                                control={
+                                    <Select
+                                        label={t('界面语言', 'Interface language')}
+                                        value={
+                                            typeof document !== 'undefined' && document.documentElement.lang === 'en'
+                                                ? 'en'
+                                                : 'zh'
+                                        }
+                                        options={[
+                                            { value: 'zh', label: '中文' },
+                                            { value: 'en', label: 'English' },
+                                        ]}
+                                        onChange={() => undefined}
+                                        disabled
+                                    />
+                                }
+                            />
+                            {COMING_SOON_ROWS.general.map((row) => (
+                                <SettingsRow
+                                    key={row.en}
+                                    label={t(row.zh, row.en)}
+                                    control={
+                                        <Toggle
+                                            checked={false}
+                                            onChange={() => undefined}
+                                            disabled
+                                            label={t('即将支持', 'Coming soon')}
+                                        />
+                                    }
+                                />
                             ))}
                         </div>
-                    </div>
-                </div>
-            </section>
+                    )}
 
-            <section className="space-y-2">
-                <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-                    {t('环境模板', 'Environment templates')}
-                </h2>
-                <div className="rounded-[10px] border border-border bg-bg-elevated p-4 shadow-sm shadow-zinc-900/5">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                        <Info size={15} className="text-brand" />
-                        {t('会话运行环境', 'Session runtime')}
-                    </div>
-                    <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-                        {t(
-                            '会话在仓库工作树内运行。环境模板 v2：在仓库页为每个仓库配置 setup 命令（如 bun install / pip install -e .），点击"运行 setup"即在仓库工作树内执行并记录结果。',
-                            'Sessions run in the repo worktree. Environment templates v2: configure a per-repo setup command (e.g. bun install / pip install -e .) on the Repos page and run it on demand in the repo worktree — the result is recorded.'
-                        )}
-                    </p>
-                    {version && <p className="mt-3 text-xs tabular-nums text-text-muted">fusion-code-web v{version}</p>}
+                    {section === 'appearance' && (
+                        <div className="rounded-[10px] border border-border bg-bg-elevated px-4 shadow-sm shadow-zinc-900/5">
+                            <SettingsRow
+                                label={t('主题', 'Theme')}
+                                description={
+                                    themeEditable
+                                        ? t('独立网页模式下即时生效。', 'Applies immediately in standalone web mode.')
+                                        : t('由桌面宿主控制。', 'Controlled by the desktop host.')
+                                }
+                                control={
+                                    <Segmented
+                                        label={t('主题', 'Theme')}
+                                        value={themeMode}
+                                        options={[
+                                            { value: 'dark', label: t('深色', 'Dark') },
+                                            { value: 'light', label: t('浅色', 'Light') },
+                                        ]}
+                                        onChange={(next) => {
+                                            if (!themeEditable) return;
+                                            const mode = next === 'light' ? 'light' : 'dark';
+                                            setThemeMode(mode);
+                                            setTheme(mode);
+                                        }}
+                                    />
+                                }
+                            />
+                        </div>
+                    )}
+
+                    {section === 'notifications' && (
+                        <div className="rounded-[10px] border border-border bg-bg-elevated px-4 shadow-sm shadow-zinc-900/5">
+                            {COMING_SOON_ROWS.notifications.map((row) => (
+                                <SettingsRow
+                                    key={row.en}
+                                    label={t(row.zh, row.en)}
+                                    control={
+                                        <Toggle
+                                            checked={false}
+                                            onChange={() => undefined}
+                                            disabled
+                                            label={t('即将支持', 'Coming soon')}
+                                        />
+                                    }
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {section === 'permissions' && (
+                        <div className="space-y-4">
+                            <div className="rounded-[10px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5">
+                                <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
+                                    <ShieldCheck size={15} className="text-brand" />
+                                    {t('新会话默认权限', 'New-session defaults')}
+                                </div>
+                                {defaults ? (
+                                    <div className="px-4 py-2">
+                                        <SettingsRow
+                                            label={t('权限模式', 'Permission mode')}
+                                            description={t(
+                                                '允许列表仅放行勾选工具；每次确认则写操作默认拒绝。',
+                                                'Allowlist permits only checked tools; ask-every-time denies writes by default.'
+                                            )}
+                                            saving={false}
+                                            error={
+                                                saveError ? t('保存失败，请重试', 'Save failed, try again') : undefined
+                                            }
+                                            control={
+                                                <Segmented
+                                                    label={t('权限模式', 'Permission mode')}
+                                                    value={defaults.mode}
+                                                    options={[
+                                                        { value: 'allowlist', label: t('允许列表', 'Allowlist') },
+                                                        { value: 'ask', label: t('每次确认', 'Ask every time') },
+                                                    ]}
+                                                    onChange={(next) => {
+                                                        setDefaults({ ...defaults, mode: next as PermissionMode });
+                                                        setSaved(false);
+                                                    }}
+                                                />
+                                            }
+                                        />
+                                        <div className="divide-y divide-border rounded-[10px] border border-border bg-bg">
+                                            {TOOL_DOCS.map((tool) => (
+                                                <div key={tool.name} className="flex items-center justify-between px-3">
+                                                    <span className="flex items-center gap-3 py-2 text-xs">
+                                                        <span className="font-mono text-text-primary">{tool.name}</span>
+                                                        <span className="text-text-muted">{t(tool.zh, tool.en)}</span>
+                                                        <span
+                                                            className={`rounded-md px-1.5 py-0.5 ${
+                                                                tool.write
+                                                                    ? 'bg-warning/15 text-warning'
+                                                                    : 'bg-success/15 text-success'
+                                                            }`}
+                                                        >
+                                                            {tool.write ? t('写', 'write') : t('读', 'read')}
+                                                        </span>
+                                                    </span>
+                                                    <Toggle
+                                                        checked={defaults.allowedTools.includes(tool.name)}
+                                                        onChange={() => toggleDefaultTool(tool.name)}
+                                                        label={tool.name}
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="flex items-center gap-2 py-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => void saveDefaults()}
+                                                className="flex items-center gap-1.5 rounded-md bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20"
+                                            >
+                                                <Save size={12} />
+                                                {t('保存默认权限', 'Save defaults')}
+                                            </button>
+                                            {saved && (
+                                                <span className="text-xs text-success">{t('已保存', 'Saved')}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="px-4 py-3 text-xs text-text-muted">{t('加载中…', 'Loading…')}</div>
+                                )}
+                            </div>
+                            <div className="rounded-[10px] border border-border bg-bg-elevated shadow-sm shadow-zinc-900/5">
+                                <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
+                                    <Info size={15} className="text-brand" />
+                                    {t('权限语义', 'Rule semantics')}
+                                </div>
+                                <div className="divide-y divide-border px-4 text-sm text-text-secondary">
+                                    <div className="py-3">
+                                        <div className="font-medium text-text-primary">
+                                            {t('允许列表 (Allowlist)', 'Allowlist')}
+                                        </div>
+                                        <p className="mt-1 text-xs leading-relaxed">
+                                            {t(
+                                                '仅勾选的工具可被会话调用，其余一律拒绝。默认：Read、Glob、Grep（只读）。',
+                                                'Only checked tools may be invoked; everything else is denied. Default: Read, Glob, Grep (read-only).'
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div className="py-3">
+                                        <div className="font-medium text-text-primary">
+                                            {t('每次确认 (Ask every time)', 'Ask every time')}
+                                        </div>
+                                        <p className="mt-1 text-xs leading-relaxed">
+                                            {t(
+                                                '写操作默认拒绝，内核以错误形式在会话中提示，由你决定是否加入允许列表后重试。',
+                                                'Writes are denied by default; the kernel surfaces the denial in-session and you decide whether to grant and retry.'
+                                            )}
+                                        </p>
+                                    </div>
+                                </div>
+                                {version && (
+                                    <div className="border-t border-border px-4 py-2 text-xs tabular-nums text-text-muted">
+                                        fusion-code-web v{version}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {section === 'account' && (
+                        <div className="rounded-[10px] border border-border bg-bg-elevated px-4 shadow-sm shadow-zinc-900/5">
+                            <SettingsRow
+                                label={t('使用情况和计费', 'Usage and billing')}
+                                description={t('查看用量统计的入口。', 'Entry point for usage statistics.')}
+                                control={
+                                    <a
+                                        href="#/usage"
+                                        className="rounded-md bg-bg-muted px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary"
+                                    >
+                                        {t('打开用量', 'Open usage')}
+                                    </a>
+                                }
+                            />
+                            <SettingsRow
+                                label={t('资料与安全', 'Profile and security')}
+                                description={t('由 fusion-identity 宿主管理。', 'Managed by the fusion-identity host.')}
+                                control={
+                                    <Toggle
+                                        checked={false}
+                                        onChange={() => undefined}
+                                        disabled
+                                        label={t('即将支持', 'Coming soon')}
+                                    />
+                                }
+                            />
+                        </div>
+                    )}
                 </div>
-            </section>
+            </div>
         </div>
     );
 }
