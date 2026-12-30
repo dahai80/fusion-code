@@ -175,7 +175,7 @@ describe('http + ws stack', () => {
 
         // Run-level token stats follow the result line (mock: 1200 in / 300 out / $0.01 / 3 turns).
         expect(events).toContain('run_stats');
-        expect(runStats).toEqual({ inputTokens: 1200, outputTokens: 300, costUsd: 0.01, turns: 3 });
+        expect(runStats as unknown).toEqual({ inputTokens: 1200, outputTokens: 300, costUsd: 0.01, turns: 3 });
 
         // Session detail now carries history + kernel link
         const detailRes = await fetch(`http://127.0.0.1:${PORT}/api/sessions/${session.id}`);
