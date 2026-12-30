@@ -127,6 +127,33 @@ describe("chunkToSdkPart", () => {
 		expect(st.stopReason).toBe("tool_use");
 	});
 
+	test("usage with cache fields -> message_delta with snake_case cache fields", () => {
+		const st: { stopReason?: string } = {};
+		const p = chunkToSdkPart(
+			{
+				type: "usage",
+				usage: {
+					inputTokens: 406,
+					outputTokens: 42,
+					cacheReadTokens: 29952,
+					cacheWriteTokens: 250,
+				},
+				stopReason: "end_turn",
+			},
+			st,
+		);
+		expect(p).toEqual({
+			type: "message_delta",
+			usage: {
+				input_tokens: 406,
+				output_tokens: 42,
+				cache_read_input_tokens: 29952,
+				cache_creation_input_tokens: 250,
+			},
+			delta: { stop_reason: "end_turn" },
+		});
+	});
+
 	test("finish -> message_stop", () => {
 		const p = chunkToSdkPart({ type: "finish", reason: "end_turn" }, {});
 		expect(p).toEqual({ type: "message_stop" });

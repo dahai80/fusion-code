@@ -282,6 +282,58 @@ describe("sseToChunk", () => {
 		expect(st.stopReason).toBe("end_turn");
 	});
 
+	test("message_delta preserves cache_read/cache_creation token fields", () => {
+		const st: SseState = {};
+		const c = sseToChunk(
+			"message_delta",
+			JSON.stringify({
+				usage: {
+					input_tokens: 406,
+					output_tokens: 42,
+					cache_read_input_tokens: 29952,
+					cache_creation_input_tokens: 0,
+				},
+				delta: { stop_reason: "end_turn" },
+			}),
+			st,
+		);
+		expect(c).toEqual({
+			type: "usage",
+			usage: {
+				inputTokens: 406,
+				outputTokens: 42,
+				cacheReadTokens: 29952,
+				cacheWriteTokens: 0,
+			},
+			stopReason: "end_turn",
+		});
+	});
+
+	test("message_start preserves cache token fields", () => {
+		const st: SseState = {};
+		const c = sseToChunk(
+			"message_start",
+			JSON.stringify({
+				message: {
+					usage: {
+						input_tokens: 5,
+						output_tokens: 1,
+						cache_read_input_tokens: 1000,
+						cache_creation_input_tokens: 250,
+					},
+				},
+			}),
+			st,
+		);
+		expect(c?.type).toBe("message-start");
+		expect(st.lastUsage).toEqual({
+			inputTokens: 5,
+			outputTokens: 1,
+			cacheReadTokens: 1000,
+			cacheWriteTokens: 250,
+		});
+	});
+
 	test("message_stop yields finish with recorded reason", () => {
 		const st: SseState = { stopReason: "tool_use" };
 		const c = sseToChunk("message_stop", "", st);
