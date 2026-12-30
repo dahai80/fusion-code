@@ -351,6 +351,9 @@ function getSessionSpecificGuidanceSection(
 		hasSkills
 			? `/<skill-name> (e.g., /commit) is shorthand for users to invoke a user-invocable skill. When executed, the skill gets expanded to a full prompt. Use the ${SKILL_TOOL_NAME} tool to execute them. IMPORTANT: Only use ${SKILL_TOOL_NAME} for skills listed in its user-invocable skills section - do not guess or use built-in CLI commands.`
 			: null,
+		hasSkills
+			? `Check for a relevant skill BEFORE you act — including before clarifying questions and codebase exploration. When any listed skill plausibly covers what you are about to do (debugging, implementing a fix, writing tests, reviewing code, verifying completion, planning multi-step work — even if you are only somewhat sure), invoke it via the ${SKILL_TOOL_NAME} tool first and follow its process. Process skills come before implementation: debugging and TDD skills govern how the work is done. If the skill turns out not to apply, stop using it and continue — but read it first. Do not silently substitute your own approach for an applicable skill.`
+			: null,
 		DISCOVER_SKILLS_TOOL_NAME !== null &&
 		hasSkills &&
 		enabledTools.has(DISCOVER_SKILLS_TOOL_NAME)
