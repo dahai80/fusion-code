@@ -117,6 +117,9 @@ export type ModelInfo = {
     defaultSource?: 'session' | 'module' | 'platform' | 'manifest' | 'env';
     privacyMode?: 'standard' | 'local_only';
     allowlist?: string[];
+    // Runnable model ids from the kernel endpoint (GET /v1/models). Absent
+    // when the endpoint is unreachable — composer falls back to free text.
+    candidates?: string[];
 };
 
 // Stream events relayed over the session WS. `kind` mirrors the kernel

@@ -180,6 +180,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     const [repo, setRepo] = useState<RepoRecord | null>(null);
     const [modelPick, setModelPick] = useState('');
     const [modelDefault, setModelDefault] = useState<string | undefined>(undefined);
+    const [modelCandidates, setModelCandidates] = useState<string[]>([]);
     const [setupBusy, setSetupBusy] = useState(false);
     const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -219,7 +220,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                 .then((r) => setRepo(r.repo))
                 .catch(() => {});
             api.modelInfo()
-                .then((m) => setModelDefault(m.defaultModel))
+                .then((m) => {
+                    setModelDefault(m.defaultModel);
+                    setModelCandidates(m.candidates ?? []);
+                })
                 .catch(() => {});
             setError('');
         } catch (err) {
@@ -574,8 +578,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                           : 'grid-cols-1'
                 }`}
             >
-                {/* Conversation column */}
-                <div className="relative space-y-3">
+                {/* Conversation column: feed scrolls centered at thread width,
+                    composer floats as a bottom dock (Codex full-layout shots +
+                    layout.css .thread/.dock geometry). */}
+                <div className="relative flex min-h-0 flex-col max-lg:space-y-3 lg:h-[calc(100vh-4rem)]">
                     {/* User-message tick rail (spec §10) */}
                     {userSeqs.length > 1 && (
                         <div className="pointer-events-none absolute inset-y-0 -left-1 z-10 flex flex-col items-center justify-center gap-2">
@@ -602,6 +608,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             ))}
                         </div>
                     )}
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                    <div className="mx-auto w-full max-w-[736px] space-y-3">
                     {/* #231: design handoff context card */}
                     {session?.designContext && (
                         <div className="rounded-[10px] border border-brand/25 bg-brand/10 p-4">
@@ -636,8 +644,13 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         </div>
                     )}
                     {steps.length === 0 && (
-                        <div className="rounded-[10px] border border-dashed border-border bg-bg-elevated p-6 text-center text-sm text-text-muted">
-                            {t('发送第一条指令开始任务。', 'Send the first instruction to start the task.')}
+                        <div className="flex flex-col items-center justify-center gap-4 py-28 text-center">
+                            <Terminal size={40} strokeWidth={1.5} className="text-text-muted/60" />
+                            <p className="max-w-[560px] text-2xl font-medium text-text-primary">
+                                {repo
+                                    ? t(`我们要在 ${repo.name} 中做些什么？`, `What should we do in ${repo.name}?`)
+                                    : t('我们要做些什么？', 'What should we do?')}
+                            </p>
                         </div>
                     )}
                     {steps.map((event) => {
@@ -770,7 +783,12 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         return null;
                     })}
                     <div ref={bottomRef} />
+                    </div>
+                    </div>
 
+                    {/* Bottom dock (Codex full layout): processing pill centered
+                        above the floating composer, both at thread width. */}
+                    <div className="shrink-0 px-2 pb-4">
                     {/* Codex-aligned processing pill (spec §06/§10): centered
                         above the composer, ∞ + 处理中 + mm:ss in tabular
                         numerals, 7px gap to the composer surface. */}
@@ -798,6 +816,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                     {/* Follow-up composer (mid-run instruction = next turn input).
                         FCS-1 five-zone anatomy: context chips / auto-grow input /
                         tool row (📎→＠ left, ⚙+⬆ right) / persistent hint row. */}
+                    <div className="mx-auto w-full max-w-[738px]">
                     <Composer
                         value={input}
                         onChange={setInput}
@@ -805,6 +824,11 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         onStop={() => void stop()}
                         running={running}
                         onOpenPalette={() => setPaletteOpen(true)}
+                        rightExtra={
+                            <span className="flex h-8 items-center px-1.5 text-xs text-text-muted">
+                                {modelPick.trim() || modelDefault || ''}
+                            </span>
+                        }
                         placeholder={t('输入消息，@ 引用，/ 命令', 'Type a message, @ to reference, / for commands')}
                         chips={
                             repo ? (
@@ -905,12 +929,32 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             <div className="space-y-3">
                                 <div>
                                     <div className="text-xs font-medium text-text-secondary">{t('模型', 'Model')}</div>
-                                    <input
-                                        value={modelPick}
-                                        onChange={(e) => setModelPick(e.target.value)}
-                                        placeholder={modelDefault ?? t('默认（策略链）', 'default (policy chain)')}
-                                        className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
-                                    />
+                                    {modelCandidates.length > 0 ? (
+                                        <select
+                                            value={modelPick}
+                                            onChange={(e) => setModelPick(e.target.value)}
+                                            aria-label={t('模型', 'Model')}
+                                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                                        >
+                                            <option value="">
+                                                {modelDefault
+                                                    ? t('默认：', 'Default: ') + modelDefault
+                                                    : t('默认（策略链）', 'default (policy chain)')}
+                                            </option>
+                                            {modelCandidates.map((id) => (
+                                                <option key={id} value={id}>
+                                                    {id}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <input
+                                            value={modelPick}
+                                            onChange={(e) => setModelPick(e.target.value)}
+                                            placeholder={modelDefault ?? t('默认（策略链）', 'default (policy chain)')}
+                                            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-sm outline-none focus:border-brand"
+                                        />
+                                    )}
                                 </div>
                                 <div>
                                     <div className="text-xs font-medium text-text-secondary">
@@ -943,6 +987,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                             </div>
                         }
                     />
+                    </div>
+                    </div>
                     {paletteOpen && (
                         <CommandPalette
                             commands={commands}
@@ -961,10 +1007,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                     <aside className="min-h-0 lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)]">
                         <div className="h-full overflow-hidden rounded-[10px] border border-border bg-bg-elevated">
                             <SummaryPane
-                                title={session?.title ?? sessionId}
                                 prUrl={session?.prUrl}
                                 changes={shownChanges}
                                 onOpenFile={(path) => void openFileTab(path)}
+                                onHide={toggleSummary}
                             >
                                 {/* #229: PR flow entry */}
                                 <div className="rounded-[10px] border border-border bg-bg p-3">

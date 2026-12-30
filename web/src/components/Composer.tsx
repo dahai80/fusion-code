@@ -21,6 +21,8 @@ export function Composer(props: {
     params?: ReactNode;
     /** Codex §08: left-group accessory (permission popover trigger). */
     leftExtra?: ReactNode;
+    /** Codex §06: inline model label on the tool row's right group. */
+    rightExtra?: ReactNode;
     placeholder: string;
     onOpenPalette?: () => void;
 }) {
@@ -111,6 +113,7 @@ export function Composer(props: {
                     <Paperclip size={15} />
                 </button>
                 <div className="flex-1" />
+                {props.rightExtra}
                 {props.params && (
                     <div className="relative">
                         <button

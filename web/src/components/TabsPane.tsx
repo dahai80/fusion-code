@@ -60,32 +60,10 @@ export function TabsPane({
     const [query, setQuery] = useState('');
     const active = tabs.find((tab) => tab.id === activeTabId) ?? null;
     const match = query.trim().toLowerCase();
-
-    const key_suggestions = (match: string, changedFiles: string[], onOpenFile: (path: string) => void) => {
-        if (!match) return null;
-        const hits = changedFiles.filter((f) => f.toLowerCase().includes(match)).slice(0, 8);
-        if (hits.length === 0) return null;
-        return (
-            <div className="mt-5 w-full max-w-[577px]">
-                {hits.map((path) => (
-                    <button
-                        key={path}
-                        type="button"
-                        onClick={() => onOpenFile(path)}
-                        className="flex h-[54px] w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-bg-muted"
-                    >
-                        <FileDiff size={15} className="shrink-0 text-text-muted" />
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[13px] text-text-primary">
-                                {path.split('/').pop()}
-                            </span>
-                            <span className="block truncate text-[11px] text-text-muted">{path}</span>
-                        </span>
-                    </button>
-                ))}
-            </div>
-        );
-    };
+    const filtered = (match
+        ? changedFiles.filter((f) => f.toLowerCase().includes(match))
+        : changedFiles
+    ).slice(0, 8);
 
     return (
         <div className="flex h-full flex-col">
@@ -117,7 +95,9 @@ export function TabsPane({
                                 type="button"
                                 aria-label={t('关闭标签', 'Close tab')}
                                 onClick={() => onClose(tab.id)}
-                                className="rounded p-0.5 opacity-0 transition-opacity hover:bg-bg-elevated group-hover:opacity-100"
+                                className={`rounded p-0.5 transition-opacity hover:bg-bg-elevated ${
+                                    tab.id === activeTabId ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                                }`}
                             >
                                 <X size={12} />
                             </button>
@@ -198,32 +178,59 @@ export function TabsPane({
                             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-text-muted/70"
                         />
                     </div>
-                    <div className="mt-5 grid w-full max-w-[577px] grid-cols-4 gap-[7px]">
-                        {TILE_KEYS.map((key) => {
-                            const Icon = STATUS_ICON[key];
-                            const enabled = key === 'file';
-                            return (
+                    {/* tabBody.jpg: 打开 group (tiles) then 推荐 file list */}
+                    <div className="mt-6 w-full max-w-[577px]">
+                        <div className="flex items-center justify-between pb-2">
+                            <span className="text-[13px] text-text-muted">{t('打开', 'Open')}</span>
+                            <span className="text-text-muted">···</span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-[7px]">
+                            {TILE_KEYS.map((key) => {
+                                const Icon = STATUS_ICON[key];
+                                const enabled = key === 'file';
+                                return (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        disabled={!enabled}
+                                        title={
+                                            enabled
+                                                ? t('浏览本会话的文件', 'Browse session files')
+                                                : t('即将支持', 'Coming soon')
+                                        }
+                                        onClick={() => enabled && onOpenFile(changedFiles[0] ?? '')}
+                                        className="flex h-[89px] flex-col justify-between rounded-xl bg-bg-muted p-3 text-left transition-colors enabled:hover:bg-bg-elevated disabled:opacity-45"
+                                    >
+                                        <Icon size={16} className="text-text-secondary" />
+                                        <span className="text-[13px] text-text-primary">
+                                            {t(TILE_LABELS[key][0], TILE_LABELS[key][1])}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    {filtered.length > 0 && (
+                        <div className="mt-6 w-full max-w-[577px]">
+                            <div className="pb-2 text-[13px] text-text-muted">{t('推荐', 'Suggested')}</div>
+                            {filtered.map((path) => (
                                 <button
-                                    key={key}
+                                    key={path}
                                     type="button"
-                                    disabled={!enabled}
-                                    title={
-                                        enabled
-                                            ? t('浏览本会话的文件', 'Browse session files')
-                                            : t('即将支持', 'Coming soon')
-                                    }
-                                    onClick={() => enabled && onOpenFile(changedFiles[0] ?? '')}
-                                    className="flex h-[89px] flex-col justify-between rounded-xl border border-border bg-bg-elevated p-3 text-left transition-colors enabled:hover:border-brand/50 disabled:opacity-45"
+                                    onClick={() => onOpenFile(path)}
+                                    className="flex h-[54px] w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-bg-muted"
                                 >
-                                    <Icon size={16} className="text-text-secondary" />
-                                    <span className="text-xs text-text-secondary">
-                                        {t(TILE_LABELS[key][0], TILE_LABELS[key][1])}
+                                    <FileDiff size={16} className="shrink-0 text-text-muted" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[14px] font-medium text-text-primary">
+                                            {path.split('/').pop()}
+                                        </span>
+                                        <span className="block truncate text-[12px] text-text-muted">{path}</span>
                                     </span>
                                 </button>
-                            );
-                        })}
-                    </div>
-                    {key_suggestions(match, changedFiles, onOpenFile)}
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

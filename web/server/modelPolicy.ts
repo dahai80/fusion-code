@@ -156,6 +156,45 @@ export async function resolveSessionModel(explicit?: string): Promise<ModelResol
     return { source: 'env' };
 }
 
+// Candidate model list for the composer picker: GET <FUSION_BASE_URL>/v1/models
+// with the kernel credential (FUSION_AUTH_TOKEN or FUSION_CLIENT_KEY). This is
+// the endpoint the kernel actually talks to, so its list is the authoritative
+// set of runnable models. Best-effort like the platform policy — any failure
+// returns [] and the composer falls back to the free-text override input.
+let candidatesCache: { at: number; ids: string[] } = { at: 0, ids: [] };
+
+export function __resetModelCandidatesCacheForTest(): void {
+    candidatesCache = { at: 0, ids: [] };
+}
+
+export async function fetchModelCandidates(): Promise<string[]> {
+    const base = process.env.FUSION_BASE_URL ?? '';
+    const key = process.env.FUSION_AUTH_TOKEN ?? process.env.FUSION_CLIENT_KEY ?? '';
+    if (!base || !key) return [];
+    if (Date.now() - candidatesCache.at < PLATFORM_CACHE_MS) return candidatesCache.ids;
+    try {
+        const res = await fetch(`${base.replace(/\/+$/, '')}/v1/models`, {
+            headers: { Authorization: `Bearer ${key}` },
+            signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+            logWarn(`model candidates: endpoint returned ${res.status} — empty list`);
+            return [];
+        }
+        const body = (await res.json()) as { data?: unknown };
+        const ids = Array.isArray(body.data)
+            ? body.data
+                  .map((m) => (m && typeof m === 'object' && 'id' in m ? String((m as { id: unknown }).id) : ''))
+                  .filter(Boolean)
+            : [];
+        candidatesCache = { at: Date.now(), ids };
+        return ids;
+    } catch (err) {
+        logWarn(`model candidates: fetch failed — ${err}`);
+        return [];
+    }
+}
+
 // Shape for GET /api/models — the composer reads this to show the effective
 // default, the privacy constraint, and the overridable candidates.
 export async function modelInfo(): Promise<{
@@ -165,11 +204,13 @@ export async function modelInfo(): Promise<{
     defaultSource?: ModelSource;
     privacyMode?: 'standard' | 'local_only';
     allowlist?: string[];
+    candidates?: string[];
 }> {
     const env = envPolicy();
     const platform = (await fetchPlatformPolicy()) ?? undefined;
     const manifest = readManifestModel();
     const resolution = await resolveSessionModel();
+    const candidates = await fetchModelCandidates();
     return {
         modelCapable: manifest.modelCapable,
         suggestedModel: manifest.suggestedModel,
@@ -177,5 +218,6 @@ export async function modelInfo(): Promise<{
         defaultSource: resolution.source,
         privacyMode: env.privacyMode ?? platform?.privacyMode,
         allowlist: env.allowlist ?? platform?.allowlist,
+        candidates: candidates.length > 0 ? candidates : undefined,
     };
 }

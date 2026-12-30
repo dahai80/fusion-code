@@ -1,8 +1,9 @@
-import { ChevronRight, Info, Save, ShieldCheck } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Bell, ChevronRight, Info, Palette, Save, ShieldCheck, SlidersHorizontal, User } from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { PermissionMode, SessionPermissions } from '../../shared/types';
 import { API_BASE, api } from '../api';
 import { Segmented, Select, SettingsRow, Toggle } from '../components/settings/controls';
+import { navigate } from '../App';
 import { useT } from '../i18n';
 import { isEmbedded, setTheme } from '../theme';
 
@@ -29,6 +30,15 @@ const TOOL_DOCS: { name: string; zh: string; en: string; write: boolean }[] = [
     { name: 'Write', zh: '写入文件', en: 'Write files', write: true },
     { name: 'Bash', zh: '执行命令', en: 'Run commands', write: true },
 ];
+
+// setNav2.jpg: every directory row carries an icon.
+const SECTION_ICONS: Record<SectionId, ReactNode> = {
+    account: <User size={14} className="shrink-0 text-text-muted" />,
+    general: <SlidersHorizontal size={14} className="shrink-0 text-text-muted" />,
+    appearance: <Palette size={14} className="shrink-0 text-text-muted" />,
+    notifications: <Bell size={14} className="shrink-0 text-text-muted" />,
+    permissions: <ShieldCheck size={14} className="shrink-0 text-text-muted" />,
+};
 
 const COMING_SOON_ROWS = {
     general: [
@@ -106,8 +116,16 @@ export function SettingsPage() {
 
     return (
         <div className="mx-auto flex w-full max-w-5xl gap-6 p-6">
-            {/* §14 left directory: search persists above the list */}
+            {/* §14 left directory: back link + persistent search above the list */}
             <nav className="w-[224px] shrink-0 space-y-4">
+                <button
+                    type="button"
+                    onClick={() => navigate('#/sessions')}
+                    className="flex h-[30px] items-center gap-2 rounded-lg px-2 text-[13px] text-text-secondary transition-colors hover:bg-bg-muted hover:text-text-primary"
+                >
+                    <ArrowLeft size={14} />
+                    {t('返回应用', 'Back to app')}
+                </button>
                 <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -130,7 +148,10 @@ export function SettingsPage() {
                                         : 'text-text-secondary hover:bg-bg-muted/60'
                                 }`}
                             >
-                                <span>{t(s.zh, s.en)}</span>
+                                <span className="flex min-w-0 items-center gap-2">
+                                    {SECTION_ICONS[s.id]}
+                                    <span className="truncate">{t(s.zh, s.en)}</span>
+                                </span>
                                 <ChevronRight size={13} className="text-text-muted" />
                             </button>
                         ))}
