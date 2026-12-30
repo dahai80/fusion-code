@@ -53,6 +53,12 @@ gh issue comment <ISSUE_NUM> --repo dahai80/fusion-code --body "Implementation c
 - If a true fix is blocked (upstream repo, missing backend field, owner decision), file the issue/PR that tracks the root fix and state explicitly that the symptom is still present — never present the bypass as resolved.
 - Manual runtime interventions (killing stray processes, hand-editing generated output, restarting to clear state) may stop the bleeding but do not close the task; the code fix that makes the intervention unnecessary is still required.
 
+### Evidence first
+- Every claim needs evidence: run the command, read the output, cite the line. "It should work" is not verification; a test that passes for the wrong reason is worse than none.
+- Any new feature that affects the architecture gets a PoC before it lands: a minimal throwaway spike proving the approach works against the real system (real engine, real repo, real data — not mocks alone). Keep the PoC or its findings, then build the real thing on proven ground.
+- No doubt gets skipped over. When something looks off — a number that should not be zero, a log line that should not exist, a path that should not be hit — chase it to the bottom before moving on. "Unrelated" is a conclusion you earn with evidence, not a default.
+- Report honestly: state what was verified and how, what was skipped, and what remains uncertain. Never present an unverified step as done.
+
 ### Port rules
 - Single source of truth: `/Users/dahai/fusion/architecture/port-registry.yaml`. **Register BEFORE binding.** Never pick a port already claimed by another service.
 - Allocation ranges: `11400-11499` fusion-* services; `11500-11599` business/* apps; `11600-11699` throwaway demos/experiments (release when done, never long-running). `8000-9999` legacy entries, see registry.
