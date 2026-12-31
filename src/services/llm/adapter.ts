@@ -16,6 +16,7 @@
 
 import { type PostMessagesOptions, postMessages } from "./httpClient.js";
 import { parseSseStream } from "./sseStream.js";
+import { debugHeapSnapshotAtApiRequest } from "../../utils/turnGC.js";
 import type {
 	FinishReason,
 	GenerateOptions,
@@ -331,6 +332,7 @@ export class AnthropicWireAdapter implements LlmAdapter {
 	}
 
 	async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+		debugHeapSnapshotAtApiRequest();
 		const body = buildRequestBody(options);
 		const { response } = await postMessages({
 			...this.postOpts,

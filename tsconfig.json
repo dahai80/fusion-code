@@ -10,7 +10,8 @@
     "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "paths": {
-      "src/*": ["src/*"]
+      "src/*": ["src/*"],
+      "react/jsx-dev-runtime": ["src/vendor/jsx-dev-shim.ts"]
     },
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

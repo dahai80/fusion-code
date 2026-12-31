@@ -217,7 +217,12 @@ const externals = [
 const defines = {
 	"process.env.USER_TYPE": JSON.stringify("external"),
 	"process.env.FUSION_CODE_FORCE_FULL_LOGO": JSON.stringify("true"),
-	...(dev ? { "process.env.NODE_ENV": JSON.stringify("development") } : {}),
+	// NODE_ENV must be defined for BOTH modes: without a production define the
+	// bundler keeps react.development.js, and every JSX element then allocates
+	// a _debugStack Error + _debugTask + _store + _debugInfo that the ink tree
+	// retains — measured ~2-3MB/turn live-heap growth in interactive sessions
+	// (~500MB/h fleet-wide). Release builds previously ran React in dev mode.
+	"process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
 	...(dev
 		? {
 				"process.env.FUSION_CODE_EXPERIMENTAL_BUILD": JSON.stringify("true"),
@@ -304,6 +309,15 @@ const proc = Bun.spawnSync({
 	cwd: process.cwd(),
 	stdout: "inherit",
 	stderr: "inherit",
+	env: {
+		...process.env,
+		// Bun's JSX transform picks jsxDEV vs jsx from the build process's own
+		// NODE_ENV (--define cannot change the transform). A dev-NODE_ENV build
+		// emits jsxDEV(type, props, key, isStaticChildren, source, self) calls,
+		// which crash against the production runtime when NODE_ENV is later
+		// defined as production for the bundle. Keep both in lockstep.
+		NODE_ENV: dev ? "development" : "production",
+	},
 });
 
 if (proc.exitCode !== 0) {

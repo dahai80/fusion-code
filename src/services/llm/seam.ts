@@ -31,6 +31,7 @@ import {
 	efficiencySettle,
 } from "../efficiency/seamHooks.js";
 import { type SseState, sseToChunk } from "./adapter.js";
+import { debugHeapSnapshotAtApiRequest } from "../../utils/turnGC.js";
 import { chunkStreamToSdkParts, type SdkPart } from "./chunkToPart.js";
 import { postMessages } from "./httpClient.js";
 import { parseSseStream } from "./sseStream.js";
@@ -122,6 +123,7 @@ export async function streamViaSeam(
 		);
 	}
 	const body = JSON.stringify({ ...params, stream: true });
+	debugHeapSnapshotAtApiRequest();
 	const { baseUrl, apiKey, firstParty, fetchFn } = resolveSeamEndpoint(model);
 
 	let response: Response;
