@@ -40,13 +40,9 @@ describe("debugProcessGuard", () => {
 	test("markSkillInvoked with the debug skill lifts the block", () => {
 		checkDebugTrigger("bun test", 1);
 		checkDebugTrigger("bun test", 1);
-		expect(
-			checkDebugTrigger("bun test", 1).shouldBlock,
-		).toBe(true);
+		expect(checkDebugTrigger("bun test", 1).shouldBlock).toBe(true);
 		markSkillInvoked("systematic-debugging");
-		expect(
-			checkDebugTrigger("bun test", 1).shouldBlock,
-		).toBe(false);
+		expect(checkDebugTrigger("bun test", 1).shouldBlock).toBe(false);
 	});
 
 	test("markSkillInvoked accepts namespaced and slash forms", () => {
@@ -80,23 +76,23 @@ describe("debugProcessGuard", () => {
 
 	test("whitespace differences count as the same command", () => {
 		checkDebugTrigger("bun  test auth", 1);
-		expect(
-			checkDebugTrigger("bun test auth", 1).reminder,
-		).toContain("failed 2 times");
+		expect(checkDebugTrigger("bun test auth", 1).reminder).toContain(
+			"failed 2 times",
+		);
 	});
 
 	test("distinct failing commands are tracked independently", () => {
 		checkDebugTrigger("bun test a", 1);
 		expect(checkDebugTrigger("bun test b", 1).reminder).toBeNull();
-		expect(
-			checkDebugTrigger("bun test a", 1).reminder,
-		).toContain("failed 2 times");
+		expect(checkDebugTrigger("bun test a", 1).reminder).toContain(
+			"failed 2 times",
+		);
 	});
 
 	test("nonzero exits of different codes still count as failures", () => {
 		checkDebugTrigger("make build", 2);
-		expect(
-			checkDebugTrigger("make build", 1).reminder,
-		).toContain("failed 2 times");
+		expect(checkDebugTrigger("make build", 1).reminder).toContain(
+			"failed 2 times",
+		);
 	});
 });

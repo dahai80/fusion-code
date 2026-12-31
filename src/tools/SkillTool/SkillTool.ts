@@ -16,7 +16,6 @@ import type {
 	ValidationResult,
 } from "src/Tool.js";
 import { buildTool, type ToolDef } from "src/Tool.js";
-import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import type { Command } from "src/types/command.js";
 import type {
 	AssistantMessage,
@@ -25,6 +24,7 @@ import type {
 	SystemMessage,
 	UserMessage,
 } from "src/types/message.js";
+import type { ToolResultBlockParam } from "src/types/messages-protocol.js";
 import { logForDebugging } from "src/utils/debug.js";
 import type { PermissionDecision } from "src/utils/permissions/PermissionResult.js";
 import { getRuleByContentsForTool } from "src/utils/permissions/permissions.js";
@@ -58,9 +58,9 @@ import { createUserMessage, normalizeMessages } from "../../utils/messages.js";
 import type { ModelAlias } from "../../utils/model/aliases.js";
 import { resolveSkillModelOverride } from "../../utils/model/model.js";
 import { recordSkillUsage } from "../../utils/suggestions/skillUsageTracking.js";
-import { markSkillInvoked } from "../BashTool/debugProcessGuard.js";
 import { createAgentId } from "../../utils/uuid.js";
 import { runAgent } from "../AgentTool/runAgent.js";
+import { markSkillInvoked } from "../BashTool/debugProcessGuard.js";
 import {
 	getToolUseIDFromParentMessage,
 	tagMessagesWithToolUseID,
