@@ -58,10 +58,6 @@ import {
 } from "./services/executor/index.js";
 import type { MCPServerConnection } from "./services/mcp/index.js";
 import type { AppState } from "./state/AppState.js";
-import {
-	clearEditDiscipline,
-	reviewContractUnmet,
-} from "./utils/skillDiscipline.js";
 import { type Tools, type ToolUseContext, toolMatchesName } from "./Tool.js";
 import type { AgentDefinition } from "./tools/AgentTool/loadAgentsDir.js";
 import { SYNTHETIC_OUTPUT_TOOL_NAME } from "./tools/SyntheticOutputTool/SyntheticOutputTool.js";
@@ -102,6 +98,10 @@ import {
 	flushSessionStorage,
 	recordTranscript,
 } from "./utils/sessionStorage.js";
+import {
+	clearEditDiscipline,
+	completionContractFindings,
+} from "./utils/skillDiscipline.js";
 import { asSystemPrompt } from "./utils/systemPromptType.js";
 import { resolveThemeSetting } from "./utils/systemTheme.js";
 // P1.3: OTel GenAI trace chain (default-off, FUSION_CODE_OTEL_ENDPOINT)
@@ -261,6 +261,10 @@ export class QueryEngine {
 		prompt: string | ContentBlockParam[],
 		options?: { uuid?: string; isMeta?: boolean },
 	): AsyncGenerator<SDKMessage, void, unknown> {
+		// Per-run discipline state is scoped to this submission: clearing at
+		// the start (not at each exit path) keeps error exits — max turns,
+		// budget, abort — from leaking counters into the next run.
+		clearEditDiscipline();
 		const otelTurnSpan = startOtelSpan("fusion.turn", {
 			"fusion.turn.id": randomUUID(),
 			"session.id": getSessionId(),
@@ -740,8 +744,6 @@ export class QueryEngine {
 					}
 				}
 			}
-
-			clearEditDiscipline();
 
 			yield {
 				type: "result",
@@ -1458,13 +1460,11 @@ export class QueryEngine {
 			}
 		}
 
-		// Completion-contract advisory (rule 6): a non-trivial edit run that
-		// never invoked the code-review skill gets one explicit nudge riding
-		// on the final result.
-		if (reviewContractUnmet()) {
-			textResult = `${textResult}\n\n[completion-contract] This run edited 4+ files but never invoked the code-review skill. Before treating this task as done, invoke the code-review skill on the diff, fix every finding it reports, and re-run the affected checks.`;
+		// Completion-contract advisory (rules 3 and 6): unmet review/verify
+		// obligations ride on the final result as explicit nudges.
+		for (const finding of completionContractFindings()) {
+			textResult = `${textResult}\n\n${finding}`;
 		}
-		clearEditDiscipline();
 
 		// ar-plan PR #7 (S2.1): capture turn result uuid for turn_end shadow
 		const turnResultUuid = randomUUID();

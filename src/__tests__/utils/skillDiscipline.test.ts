@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
 	checkEditDiscipline,
 	clearEditDiscipline,
+	completionContractFindings,
 	noteCommand,
 	noteSkillInvokedForDiscipline,
-	reviewContractUnmet,
 } from "../../utils/skillDiscipline.js";
 
 describe("skillDiscipline", () => {
@@ -32,7 +32,7 @@ describe("skillDiscipline", () => {
 	});
 
 	test("a test-like Bash command suppresses the reminder", () => {
-		noteCommand("bun test src/__tests__/");
+		noteCommand("bun test src/__tests__/", 0);
 		for (let i = 0; i < 5; i++) {
 			expect(checkEditDiscipline("/repo/src/a.ts")).toBeNull();
 		}
@@ -70,17 +70,65 @@ describe("skillDiscipline", () => {
 		);
 	});
 
-	test("reviewContractUnmet: met after code-review skill, unmet after plain edits", () => {
-		for (let i = 0; i < 4; i++) checkEditDiscipline("/repo/src/a.ts");
-		expect(reviewContractUnmet()).toBe(true);
-		clearEditDiscipline();
-		for (let i = 0; i < 4; i++) checkEditDiscipline("/repo/src/a.ts");
-		noteSkillInvokedForDiscipline("/code-review");
-		expect(reviewContractUnmet()).toBe(false);
+	test("non-test commands never advance the failure ladder", () => {
+		for (let i = 0; i < 8; i++) {
+			expect(noteCommand("ls -la", 1)).toBeNull();
+		}
 	});
 
-	test("reviewContractUnmet: below threshold is not unmet", () => {
+	test("test-failure ladder: silent under 3, reminder at 3, block at 5", () => {
+		expect(noteCommand("bun test", 1)).toBeNull();
+		expect(noteCommand("bun test", 1)).toBeNull();
+		expect(noteCommand("bun test", 1)?.reminder).toContain(
+			"Test-discipline reminder",
+		);
+		expect(noteCommand("bun test", 1)?.shouldBlock).toBeUndefined();
+		const blocked = noteCommand("bun test", 1);
+		expect(blocked?.shouldBlock).toBe(true);
+		expect(blocked?.reminder).toContain("systematic-debugging");
+	});
+
+	test("a passing test resets the failure ladder", () => {
+		noteCommand("bun test", 1);
+		noteCommand("bun test", 1);
+		expect(noteCommand("bun test", 0)).toBeNull();
+		expect(noteCommand("bun test", 1)).toBeNull();
+	});
+
+	test("invoking a process skill lifts the failure ladder", () => {
+		noteCommand("bun test", 1);
+		noteCommand("bun test", 1);
+		noteCommand("bun test", 1);
+		noteSkillInvokedForDiscipline("superpowers:systematic-debugging");
+		expect(noteCommand("bun test", 1)).toBeNull();
+	});
+
+	test("findings: below threshold is always clean", () => {
 		checkEditDiscipline("/repo/src/a.ts");
-		expect(reviewContractUnmet()).toBe(false);
+		expect(completionContractFindings()).toEqual([]);
+	});
+
+	test("findings: 4+ plain edits report review and verify", () => {
+		for (let i = 0; i < 4; i++) checkEditDiscipline("/repo/src/a.ts");
+		const findings = completionContractFindings();
+		expect(findings).toHaveLength(2);
+		expect(findings[0]).toContain("code-review skill");
+		expect(findings[1]).toContain("verification skill");
+	});
+
+	test("findings: code-review skill clears the review finding only", () => {
+		for (let i = 0; i < 4; i++) checkEditDiscipline("/repo/src/a.ts");
+		noteSkillInvokedForDiscipline("/code-review");
+		const findings = completionContractFindings();
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toContain("verification skill");
+	});
+
+	test("findings: running tests clears the verify finding", () => {
+		for (let i = 0; i < 4; i++) checkEditDiscipline("/repo/src/a.ts");
+		noteCommand("bun test", 1);
+		const findings = completionContractFindings();
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toContain("code-review skill");
 	});
 });

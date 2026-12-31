@@ -710,6 +710,19 @@ Environment override: `FUSION_CODE_DELIVERY_GATE=off|tests|tests+autotest` takes
 
 ---
 
+## Completion Contract
+
+Deterministic, code-level enforcement of the problem-handling rules (tdd / verify / code-review) — model judgment triggers moved into code, mirroring the debug-process guard:
+
+- **Edit burst reminder** — after 4+ files are edited in one run with zero test signal (no test command run, no test file touched, no process skill invoked), the next edit's tool result carries a one-shot reminder to run tests and invoke the tdd/verify skills.
+- **Test-failure ladder** — a test command failing repeatedly without the systematic-debugging skill gets a root-cause reminder at the 3rd failure and is blocked at the 5th. Invoking the systematic-debugging skill (or a passing test) resets the ladder.
+- **Run-end completion contract** — when a run that edited 4+ files ends, unmet obligations ride on the final result as explicit advisories: missing independent code-review (rule 6) and missing test/verify evidence (rule 3).
+- **Verification agent** — the built-in verification subagent is always available; task/todo loop-exit nudges point to it when a 3+ item list closes with no verification step.
+
+All counters reset at run start, so error exits (max turns, budget, abort) never leak state into the next run.
+
+---
+
 ## Project Structure
 
 ```

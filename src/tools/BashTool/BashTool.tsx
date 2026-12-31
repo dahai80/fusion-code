@@ -63,6 +63,7 @@ import type { ExecResult } from "../../utils/ShellCommand.js";
 import { SandboxManager } from "../../utils/sandbox/sandbox-adapter.js";
 import { semanticBoolean } from "../../utils/semanticBoolean.js";
 import { semanticNumber } from "../../utils/semanticNumber.js";
+import { noteCommand } from "../../utils/skillDiscipline.js";
 import { EndTruncatingAccumulator } from "../../utils/stringUtils.js";
 import { getTaskOutputPath } from "../../utils/task/diskOutput.js";
 import { TaskOutput } from "../../utils/task/TaskOutput.js";
@@ -86,7 +87,6 @@ import {
 import { checkCommandLoop } from "./commandLoopGuard.js";
 import { interpretCommandResult } from "./commandSemantics.js";
 import { checkDebugTrigger } from "./debugProcessGuard.js";
-import { noteCommand } from "../../utils/skillDiscipline.js";
 import {
 	getDefaultTimeoutMs,
 	getMaxTimeoutMs,
@@ -1008,9 +1008,11 @@ export const BashTool = buildTool({
 			// failing commands leave via ShellError(failureStderr), so the
 			// reminder must ride on that path, not the stdout accumulator.
 			const debugTrigger = checkDebugTrigger(input.command, result.code);
-			noteCommand(input.command);
-			if (debugTrigger.shouldBlock) {
-				throw new Error(debugTrigger.reminder ?? "Blocked");
+			const testDiscipline = noteCommand(input.command, result.code);
+			if (debugTrigger.shouldBlock || testDiscipline?.shouldBlock) {
+				throw new Error(
+					debugTrigger.reminder ?? testDiscipline?.reminder ?? "Blocked",
+				);
 			}
 			const isInterrupt =
 				result.interrupted && abortController.signal.reason === "interrupt";
@@ -1070,9 +1072,10 @@ export const BashTool = buildTool({
 				);
 				throw new ShellError(
 					"",
-					debugTrigger.reminder
-						? `${debugTrigger.reminder}\n\n${failureStderr}`
-						: failureStderr,
+					[debugTrigger.reminder, testDiscipline?.reminder]
+						.filter(Boolean)
+						.map((r) => `${r}\n\n`)
+						.join("") + failureStderr,
 					result.code,
 					result.interrupted,
 				);
