@@ -818,8 +818,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                             <Gauge size={13} />
                                             <span className="tabular-nums">
                                                 {t(
-                                                    `${event.turns} 轮 · 输入 ${fmtTokens(event.inputTokens)} · 输出 ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · ${(event.durationMs / 1000).toFixed(0)}s`,
-                                                    `${event.turns} turns · in ${fmtTokens(event.inputTokens)} · out ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · ${(event.durationMs / 1000).toFixed(0)}s`
+                                                    `${event.turns} 轮 · 输入 ${fmtTokens(event.inputTokens)} · 输出 ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · skill ${event.skillCalls} 次 · ${(event.durationMs / 1000).toFixed(0)}s`,
+                                                    `${event.turns} turns · in ${fmtTokens(event.inputTokens)} · out ${fmtTokens(event.outputTokens)} · ${event.costUsd > 0 ? `$${event.costUsd.toFixed(4)}` : '—'} · ${event.skillCalls} skill calls · ${(event.durationMs / 1000).toFixed(0)}s`
                                                 )}
                                             </span>
                                         </div>

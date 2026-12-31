@@ -57,7 +57,7 @@ function persistEvent(sessionId: string, event: SessionEvent): void {
     }
 }
 
-type RunUsage = { inputTokens: number; outputTokens: number; costUsd: number; turns: number };
+type RunUsage = { inputTokens: number; outputTokens: number; costUsd: number; turns: number; skillCalls: number };
 
 type RunState = {
     proc: ReturnType<typeof Bun.spawn> | null;
@@ -83,7 +83,14 @@ export function runState(sessionId: string): RunState {
     let state = runs.get(key);
     if (!state) {
         const persisted = loadPersistedEvents(key);
-        state = { proc: null, buffer: persisted.buffer, subscribers: new Set(), seq: persisted.seq, startedAt: 0, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0 } };
+        state = {
+            proc: null,
+            buffer: persisted.buffer,
+            subscribers: new Set(),
+            seq: persisted.seq,
+            startedAt: 0,
+            usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0, skillCalls: 0 },
+        };
         runs.set(key, state);
     }
     return state;
@@ -446,7 +453,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
 
     const state = runState(sessionId);
     state.startedAt = Date.now();
-    state.usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0 };
+    state.usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0, skillCalls: 0 };
 
     const spawnAttempt = (() => {
         try {
@@ -516,7 +523,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
         const durationMs = Date.now() - startedAt;
         const runUsage = state.usage;
         log(
-            `run end: session=${sessionId} exit=${exitCode} duration=${durationMs}ms turns=${runUsage.turns} tokens_in=${runUsage.inputTokens} tokens_out=${runUsage.outputTokens} cost_usd=${runUsage.costUsd.toFixed(4)}`
+            `run end: session=${sessionId} exit=${exitCode} duration=${durationMs}ms turns=${runUsage.turns} tokens_in=${runUsage.inputTokens} tokens_out=${runUsage.outputTokens} cost_usd=${runUsage.costUsd.toFixed(4)} skill_calls=${runUsage.skillCalls}`
         );
         emit(sessionId, {
             kind: 'run_stats',
@@ -524,6 +531,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
             outputTokens: runUsage.outputTokens,
             costUsd: runUsage.costUsd,
             turns: runUsage.turns,
+            skillCalls: runUsage.skillCalls,
             durationMs,
         });
 
@@ -585,9 +593,13 @@ function handleKernelLine(sessionId: string, line: string): void {
                 emit(sessionId, { kind: 'assistant_text', text: block.text.slice(0, 4000) });
             }
             if (block.type === 'tool_use') {
+                const toolName = String(block.name ?? 'tool');
+                if (toolName === 'Skill' || toolName === 'DiscoverSkills') {
+                    runState(sessionId).usage.skillCalls += 1;
+                }
                 emit(sessionId, {
                     kind: 'tool_use',
-                    toolName: String(block.name ?? 'tool'),
+                    toolName,
                     input: toolDisplay(block.input as Record<string, unknown> | undefined),
                 });
             }
@@ -644,6 +656,7 @@ function handleKernelLine(sessionId: string, line: string): void {
             outputTokens: Number(usage?.output_tokens) || 0,
             costUsd: Number(msg.total_cost_usd) || 0,
             turns: Number(msg.num_turns) || 0,
+            skillCalls: runState(sessionId).usage.skillCalls,
         };
         addTurnUsage(sessionId, {
             at: Date.now(),

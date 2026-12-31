@@ -352,7 +352,13 @@ function getSessionSpecificGuidanceSection(
 			? `/<skill-name> (e.g., /commit) is shorthand for users to invoke a user-invocable skill. When executed, the skill gets expanded to a full prompt. Use the ${SKILL_TOOL_NAME} tool to execute them. IMPORTANT: Only use ${SKILL_TOOL_NAME} for skills listed in its user-invocable skills section - do not guess or use built-in CLI commands.`
 			: null,
 		hasSkills
-			? `Check for a relevant skill BEFORE you act — including before clarifying questions and codebase exploration. When any listed skill plausibly covers what you are about to do (debugging, implementing a fix, writing tests, reviewing code, verifying completion, planning multi-step work — even if you are only somewhat sure), invoke it via the ${SKILL_TOOL_NAME} tool first and follow its process. Process skills come before implementation: debugging and TDD skills govern how the work is done. If the skill turns out not to apply, stop using it and continue — but read it first. Do not silently substitute your own approach for an applicable skill.`
+			? `Problem-handling rules (mandatory, deterministic triggers — invoke the skill via the ${SKILL_TOOL_NAME} tool BEFORE acting, no judgment call):
+1. Any bug, test failure, or unexpected behavior: invoke systematic-debugging first. Reproduce, isolate, fix at the root, verify. A fix that only silences the symptom is not done.
+2. Implementing a fix or a new feature: invoke tdd first — failing test before implementation code, minimal code to pass.
+3. Before reporting any task complete: invoke verify — run the actual checks and attach the output as evidence. "It should work" is not verification.
+4. Multi-step or architecture-touching work (3+ files, API/schema changes, new dependencies): invoke writing-plans first, then execute the plan step by step.
+5. After 3 failed fix attempts on the same problem: stop. Question the approach, not the symptom. Report what was tried with evidence and ask.
+Skills govern HOW the work is done, not whether it is done — never silently substitute your own approach for an applicable skill.`
 			: null,
 		DISCOVER_SKILLS_TOOL_NAME !== null &&
 		hasSkills &&
