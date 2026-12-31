@@ -61,12 +61,9 @@ export function getBuiltInAgents(): AgentDefinition[] {
 		agents.push(FUSION_CODE_GUIDE_AGENT);
 	}
 
-	if (
-		feature("VERIFICATION_AGENT") &&
-		getFeatureValue_CACHED_MAY_BE_STALE("fusion_hive_evidence", false)
-	) {
-		agents.push(VERIFICATION_AGENT);
-	}
+	// Un-gated: independent adversarial verification is part of the default
+	// completion contract, not an ant-only A/B.
+	agents.push(VERIFICATION_AGENT);
 
 	return agents;
 }

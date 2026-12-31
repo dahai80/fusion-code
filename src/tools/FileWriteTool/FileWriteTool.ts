@@ -3,6 +3,7 @@ import { logEvent } from "src/services/analytics/index.js";
 import { z } from "zod/v4";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/index.js";
 import { diagnosticTracker } from "../../services/diagnosticTracking.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	clearDeliveredDiagnosticsForFile,
 	getLspServerManager,
@@ -423,18 +424,22 @@ export const FileWriteTool = buildTool({
 		};
 	},
 	mapToolResultToToolResultBlockParam({ filePath, type }, toolUseID) {
+		const disciplineReminder = checkEditDiscipline(filePath);
+		const reminderSuffix = disciplineReminder
+			? `\n\n${disciplineReminder}`
+			: "";
 		switch (type) {
 			case "create":
 				return {
 					tool_use_id: toolUseID,
 					type: "tool_result",
-					content: `File created successfully at: ${filePath}`,
+					content: `File created successfully at: ${filePath}${reminderSuffix}`,
 				};
 			case "update":
 				return {
 					tool_use_id: toolUseID,
 					type: "tool_result",
-					content: `The file ${filePath} has been updated successfully.`,
+					content: `The file ${filePath} has been updated successfully.${reminderSuffix}`,
 				};
 		}
 	},

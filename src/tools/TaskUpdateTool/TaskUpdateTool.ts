@@ -1,6 +1,4 @@
-import { feature } from "bun:bundle";
 import { z } from "zod/v4";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/index.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
 import { isAgentSwarmsEnabled } from "../../utils/agentSwarmsEnabled.js";
 import {
@@ -332,8 +330,6 @@ export const TaskUpdateTool = buildTool({
 		// does not touch the public SDK surface.
 		let verificationNudgeNeeded = false;
 		if (
-			feature("VERIFICATION_AGENT") &&
-			getFeatureValue_CACHED_MAY_BE_STALE("fusion_hive_evidence", false) &&
 			!context.agentId &&
 			updates.status === "completed"
 		) {

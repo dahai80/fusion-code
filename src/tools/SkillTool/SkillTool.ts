@@ -61,6 +61,7 @@ import { recordSkillUsage } from "../../utils/suggestions/skillUsageTracking.js"
 import { createAgentId } from "../../utils/uuid.js";
 import { runAgent } from "../AgentTool/runAgent.js";
 import { markSkillInvoked } from "../BashTool/debugProcessGuard.js";
+import { noteSkillInvokedForDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	getToolUseIDFromParentMessage,
 	tagMessagesWithToolUseID,
@@ -625,6 +626,9 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
 		// Notify the debug-process guard: invoking systematic-debugging lifts
 		// an active block on repeatedly-failing commands.
 		markSkillInvoked(commandName);
+		// Edit-discipline tracking: process/review skill invocations satisfy
+		// the tdd/verify/code-review rules.
+		noteSkillInvokedForDiscipline(commandName);
 
 		// Check if skill should run as a forked sub-agent
 		if (command?.type === "prompt" && command.context === "fork") {

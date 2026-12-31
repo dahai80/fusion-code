@@ -86,6 +86,7 @@ import {
 import { checkCommandLoop } from "./commandLoopGuard.js";
 import { interpretCommandResult } from "./commandSemantics.js";
 import { checkDebugTrigger } from "./debugProcessGuard.js";
+import { noteCommand } from "../../utils/skillDiscipline.js";
 import {
 	getDefaultTimeoutMs,
 	getMaxTimeoutMs,
@@ -1007,6 +1008,7 @@ export const BashTool = buildTool({
 			// failing commands leave via ShellError(failureStderr), so the
 			// reminder must ride on that path, not the stdout accumulator.
 			const debugTrigger = checkDebugTrigger(input.command, result.code);
+			noteCommand(input.command);
 			if (debugTrigger.shouldBlock) {
 				throw new Error(debugTrigger.reminder ?? "Blocked");
 			}

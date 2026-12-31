@@ -54,7 +54,6 @@ import { buildMlxSystemPrompt } from "./mlx-system-prompt.js";
 import { getContextWindowForModel } from "../utils/context.js";
 import { isReplModeEnabled } from "../tools/REPLTool/constants.js";
 import { feature } from "bun:bundle";
-import { getFeatureValue_CACHED_MAY_BE_STALE } from "src/services/analytics/index.js";
 import { shouldUseGlobalCacheScope } from "../utils/betas.js";
 import { isForkSubagentEnabled } from "../tools/AgentTool/forkSubagent.js";
 import {
@@ -331,6 +330,8 @@ function getSessionSpecificGuidanceSection(
 		: `the ${GLOB_TOOL_NAME} or ${GREP_TOOL_NAME}`;
 
 	const items = [
+		`Git safety rules (mandatory): commit and push only when the user asks for it — never as a routine side effect of finishing work. Never commit directly to the default branch when the user asked for a branch or a PR. Never commit files that likely contain secrets (.env, credentials, keys, tokens) — warn the user if they specifically request it.`,
+		`Irreversible or destructive actions (deleting files or data, force pushes, schema drops or migrations, publishing/releasing, killing processes you did not start) require explicit user confirmation first, stated in plain language with exactly what will happen — no caveman-style compression on that confirmation. After the confirmation, resume your normal style.`,
 		hasAskUserQuestionTool
 			? `If you do not understand why the user has denied a tool call, use the ${ASK_USER_QUESTION_TOOL_NAME} to ask them.`
 			: null,
@@ -366,10 +367,7 @@ Skills govern HOW the work is done, not whether it is done — never silently su
 		enabledTools.has(DISCOVER_SKILLS_TOOL_NAME)
 			? getDiscoverSkillsGuidance()
 			: null,
-		hasAgentTool &&
-		feature("VERIFICATION_AGENT") &&
-		// 3P default: false — verification agent is ant-only A/B
-		getFeatureValue_CACHED_MAY_BE_STALE("fusion_hive_evidence", false)
+		hasAgentTool
 			? `The contract: when non-trivial implementation happens on your turn, independent adversarial verification must happen before you report completion \u2014 regardless of who did the implementing (you directly, a fork you spawned, or a subagent). You are the one reporting to the user; you own the gate. Non-trivial means: 3+ file edits, backend/API changes, or infrastructure changes. Spawn the ${AGENT_TOOL_NAME} tool with subagent_type="${VERIFICATION_AGENT_TYPE}". Your own checks, caveats, and a fork's self-checks do NOT substitute \u2014 only the verifier assigns a verdict; you cannot self-assign PARTIAL. Pass the original user request, all files changed (by anyone), the approach, and the plan file path if applicable. Flag concerns if you have them but do NOT share test results or claim things work. On FAIL: fix, resume the verifier with its findings plus your fix, repeat until PASS. On PASS: spot-check it \u2014 re-run 2-3 commands from its report, confirm every PASS has a Command run block with output that matches your re-run. If any PASS lacks a command block or diverges, resume the verifier with the specifics. On PARTIAL (from the verifier): report what passed and what could not be verified.`
 			: null,
 	].filter((item) => item !== null);

@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { logEvent } from "src/services/analytics/index.js";
 import { diagnosticTracker } from "../../services/diagnosticTracking.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	clearDeliveredDiagnosticsForFile,
 	getLspServerManager,
@@ -425,10 +426,15 @@ export const MultiEditTool = buildTool({
 			parts.push(`Failed: ${errors}`);
 		}
 
+		const disciplineReminder = checkEditDiscipline(
+			succeeded[0]?.filePath ?? "",
+		);
 		return {
 			tool_use_id: toolUseID,
 			type: "tool_result",
-			content: parts.join(". ") || "No edits applied",
+			content:
+				(parts.join(". ") || "No edits applied") +
+				(disciplineReminder ? `\n\n${disciplineReminder}` : ""),
 		};
 	},
 } satisfies ToolDef<ReturnType<typeof inputSchema>, MultiEditOutput>);

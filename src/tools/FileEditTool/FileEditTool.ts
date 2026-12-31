@@ -15,6 +15,7 @@ import {
 import type { ToolUseContext } from "../../Tool.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
 import { getCwd } from "../../utils/cwd.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { countLinesChanged } from "../../utils/diff.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
@@ -602,10 +603,11 @@ export const FileEditTool = buildTool({
 			};
 		}
 
+		const disciplineReminder = checkEditDiscipline(filePath);
 		return {
 			tool_use_id: toolUseID,
 			type: "tool_result",
-			content: `The file ${filePath} has been updated successfully${modifiedNote}.`,
+			content: `The file ${filePath} has been updated successfully${modifiedNote}.${disciplineReminder ? `\n\n${disciplineReminder}` : ""}`,
 		};
 	},
 } satisfies ToolDef<ReturnType<typeof inputSchema>, FileEditOutput>);
