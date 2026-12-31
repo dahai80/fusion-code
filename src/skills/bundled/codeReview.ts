@@ -23,6 +23,8 @@ You are now in code review mode. Perform a thorough, structured review across se
 - Resource leaks (file handles, connections, memory)
 - Null/undefined handling
 - Edge cases (empty inputs, boundary values, large inputs)
+- Sibling occurrences of the bug pattern being fixed elsewhere in the diff
+- Findings that share one root cause, grouped instead of reported separately
 
 ### 3. Performance
 - N+1 queries or redundant API calls

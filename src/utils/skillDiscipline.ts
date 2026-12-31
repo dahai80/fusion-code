@@ -65,7 +65,7 @@ export function noteCommand(
 	}
 	if (testFailures >= TEST_FAILURE_REMIND_AT) {
 		return {
-			reminder: `Test-discipline reminder: tests have failed ${testFailures} times this run and no process skill has been invoked. Problem-handling rule 2 applies: invoke the systematic-debugging skill and find the root cause before the next fix-and-rerun cycle.`,
+			reminder: `Test-discipline reminder: tests have failed ${testFailures} times this run and no process skill has been invoked. Classify the failure first — legitimate behavior change, brittle test, or real bug — and never weaken the test to make it pass. Problem-handling rule 2 applies: invoke the systematic-debugging skill and find the root cause before the next fix-and-rerun cycle.`,
 		};
 	}
 	return null;
