@@ -25,6 +25,7 @@ import type {
 	NeutralSystemBlock,
 	RawContentBlock,
 	StreamChunk,
+	TokenUsage,
 	ToolSchema,
 } from "./types.js";
 
@@ -131,7 +132,7 @@ export function buildRequestBody(
 // Accumulated state for SSE translation (module-internal only, holds the
 // latest usage and stop_reason).
 export interface SseState {
-	lastUsage?: { inputTokens: number; outputTokens: number };
+	lastUsage?: TokenUsage;
 	stopReason?: string;
 }
 
@@ -152,14 +153,23 @@ function toRawBlock(block: Record<string, unknown>): RawContentBlock {
 	return out;
 }
 
-function usageFrom(u: unknown): { inputTokens: number; outputTokens: number } {
+function usageFrom(u: unknown): {
+	inputTokens: number;
+	outputTokens: number;
+	cacheReadTokens?: number;
+	cacheWriteTokens?: number;
+} {
 	const r = (u ?? {}) as {
 		input_tokens?: number;
 		output_tokens?: number;
+		cache_read_input_tokens?: number;
+		cache_creation_input_tokens?: number;
 	};
 	return {
 		inputTokens: r.input_tokens ?? 0,
 		outputTokens: r.output_tokens ?? 0,
+		cacheReadTokens: r.cache_read_input_tokens,
+		cacheWriteTokens: r.cache_creation_input_tokens,
 	};
 }
 
