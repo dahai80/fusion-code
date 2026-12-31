@@ -329,10 +329,7 @@ export const TaskUpdateTool = buildTool({
 		// (interactive CLI). TaskUpdateToolOutput is @internal so this field
 		// does not touch the public SDK surface.
 		let verificationNudgeNeeded = false;
-		if (
-			!context.agentId &&
-			updates.status === "completed"
-		) {
+		if (!context.agentId && updates.status === "completed") {
 			const allTasks = await listTasks(taskListId);
 			const allDone = allTasks.every((t) => t.status === "completed");
 			if (
