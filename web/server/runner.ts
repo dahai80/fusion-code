@@ -142,10 +142,10 @@ export async function killAllRuns(reason: string): Promise<number> {
             new Promise<void>((resolve) =>
                 setTimeout(() => {
                     logWarn(
-                        `shutdown drain timed out after ${SHUTDOWN_DRAIN_TIMEOUT_MS}ms — ${doneWaits.length} run(s) may have unfinished bookkeeping`,
+                        `shutdown drain timed out after ${SHUTDOWN_DRAIN_TIMEOUT_MS}ms — ${doneWaits.length} run(s) may have unfinished bookkeeping`
                     );
                     resolve();
-                }, SHUTDOWN_DRAIN_TIMEOUT_MS),
+                }, SHUTDOWN_DRAIN_TIMEOUT_MS)
             ),
         ]);
     }
@@ -533,10 +533,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
                 // grandchildren (spawned Bash children) holding the stdout fd,
                 // so EOF may never arrive. Exit is authoritative once the proc
                 // is dead — stop reading and finish the run's bookkeeping.
-                const race = await Promise.race([
-                    reader.read(),
-                    exited.then(() => null),
-                ]);
+                const race = await Promise.race([reader.read(), exited.then(() => null)]);
                 if (race === null) {
                     void reader.cancel().catch(() => {});
                     break;
@@ -609,7 +606,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
     // shutdown ordering, it must never reject through killAllRuns.
     state.done = runLifetime.then(
         () => undefined,
-        () => undefined,
+        () => undefined
     );
 
     return { ok: true };
@@ -920,11 +917,7 @@ export async function rollbackToCheckpoint(
  * stream-json output format (the web server's spawn signature, so an
  * interactive CLI session is never touched).
  */
-export function parseOrphanedKernelPids(
-    psOutput: string,
-    kernelBinary: string,
-    selfPid: number,
-): number[] {
+export function parseOrphanedKernelPids(psOutput: string, kernelBinary: string, selfPid: number): number[] {
     const pids: number[] = [];
     for (const line of psOutput.split('\n')) {
         const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
@@ -971,11 +964,7 @@ export function reconcileAfterRestart(): { recoveredSessions: number; killedOrph
         const ps = Bun.spawnSync(['/bin/ps', '-eo', 'pid,ppid,command']);
         if (ps.exitCode === 0) {
             const kernelBinary = kernelCommand()[0];
-            const pids = parseOrphanedKernelPids(
-                ps.stdout.toString(),
-                kernelBinary,
-                process.pid,
-            );
+            const pids = parseOrphanedKernelPids(ps.stdout.toString(), kernelBinary, process.pid);
             for (const pid of pids) {
                 try {
                     process.kill(pid, 'SIGTERM');

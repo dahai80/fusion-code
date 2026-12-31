@@ -101,7 +101,11 @@ describe('reconcileAfterRestart — stale session recovery', () => {
         const { writeFileSync } = await import('node:fs');
         writeFileSync(sim, `setInterval(() => {}, 1000);\n`);
         const kernelBinary = join(import.meta.dir, '..', '..', 'fusion-code');
-        Bun.spawnSync(['/bin/sh', '-c', `nohup bun "${sim}" --output-format stream-json "${kernelBinary}" >/dev/null 2>&1 & exit 0`]);
+        Bun.spawnSync([
+            '/bin/sh',
+            '-c',
+            `nohup bun "${sim}" --output-format stream-json "${kernelBinary}" >/dev/null 2>&1 & exit 0`,
+        ]);
 
         // Wait until the sim is orphaned (ppid 1).
         let orphanPid = -1;
