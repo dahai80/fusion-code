@@ -17,6 +17,8 @@ You are now in code review mode. Perform a thorough, structured review across se
 ### 2. Correctness
 - Logic errors and off-by-one mistakes
 - Missing error handling (silent swallowing, uncaught exceptions)
+- Floating promises (unawaited async calls, unhandled rejections)
+- API usage that does not match the version pinned in the project manifest
 - Race conditions and concurrency issues
 - Resource leaks (file handles, connections, memory)
 - Null/undefined handling
