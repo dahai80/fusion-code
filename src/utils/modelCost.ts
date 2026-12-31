@@ -5,13 +5,13 @@ import { setHasUnknownModelCost } from "../bootstrap/state.js";
 import { isFastModeEnabled } from "./fastMode.js";
 import {
 	HAIKU_3_5_CONFIG,
-	SONNET_3_5_V2_CONFIG,
-	SONNET_3_7_CONFIG,
 	HAIKU_4_5_CONFIG,
 	OPUS_4_1_CONFIG,
 	OPUS_4_5_CONFIG,
 	OPUS_4_6_CONFIG,
 	OPUS_4_CONFIG,
+	SONNET_3_5_V2_CONFIG,
+	SONNET_3_7_CONFIG,
 	SONNET_4_5_CONFIG,
 	SONNET_4_6_CONFIG,
 	SONNET_4_CONFIG,
@@ -109,20 +109,20 @@ const DEFAULT_UNKNOWN_MODEL_COST = COST_HAIKU_45;
  * gateway models have known prices so cost tracking stops estimating.
  */
 export function getEnvModelPriceOverride(): ModelCosts | null {
-    const raw = process.env.FUSION_MODEL_PRICE;
-    if (!raw) return null;
-    const parts = raw.split(",").map((p) => Number(p.trim()));
-    if (parts.length !== 2 || parts.some((p) => !Number.isFinite(p) || p < 0)) {
-        return null;
-    }
-    const [input, output] = parts;
-    return {
-        inputTokens: input,
-        outputTokens: output,
-        promptCacheWriteTokens: input * 1.25,
-        promptCacheReadTokens: input * 0.1,
-        webSearchRequests: 0.01,
-    };
+	const raw = process.env.FUSION_MODEL_PRICE;
+	if (!raw) return null;
+	const parts = raw.split(",").map((p) => Number(p.trim()));
+	if (parts.length !== 2 || parts.some((p) => !Number.isFinite(p) || p < 0)) {
+		return null;
+	}
+	const [input, output] = parts;
+	return {
+		inputTokens: input,
+		outputTokens: output,
+		promptCacheWriteTokens: input * 1.25,
+		promptCacheReadTokens: input * 0.1,
+		webSearchRequests: 0.01,
+	};
 }
 
 /**
@@ -139,27 +139,17 @@ export function getOpus46CostTier(fastMode: boolean): ModelCosts {
 // Costs from https://platform.fusion-code.com/docs/en/pricing
 // Web search cost: $10 per 1000 requests = $0.01 per request
 export const MODEL_COSTS: Record<ModelShortName, ModelCosts> = {
-	[firstPartyNameToCanonical(HAIKU_3_5_CONFIG.firstParty)]:
-		COST_HAIKU_35,
-	[firstPartyNameToCanonical(HAIKU_4_5_CONFIG.firstParty)]:
-		COST_HAIKU_45,
-	[firstPartyNameToCanonical(SONNET_3_5_V2_CONFIG.firstParty)]:
-		COST_TIER_3_15,
-	[firstPartyNameToCanonical(SONNET_3_7_CONFIG.firstParty)]:
-		COST_TIER_3_15,
-	[firstPartyNameToCanonical(SONNET_4_CONFIG.firstParty)]:
-		COST_TIER_3_15,
-	[firstPartyNameToCanonical(SONNET_4_5_CONFIG.firstParty)]:
-		COST_TIER_3_15,
-	[firstPartyNameToCanonical(SONNET_4_6_CONFIG.firstParty)]:
-		COST_TIER_3_15,
+	[firstPartyNameToCanonical(HAIKU_3_5_CONFIG.firstParty)]: COST_HAIKU_35,
+	[firstPartyNameToCanonical(HAIKU_4_5_CONFIG.firstParty)]: COST_HAIKU_45,
+	[firstPartyNameToCanonical(SONNET_3_5_V2_CONFIG.firstParty)]: COST_TIER_3_15,
+	[firstPartyNameToCanonical(SONNET_3_7_CONFIG.firstParty)]: COST_TIER_3_15,
+	[firstPartyNameToCanonical(SONNET_4_CONFIG.firstParty)]: COST_TIER_3_15,
+	[firstPartyNameToCanonical(SONNET_4_5_CONFIG.firstParty)]: COST_TIER_3_15,
+	[firstPartyNameToCanonical(SONNET_4_6_CONFIG.firstParty)]: COST_TIER_3_15,
 	[firstPartyNameToCanonical(OPUS_4_CONFIG.firstParty)]: COST_TIER_15_75,
-	[firstPartyNameToCanonical(OPUS_4_1_CONFIG.firstParty)]:
-		COST_TIER_15_75,
-	[firstPartyNameToCanonical(OPUS_4_5_CONFIG.firstParty)]:
-		COST_TIER_5_25,
-	[firstPartyNameToCanonical(OPUS_4_6_CONFIG.firstParty)]:
-		COST_TIER_5_25,
+	[firstPartyNameToCanonical(OPUS_4_1_CONFIG.firstParty)]: COST_TIER_15_75,
+	[firstPartyNameToCanonical(OPUS_4_5_CONFIG.firstParty)]: COST_TIER_5_25,
+	[firstPartyNameToCanonical(OPUS_4_6_CONFIG.firstParty)]: COST_TIER_5_25,
 	// Fusion-MLX local model (zero cost)
 	"fusion-mlx-local": COST_LOCAL_MLX,
 	"fusion-mlx-code": COST_LOCAL_MLX,

@@ -280,10 +280,7 @@ export function markCheckpointVerified(sessionId: string, messageUuid: string, o
     saveStore(st);
 }
 
-export function addTurnUsage(
-    sessionId: string,
-    usage: TurnUsage,
-): void {
+export function addTurnUsage(sessionId: string, usage: TurnUsage): void {
     const st = s();
     const session = st.sessions.find((sess) => sess.id === sessionId);
     if (!session) return;
@@ -293,10 +290,9 @@ export function addTurnUsage(
     // totals. Store the cost delta so /api/usage sums stay honest; tokens go
     // in verbatim. For sessions recorded before this fix, the last stored
     // entry's cost is the best available baseline.
-    const lastCost = session.lastCumulativeUsage ??
-        (session.usage.length > 0
-            ? { costUsd: session.usage[session.usage.length - 1].costUsd }
-            : undefined);
+    const lastCost =
+        session.lastCumulativeUsage ??
+        (session.usage.length > 0 ? { costUsd: session.usage[session.usage.length - 1].costUsd } : undefined);
     session.usage.push({
         ...usage,
         costUsd: costDelta(lastCost, usage.costUsd),
@@ -310,10 +306,7 @@ export function addTurnUsage(
  * stored. A value lower than the previous cumulative means the kernel started
  * without a cost restore (fresh epoch) — the whole value is then the delta.
  */
-export function costDelta(
-    last: CumulativeUsage | undefined,
-    costUsd: number,
-): number {
+export function costDelta(last: CumulativeUsage | undefined, costUsd: number): number {
     if (!last) return costUsd;
     return costUsd >= last.costUsd ? costUsd - last.costUsd : costUsd;
 }
