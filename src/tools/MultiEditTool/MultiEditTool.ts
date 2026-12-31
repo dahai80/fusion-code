@@ -1,7 +1,6 @@
 import { dirname } from "node:path";
 import { logEvent } from "src/services/analytics/index.js";
 import { diagnosticTracker } from "../../services/diagnosticTracking.js";
-import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	clearDeliveredDiagnosticsForFile,
 	getLspServerManager,
@@ -38,6 +37,7 @@ import {
 } from "../../utils/permissions/filesystem.js";
 import type { PermissionDecision } from "../../utils/permissions/PermissionResult.js";
 import { matchWildcardPattern } from "../../utils/permissions/shellRuleMatching.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import type { FileEdit } from "../FileEditTool/types.js";
 import {
 	findActualString,

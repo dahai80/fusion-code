@@ -3,7 +3,6 @@ import { logEvent } from "src/services/analytics/index.js";
 import { z } from "zod/v4";
 import { getFeatureValue_CACHED_MAY_BE_STALE } from "../../services/analytics/index.js";
 import { diagnosticTracker } from "../../services/diagnosticTracking.js";
-import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	clearDeliveredDiagnosticsForFile,
 	getLspServerManager,
@@ -42,6 +41,7 @@ import {
 } from "../../utils/permissions/filesystem.js";
 import type { PermissionDecision } from "../../utils/permissions/PermissionResult.js";
 import { matchWildcardPattern } from "../../utils/permissions/shellRuleMatching.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import { FILE_UNEXPECTEDLY_MODIFIED_ERROR } from "../FileEditTool/constants.js";
 import { gitDiffSchema, hunkSchema } from "../FileEditTool/types.js";
 import { FILE_WRITE_TOOL_NAME, getWriteToolDescription } from "./prompt.js";

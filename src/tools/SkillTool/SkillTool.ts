@@ -57,11 +57,11 @@ import { lazySchema } from "../../utils/lazySchema.js";
 import { createUserMessage, normalizeMessages } from "../../utils/messages.js";
 import type { ModelAlias } from "../../utils/model/aliases.js";
 import { resolveSkillModelOverride } from "../../utils/model/model.js";
+import { noteSkillInvokedForDiscipline } from "../../utils/skillDiscipline.js";
 import { recordSkillUsage } from "../../utils/suggestions/skillUsageTracking.js";
 import { createAgentId } from "../../utils/uuid.js";
 import { runAgent } from "../AgentTool/runAgent.js";
 import { markSkillInvoked } from "../BashTool/debugProcessGuard.js";
-import { noteSkillInvokedForDiscipline } from "../../utils/skillDiscipline.js";
 import {
 	getToolUseIDFromParentMessage,
 	tagMessagesWithToolUseID,

@@ -15,7 +15,6 @@ import {
 import type { ToolUseContext } from "../../Tool.js";
 import { buildTool, type ToolDef } from "../../Tool.js";
 import { getCwd } from "../../utils/cwd.js";
-import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import { logForDebugging } from "../../utils/debug.js";
 import { countLinesChanged } from "../../utils/diff.js";
 import { isEnvTruthy } from "../../utils/envUtils.js";
@@ -51,6 +50,7 @@ import {
 import type { PermissionDecision } from "../../utils/permissions/PermissionResult.js";
 import { matchWildcardPattern } from "../../utils/permissions/shellRuleMatching.js";
 import { validateInputForSettingsFileEdit } from "../../utils/settings/validateEditTool.js";
+import { checkEditDiscipline } from "../../utils/skillDiscipline.js";
 import { NOTEBOOK_EDIT_TOOL_NAME } from "../NotebookEditTool/constants.js";
 import {
 	FILE_EDIT_TOOL_NAME,
