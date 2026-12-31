@@ -27,6 +27,7 @@ import {
     killAllRuns,
     readHistory,
     readTranscriptMarkdown,
+    reconcileAfterRestart,
     rollbackToCheckpoint,
     sessionCwd,
     startRun,
@@ -579,22 +580,32 @@ const server = Bun.serve<WsSessionData>({
     },
 });
 
+// Crash recovery before accepting traffic: sessions stuck at 'running' from
+// a previous crash are marked failed and orphaned kernel processes are
+// terminated. Must run before the listener opens so no client ever sees the
+// stale state.
+reconcileAfterRestart();
+
 log(`listening on http://${bindHost()}:${server.port}`);
 startGatewayRegistration();
 startDesignSync();
 
 process.on('SIGINT', () => {
-    log('shutting down');
-    killAllRuns('server-sigint');
-    stopGatewayRegistration();
-    stopDesignSync();
-    server.stop(true);
-    process.exit(0);
+    void (async () => {
+        log('shutting down');
+        await killAllRuns('server-sigint');
+        stopGatewayRegistration();
+        stopDesignSync();
+        server.stop(true);
+        process.exit(0);
+    })();
 });
 process.on('SIGTERM', () => {
-    killAllRuns('server-sigterm');
-    stopGatewayRegistration();
-    stopDesignSync();
-    server.stop(true);
-    process.exit(0);
+    void (async () => {
+        await killAllRuns('server-sigterm');
+        stopGatewayRegistration();
+        stopDesignSync();
+        server.stop(true);
+        process.exit(0);
+    })();
 });

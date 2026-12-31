@@ -18,6 +18,7 @@ import {
     getRepo,
     getSession,
     getSessionByKernelId,
+    listSessions,
     setSessionKernelId,
     upsertSession,
 } from './store';
@@ -66,6 +67,10 @@ type RunState = {
     seq: number;
     startedAt: number;
     usage: RunUsage;
+    // Resolves when the run's full lifecycle (kernel exit + all post-run
+    // bookkeeping: stats, file changes, checkpoint sync, status update) has
+    // completed. Shutdown awaits these so nothing is lost mid-write.
+    done: Promise<void> | null;
 };
 
 const runs = new Map<string, RunState>();
@@ -90,6 +95,7 @@ export function runState(sessionId: string): RunState {
             seq: persisted.seq,
             startedAt: 0,
             usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 0, skillCalls: 0 },
+            done: null,
         };
         runs.set(key, state);
     }
@@ -114,18 +120,36 @@ export function cancelRun(sessionId: string): { ok: boolean; error?: string } {
     return { ok: true };
 }
 
-// Server shutdown: kill every live kernel proc. Without this a restart
-// orphans the child (ppid 1) — it keeps burning tokens with its output
-// piped into a dead server, unrecoverable.
-export function killAllRuns(reason: string): number {
-    let killed = 0;
+// Server shutdown: kill every live kernel proc and wait for each run's full
+// lifecycle to finish (post-run bookkeeping included) before the caller
+// exits the process. Without this a restart orphans the child (ppid 1) — it
+// keeps burning tokens with its output piped into a dead server,
+// unrecoverable. The wait is bounded so a wedged run cannot block shutdown.
+export async function killAllRuns(reason: string): Promise<number> {
+    const doneWaits: Promise<void>[] = [];
     for (const [sessionId, state] of runs) {
         if (!state.proc) continue;
         log(`run terminated on shutdown: session=${sessionId} reason=${reason}`);
         state.proc.kill();
-        killed += 1;
+        if (state.done) {
+            doneWaits.push(state.done);
+        }
     }
-    return killed;
+    if (doneWaits.length > 0) {
+        const SHUTDOWN_DRAIN_TIMEOUT_MS = 5000;
+        await Promise.race([
+            Promise.all(doneWaits),
+            new Promise<void>((resolve) =>
+                setTimeout(() => {
+                    logWarn(
+                        `shutdown drain timed out after ${SHUTDOWN_DRAIN_TIMEOUT_MS}ms — ${doneWaits.length} run(s) may have unfinished bookkeeping`,
+                    );
+                    resolve();
+                }, SHUTDOWN_DRAIN_TIMEOUT_MS),
+            ),
+        ]);
+    }
+    return doneWaits.length;
 }
 
 function emit(sessionId: string, event: SessionEventBody): void {
@@ -500,10 +524,24 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
     let buffer = '';
     const startedAt = state.startedAt;
 
-    void (async () => {
+    // Track the run's full lifecycle so shutdown can wait for bookkeeping.
+    const exited = proc.exited;
+    const runLifetime = (async () => {
         try {
             while (true) {
-                const { done, value } = await reader.read();
+                // Race each read against proc exit: a killed kernel can leave
+                // grandchildren (spawned Bash children) holding the stdout fd,
+                // so EOF may never arrive. Exit is authoritative once the proc
+                // is dead — stop reading and finish the run's bookkeeping.
+                const race = await Promise.race([
+                    reader.read(),
+                    exited.then(() => null),
+                ]);
+                if (race === null) {
+                    void reader.cancel().catch(() => {});
+                    break;
+                }
+                const { done, value } = race;
                 if (done) break;
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
@@ -518,7 +556,7 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
             logWarn(`kernel stdout read failed: ${err}`);
         }
 
-        const exitCode = await proc.exited;
+        const exitCode = await exited;
         state.proc = null;
         const durationMs = Date.now() - startedAt;
         const runUsage = state.usage;
@@ -567,6 +605,12 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
             upsertSession(fresh);
         }
     })();
+    // Swallow rejection (reader errors are already logged) — done only gates
+    // shutdown ordering, it must never reject through killAllRuns.
+    state.done = runLifetime.then(
+        () => undefined,
+        () => undefined,
+    );
 
     return { ok: true };
 }
@@ -866,4 +910,90 @@ export async function rollbackToCheckpoint(
         logWarn(`fileChanges after rollback failed: ${err}`);
     }
     return { ok: true };
+}
+
+// ---- Crash recovery (startup reconciliation) ----
+
+/**
+ * Parse `ps -eo pid,ppid,command` output and return the pids of orphaned
+ * kernel processes: ppid 1 (parent dead) + our kernel binary +
+ * stream-json output format (the web server's spawn signature, so an
+ * interactive CLI session is never touched).
+ */
+export function parseOrphanedKernelPids(
+    psOutput: string,
+    kernelBinary: string,
+    selfPid: number,
+): number[] {
+    const pids: number[] = [];
+    for (const line of psOutput.split('\n')) {
+        const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
+        if (!m) continue;
+        const pid = Number(m[1]);
+        const ppid = m[2];
+        const command = m[3];
+        if (pid === selfPid) continue;
+        if (ppid !== '1') continue;
+        if (!command.includes(kernelBinary)) continue;
+        if (!command.includes('--output-format stream-json')) continue;
+        pids.push(pid);
+    }
+    return pids;
+}
+
+/**
+ * Called once at server startup, before the listener opens. After a crash
+ * (kill -9, segfault) nothing cleaned up: kernel children were orphaned with
+ * ppid 1 and still burn tokens, and sessions the dead server had marked
+ * 'running' stay stuck in store.json forever. Recover both:
+ * 1. every persisted 'running' session becomes 'error' with an explicit
+ *    turn_error event in its event log — the UI shows the run never finished
+ *    instead of spinning forever;
+ * 2. orphaned kernel processes are terminated.
+ */
+export function reconcileAfterRestart(): { recoveredSessions: number; killedOrphans: number } {
+    let recoveredSessions = 0;
+    for (const session of listSessions()) {
+        if (session.status !== 'running') continue;
+        session.status = 'error';
+        session.updatedAt = Date.now();
+        upsertSession(session);
+        emit(session.id, {
+            kind: 'turn_error',
+            text: 'server restarted mid-run — the previous run did not finish; send a new message to continue',
+        });
+        logWarn(`recovered stale running session: ${session.id}`);
+        recoveredSessions += 1;
+    }
+
+    let killedOrphans = 0;
+    try {
+        const ps = Bun.spawnSync(['/bin/ps', '-eo', 'pid,ppid,command']);
+        if (ps.exitCode === 0) {
+            const kernelBinary = kernelCommand()[0];
+            const pids = parseOrphanedKernelPids(
+                ps.stdout.toString(),
+                kernelBinary,
+                process.pid,
+            );
+            for (const pid of pids) {
+                try {
+                    process.kill(pid, 'SIGTERM');
+                    logWarn(`killed orphaned kernel proc: pid=${pid}`);
+                    killedOrphans += 1;
+                } catch (err) {
+                    logWarn(`failed to kill orphaned kernel proc pid=${pid}: ${err}`);
+                }
+            }
+        } else {
+            logWarn(`orphan scan skipped: ps exited ${ps.exitCode}`);
+        }
+    } catch (err) {
+        logWarn(`orphan scan failed: ${err}`);
+    }
+
+    if (recoveredSessions > 0 || killedOrphans > 0) {
+        log(`restart reconciliation: recovered=${recoveredSessions} orphansKilled=${killedOrphans}`);
+    }
+    return { recoveredSessions, killedOrphans };
 }
