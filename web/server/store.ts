@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
     Checkpoint,
+    CumulativeUsage,
     DiffComment,
     PermissionMode,
     RepoRecord,
@@ -279,13 +280,42 @@ export function markCheckpointVerified(sessionId: string, messageUuid: string, o
     saveStore(st);
 }
 
-export function addTurnUsage(sessionId: string, usage: TurnUsage): void {
+export function addTurnUsage(
+    sessionId: string,
+    usage: TurnUsage,
+): void {
     const st = s();
     const session = st.sessions.find((sess) => sess.id === sessionId);
     if (!session) return;
     if (!session.usage) session.usage = [];
-    session.usage.push(usage);
+    // Kernel result cost is cumulative across the whole session (restored
+    // from project config between runs) while token counts are per-run
+    // totals. Store the cost delta so /api/usage sums stay honest; tokens go
+    // in verbatim. For sessions recorded before this fix, the last stored
+    // entry's cost is the best available baseline.
+    const lastCost = session.lastCumulativeUsage ??
+        (session.usage.length > 0
+            ? { costUsd: session.usage[session.usage.length - 1].costUsd }
+            : undefined);
+    session.usage.push({
+        ...usage,
+        costUsd: costDelta(lastCost, usage.costUsd),
+    });
+    session.lastCumulativeUsage = { costUsd: usage.costUsd };
     saveStore(st);
+}
+
+/**
+ * Converts a cumulative kernel cost report into the per-run delta that gets
+ * stored. A value lower than the previous cumulative means the kernel started
+ * without a cost restore (fresh epoch) — the whole value is then the delta.
+ */
+export function costDelta(
+    last: CumulativeUsage | undefined,
+    costUsd: number,
+): number {
+    if (!last) return costUsd;
+    return costUsd >= last.costUsd ? costUsd - last.costUsd : costUsd;
 }
 
 export function setSessionPr(sessionId: string, prUrl: string, prBranch: string): void {

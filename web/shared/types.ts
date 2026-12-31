@@ -46,6 +46,15 @@ export type TurnUsage = {
     model?: string;
 };
 
+// Last raw cumulative cost the kernel reported for this session (restored
+// across runs via project config, so it grows monotonically). Kept so
+// addTurnUsage can store per-run cost deltas — /api/usage sums the stored
+// entries and must not double-count. Token counts need no conversion: each
+// kernel result already reports the run's own totals.
+export type CumulativeUsage = {
+    costUsd: number;
+};
+
 // #231: design handoff from fusion-design (sync-to-code file-IPC). The web
 // server ingests the notification, snapshots the design files and attaches
 // them to a new session; the first run consumes them as prompt context.
@@ -81,6 +90,7 @@ export type WebSession = {
     errorText?: string;
     checkpoints?: Checkpoint[];
     usage?: TurnUsage[];
+    lastCumulativeUsage?: CumulativeUsage;
     prUrl?: string;
     prBranch?: string;
     designContext?: DesignContext;

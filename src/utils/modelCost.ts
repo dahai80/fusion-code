@@ -19,7 +19,6 @@ import {
 import {
 	firstPartyNameToCanonical,
 	getCanonicalName,
-	getDefaultMainLoopModelSetting,
 	type ModelShortName,
 } from "./model/model.js";
 
@@ -98,7 +97,33 @@ export const COST_LOCAL_MLX = {
 	webSearchRequests: 0,
 } as const satisfies ModelCosts;
 
-const DEFAULT_UNKNOWN_MODEL_COST = COST_TIER_5_25;
+// Low-tier estimate for models absent from MODEL_COSTS (e.g. gateway-routed
+// third-party models). Far closer to flash-class pricing than the Opus tier;
+// the unknown-model flag still marks these numbers as inaccurate.
+const DEFAULT_UNKNOWN_MODEL_COST = COST_HAIKU_45;
+
+/**
+ * Optional operator override for unknown-model pricing: FUSION_MODEL_PRICE
+ * is "input,output" USD per million tokens. Cache write/read derive from the
+ * input price (1.25x / 0.1x, the common provider convention). Set it when
+ * gateway models have known prices so cost tracking stops estimating.
+ */
+export function getEnvModelPriceOverride(): ModelCosts | null {
+    const raw = process.env.FUSION_MODEL_PRICE;
+    if (!raw) return null;
+    const parts = raw.split(",").map((p) => Number(p.trim()));
+    if (parts.length !== 2 || parts.some((p) => !Number.isFinite(p) || p < 0)) {
+        return null;
+    }
+    const [input, output] = parts;
+    return {
+        inputTokens: input,
+        outputTokens: output,
+        promptCacheWriteTokens: input * 1.25,
+        promptCacheReadTokens: input * 0.1,
+        webSearchRequests: 0.01,
+    };
+}
 
 /**
  * Get the cost tier for Opus 4.6 based on fast mode.
@@ -171,10 +196,12 @@ export function getModelCosts(model: string, _usage: Usage): ModelCosts {
 	const costs = MODEL_COSTS[shortName];
 	if (!costs) {
 		trackUnknownModelCost(model, shortName);
-		return (
-			MODEL_COSTS[getCanonicalName(getDefaultMainLoopModelSetting())] ??
-			DEFAULT_UNKNOWN_MODEL_COST
-		);
+		// A model that is still unknown after alias resolution is a
+		// third-party/gateway model: use the operator price override when
+		// set, otherwise the low estimate tier. Falling back to the default
+		// main-loop model's pricing billed flash-class models at Sonnet/Opus
+		// rates.
+		return getEnvModelPriceOverride() ?? DEFAULT_UNKNOWN_MODEL_COST;
 	}
 	return costs;
 }
