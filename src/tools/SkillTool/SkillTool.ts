@@ -58,6 +58,7 @@ import { createUserMessage, normalizeMessages } from "../../utils/messages.js";
 import type { ModelAlias } from "../../utils/model/aliases.js";
 import { resolveSkillModelOverride } from "../../utils/model/model.js";
 import { recordSkillUsage } from "../../utils/suggestions/skillUsageTracking.js";
+import { markSkillInvoked } from "../BashTool/debugProcessGuard.js";
 import { createAgentId } from "../../utils/uuid.js";
 import { runAgent } from "../AgentTool/runAgent.js";
 import {
@@ -621,6 +622,9 @@ export const SkillTool: Tool<InputSchema, Output, Progress> = buildTool({
 
 		// Track skill usage for ranking
 		recordSkillUsage(commandName);
+		// Notify the debug-process guard: invoking systematic-debugging lifts
+		// an active block on repeatedly-failing commands.
+		markSkillInvoked(commandName);
 
 		// Check if skill should run as a forked sub-agent
 		if (command?.type === "prompt" && command.context === "fork") {

@@ -84,8 +84,8 @@ import {
 	permissionRuleExtractPrefix,
 } from "./bashPermissions.js";
 import { checkCommandLoop } from "./commandLoopGuard.js";
-import { checkDebugTrigger } from "./debugProcessGuard.js";
 import { interpretCommandResult } from "./commandSemantics.js";
+import { checkDebugTrigger } from "./debugProcessGuard.js";
 import {
 	getDefaultTimeoutMs,
 	getMaxTimeoutMs,
@@ -1007,6 +1007,9 @@ export const BashTool = buildTool({
 			// failing commands leave via ShellError(failureStderr), so the
 			// reminder must ride on that path, not the stdout accumulator.
 			const debugTrigger = checkDebugTrigger(input.command, result.code);
+			if (debugTrigger.shouldBlock) {
+				throw new Error(debugTrigger.reminder ?? "Blocked");
+			}
 			const isInterrupt =
 				result.interrupted && abortController.signal.reason === "interrupt";
 
@@ -1065,8 +1068,8 @@ export const BashTool = buildTool({
 				);
 				throw new ShellError(
 					"",
-					debugTrigger
-						? `${debugTrigger}\n\n${failureStderr}`
+					debugTrigger.reminder
+						? `${debugTrigger.reminder}\n\n${failureStderr}`
 						: failureStderr,
 					result.code,
 					result.interrupted,

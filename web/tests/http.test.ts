@@ -131,14 +131,27 @@ describe('http + ws stack', () => {
         // Step 4/5: start run, watch events over WS
         const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/${session.id}`);
         const events: string[] = [];
-        let runStats: { inputTokens: number; outputTokens: number; costUsd: number; turns: number; skillCalls: number } | null = null;
+        let runStats: {
+            inputTokens: number;
+            outputTokens: number;
+            costUsd: number;
+            turns: number;
+            skillCalls: number;
+        } | null = null;
         const wsOpen = new Promise<void>((resolve) => {
             ws.onopen = () => resolve();
         });
         ws.onmessage = (raw) => {
             const msg = JSON.parse(String(raw.data)) as {
                 type: string;
-                event?: { kind: string; inputTokens?: number; outputTokens?: number; costUsd?: number; turns?: number; skillCalls?: number };
+                event?: {
+                    kind: string;
+                    inputTokens?: number;
+                    outputTokens?: number;
+                    costUsd?: number;
+                    turns?: number;
+                    skillCalls?: number;
+                };
             };
             if (msg.type === 'event' && msg.event) {
                 events.push(msg.event.kind);
@@ -176,7 +189,13 @@ describe('http + ws stack', () => {
 
         // Run-level token stats follow the result line (mock: 1200 in / 300 out / $0.01 / 3 turns).
         expect(events).toContain('run_stats');
-        expect(runStats as unknown).toEqual({ inputTokens: 1200, outputTokens: 300, costUsd: 0.01, turns: 3, skillCalls: 0 });
+        expect(runStats as unknown).toEqual({
+            inputTokens: 1200,
+            outputTokens: 300,
+            costUsd: 0.01,
+            turns: 3,
+            skillCalls: 0,
+        });
 
         // Session detail now carries history + kernel link
         const detailRes = await fetch(`http://127.0.0.1:${PORT}/api/sessions/${session.id}`);
