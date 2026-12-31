@@ -261,11 +261,7 @@ const useSmol = !["1", "true", "yes"].includes(
 	(process.env.FUSION_CODE_NO_SMOL ?? "").toLowerCase(),
 );
 
-const cmd = [
-	"bun",
-	"build",
-	"./src/entrypoints/cli.tsx",
-];
+const cmd = ["bun", "build", "./src/entrypoints/cli.tsx"];
 if (!nodeBundle) {
 	// --compile embeds the Bun runtime; the node-target kernel bundle is a
 	// plain .mjs meant to run under the in-process libnode on OHOS.
@@ -392,3 +388,16 @@ if (existsSync(outfile) && !dev && !nodeBundle) {
 }
 
 console.log(`Built ${outfile}`);
+
+// A darwin binary byte-patched on a non-darwin host keeps its stale embedded
+// signature: the kernel SIGKILLs it at exec (issue #599). Re-signing requires
+// codesign, so cross-compiling darwin targets outside macOS is never safe.
+if (
+	compile &&
+	compileTarget.startsWith("bun-darwin") &&
+	process.platform !== "darwin"
+) {
+	console.error(
+		`warning: ${outfile} was byte-patched on a non-darwin host; its embedded signature is stale and macOS will SIGKILL it. Build darwin targets on a macOS runner.`,
+	);
+}

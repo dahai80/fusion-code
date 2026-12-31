@@ -19,6 +19,11 @@
 # Windows binaries are cross-built and SHA-verified only — CI has no Windows
 # runner in this single-job layout, so exercise the .exe on a Windows box
 # after download (run: fusion-code-windows-x64.exe --version).
+#
+# CI layout: darwin targets build on native macOS runners (arm64 + x64
+# matrix, FUSION_CODE_TARGETS narrowed per job) so the debrand byte-patch
+# gets re-signed by build.ts on the platform that requires it; linux and
+# windows targets keep building on the Linux runner. See issue #599.
 
 set -euo pipefail
 
@@ -84,6 +89,14 @@ for target in $TARGETS; do
         "$binary" --version >/dev/null
     fi
 
+    # Code-signature gate: a Mach-O whose embedded signature does not cover
+    # its bytes is SIGKILLed by the kernel at exec (issue #599). codesign
+    # exists only on macOS, so this gate runs wherever darwin binaries are
+    # actually built — which after the runner split is a macOS runner.
+    if [ "$host_os" = "Darwin" ] && command -v codesign > /dev/null 2>&1; then
+        codesign --verify --strict "$binary"
+    fi
+
     # User-facing names drop the "bun-" prefix, matching the dist/ binary:
     # bun-darwin-arm64 -> fusion-code-darwin-arm64
     name="fusion-code-${target#bun-}"
@@ -97,11 +110,17 @@ for target in $TARGETS; do
 done
 
 # Windows keeps the .exe extension and ships as a zip (Windows Explorer
-# handles zip natively).
-
-# Windows keeps the .exe extension and ships as a zip (Windows Explorer
-# handles zip natively).
-if [ -f dist/fusion-code-windows-x64.exe ]; then
+# handles zip natively). Only packaged when a windows target was built —
+# darwin-only jobs (CI runner split) never have the .exe on disk.
+case " $TARGETS " in
+    *" bun-windows-x64 "*) HAVE_WINDOWS=1 ;;
+    *) HAVE_WINDOWS=0 ;;
+esac
+if [ "$HAVE_WINDOWS" = "1" ]; then
+    if [ ! -f dist/fusion-code-windows-x64.exe ]; then
+        echo "error: windows binary missing: dist/fusion-code-windows-x64.exe" >&2
+        exit 1
+    fi
     archive="$OUT_DIR/fusion-code-$VERSION-windows-x64.zip"
     echo "==> package $archive"
     stage="$(mktemp -d)"
@@ -110,13 +129,18 @@ if [ -f dist/fusion-code-windows-x64.exe ]; then
     (cd "$stage" && zip -q "$archive" fusion-code-windows-x64.exe FUSION.rules.example)
     rm -rf "$stage"
 else
-    echo "error: windows binary missing: dist/fusion-code-windows-x64.exe" >&2
-    exit 1
+    echo "==> no windows target: skipping zip packaging"
 fi
 
 cd "$OUT_DIR"
-shasum -a 256 fusion-code-*.tar.gz fusion-code-*.zip > SHA256SUMS.txt 2>/dev/null ||
-    sha256sum fusion-code-*.tar.gz fusion-code-*.zip > SHA256SUMS.txt
+# Hash only the archives this run produced (runner-split jobs produce
+# darwin-only or windows-only sets; a missing glob would abort under set -e).
+ARCHIVES=()
+for f in fusion-code-*.tar.gz fusion-code-*.zip; do
+    [ -f "$f" ] && ARCHIVES+=("$f")
+done
+shasum -a 256 "${ARCHIVES[@]}" > SHA256SUMS.txt 2>/dev/null ||
+    sha256sum "${ARCHIVES[@]}" > SHA256SUMS.txt
 echo "==> SHA256SUMS.txt"
 cat SHA256SUMS.txt
 echo "==> done: $OUT_DIR"
