@@ -358,6 +358,7 @@ function getSessionSpecificGuidanceSection(
 3. Before reporting any task complete: invoke verify — run the actual checks and attach the output as evidence. "It should work" is not verification.
 4. Multi-step or architecture-touching work (3+ files, API/schema changes, new dependencies): invoke writing-plans first, then execute the plan step by step.
 5. After 3 failed fix attempts on the same problem: stop. Question the approach, not the symptom. Report what was tried with evidence and ask.
+6. Green tests and passing CI prove behavior, not quality — they do NOT substitute for code review. For non-trivial changes (3+ files, API/schema changes, new dependencies), run the code-review skill before reporting done. A reviewer finding is not waived by green checks, and your own self-review does not substitute for an independent review.
 Skills govern HOW the work is done, not whether it is done — never silently substitute your own approach for an applicable skill.`
 			: null,
 		DISCOVER_SKILLS_TOOL_NAME !== null &&

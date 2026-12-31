@@ -84,6 +84,7 @@ import {
 	permissionRuleExtractPrefix,
 } from "./bashPermissions.js";
 import { checkCommandLoop } from "./commandLoopGuard.js";
+import { checkDebugTrigger } from "./debugProcessGuard.js";
 import { interpretCommandResult } from "./commandSemantics.js";
 import {
 	getDefaultTimeoutMs,
@@ -1001,6 +1002,11 @@ export const BashTool = buildTool({
 			if (loopGuard.shouldBlock) {
 				throw new Error(loopGuard.reason);
 			}
+			// Deterministic debug trigger: same command failing repeatedly gets
+			// the 4-phase debugging process prepended to the error result —
+			// failing commands leave via ShellError(failureStderr), so the
+			// reminder must ride on that path, not the stdout accumulator.
+			const debugTrigger = checkDebugTrigger(input.command, result.code);
 			const isInterrupt =
 				result.interrupted && abortController.signal.reason === "interrupt";
 
@@ -1059,7 +1065,9 @@ export const BashTool = buildTool({
 				);
 				throw new ShellError(
 					"",
-					failureStderr,
+					debugTrigger
+						? `${debugTrigger}\n\n${failureStderr}`
+						: failureStderr,
 					result.code,
 					result.interrupted,
 				);
