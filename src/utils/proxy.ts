@@ -301,7 +301,7 @@ export function getProxyFetchOptions(opts?: { forAnthropicAPI?: boolean }): {
 	// client so MCP/SSE/other callers don't get their requests misrouted.
 	if (opts?.forAnthropicAPI) {
 		const unixSocket = process.env.FUSION_UNIX_SOCKET;
-		if (unixSocket && typeof Bun !== "undefined") {
+		if (unixSocket && process.versions.bun !== undefined) {
 			return { ...base, unix: unixSocket };
 		}
 	}
@@ -310,7 +310,7 @@ export function getProxyFetchOptions(opts?: { forAnthropicAPI?: boolean }): {
 
 	// If we have a proxy, use the proxy agent (which includes mTLS config)
 	if (proxyUrl) {
-		if (typeof Bun !== "undefined") {
+		if (process.versions.bun !== undefined) {
 			return { ...base, proxy: proxyUrl, ...getTLSFetchOptions() };
 		}
 		return { ...base, dispatcher: getProxyAgent(proxyUrl) };

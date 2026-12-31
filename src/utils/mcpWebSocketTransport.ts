@@ -22,7 +22,8 @@ type WebSocketLike = {
 export class WebSocketTransport implements Transport {
 	private started = false;
 	private opened: Promise<void>;
-	private isBun = typeof Bun !== "undefined";
+	// Detect real Bun runtime, not a globalThis.Bun shim installed on Node.
+	private isBun = process.versions.bun !== undefined;
 
 	constructor(private ws: WebSocketLike) {
 		this.opened = new Promise((resolve, reject) => {

@@ -225,7 +225,9 @@ async function readToken(path: string): Promise<string | null> {
  * the heap. Linux-only; silently no-ops elsewhere.
  */
 function setNonDumpable(): void {
-	if (process.platform !== "linux" || typeof Bun === "undefined") return;
+	// Guard on process.versions.bun: a Bun API shim may install globalThis.Bun
+	// on Node, where bun:ffi does not exist.
+	if (process.platform !== "linux" || process.versions.bun === undefined) return;
 	try {
 		// eslint-disable-next-line @typescript-eslint/no-require-imports
 		const ffi = require("bun:ffi") as typeof import("bun:ffi");

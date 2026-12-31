@@ -59,7 +59,9 @@ const POLLING_INTERVAL_MS = 2000;
  * Workaround: use stat() polling under Bun. No FSWatcher = no deadlock.
  * The fix is pending upstream; remove this once the Bun PR lands.
  */
-const USE_POLLING = typeof Bun !== "undefined";
+	// Guard on process.versions.bun: a Bun API shim may install globalThis.Bun
+	// on Node, where native fs.watch has no deadlock.
+	const USE_POLLING = process.versions.bun !== undefined;
 
 let watcher: FSWatcher | null = null;
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;

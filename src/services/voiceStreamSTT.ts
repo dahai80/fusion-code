@@ -179,7 +179,7 @@ export async function connectVoiceStream(
 
 	const tlsOptions = getWebSocketTLSOptions();
 	const wsOptions =
-		typeof Bun !== "undefined"
+		process.versions.bun !== undefined
 			? {
 					headers,
 					proxy: getWebSocketProxyUrl(url),

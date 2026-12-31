@@ -282,7 +282,7 @@ export async function performHeapDump(
  * Uses pipeline() which handles stream cleanup automatically on errors.
  */
 async function writeHeapSnapshot(filepath: string): Promise<void> {
-	if (typeof Bun !== "undefined") {
+	if (process.versions.bun !== undefined) {
 		// In Bun, heapsnapshots are currently not streaming.
 		// Use synchronous I/O despite potentially large filesize so that we avoid cloning the string for cross-thread usage.
 		//

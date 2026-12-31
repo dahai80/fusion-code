@@ -780,7 +780,9 @@ export const connectToServer = memoize(
 				};
 
 				let wsClient: WsClientLike;
-				if (typeof Bun !== "undefined") {
+				// Guard on process.versions.bun: a Bun API shim may install
+				// globalThis.Bun on Node, where the Bun-only WS options fail.
+				if (process.versions.bun !== undefined) {
 					// Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
 					// eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
 					wsClient = new globalThis.WebSocket(serverRef.url, {
@@ -825,7 +827,9 @@ export const connectToServer = memoize(
 				);
 
 				let wsClient: WsClientLike;
-				if (typeof Bun !== "undefined") {
+				// Guard on process.versions.bun: a Bun API shim may install
+				// globalThis.Bun on Node, where the Bun-only WS options fail.
+				if (process.versions.bun !== undefined) {
 					// Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
 					// eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
 					wsClient = new globalThis.WebSocket(serverRef.url, {

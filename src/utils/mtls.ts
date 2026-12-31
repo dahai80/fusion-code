@@ -130,7 +130,10 @@ export function getTLSFetchOptions(): {
 		...(caCerts && { ca: caCerts }),
 	};
 
-	if (typeof Bun !== "undefined") {
+	// Guard on process.versions.bun, not typeof Bun: a Bun API shim may
+	// install globalThis.Bun on Node (OHOS libnode runtime), where the
+	// Bun-only tls option is invalid.
+	if (process.versions.bun !== undefined) {
 		return { tls: tlsConfig };
 	}
 	logForDebugging("TLS: Created undici agent with custom certificates");

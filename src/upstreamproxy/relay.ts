@@ -168,7 +168,7 @@ export async function startUpstreamProxyRelay(opts: {
 	const wsAuthHeader = `Bearer ${opts.token}`;
 
 	const relay =
-		typeof Bun !== "undefined"
+		process.versions.bun !== undefined
 			? startBunRelay(opts.wsUrl, authHeader, wsAuthHeader)
 			: await startNodeRelay(opts.wsUrl, authHeader, wsAuthHeader);
 
