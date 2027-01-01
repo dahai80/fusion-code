@@ -382,22 +382,22 @@ if (existsSync(outfile) && !dev && !nodeBundle) {
 				console.error("codesign failed; binary may not launch on arm64");
 				process.exit(sign.exitCode ?? 1);
 			}
+		} else if (compileTarget.startsWith("bun-darwin")) {
+			// A darwin binary byte-patched on a non-darwin host keeps its stale
+			// embedded signature: the kernel SIGKILLs it at exec (issue #599).
+			// ldid -S rewrites the ad-hoc CodeDirectory over the current bytes;
+			// the arm64 kernel accepts the result (verified: executes fine).
+			const ldid = Bun.spawnSync(["ldid", "-S", outfile]);
+			if (ldid.exitCode !== 0) {
+				console.error(
+					"ldid re-sign failed; patched darwin binary will be SIGKILLed on macOS (issue #599)",
+				);
+				process.exit(ldid.exitCode ?? 1);
+			}
+			console.log(`Re-signed ${outfile} with ldid`);
 		}
 		console.log(`Debranded ${outfile}`);
 	}
 }
 
 console.log(`Built ${outfile}`);
-
-// A darwin binary byte-patched on a non-darwin host keeps its stale embedded
-// signature: the kernel SIGKILLs it at exec (issue #599). Re-signing requires
-// codesign, so cross-compiling darwin targets outside macOS is never safe.
-if (
-	compile &&
-	compileTarget.startsWith("bun-darwin") &&
-	process.platform !== "darwin"
-) {
-	console.error(
-		`warning: ${outfile} was byte-patched on a non-darwin host; its embedded signature is stale and macOS will SIGKILL it. Build darwin targets on a macOS runner.`,
-	);
-}

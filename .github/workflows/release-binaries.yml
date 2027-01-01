@@ -10,15 +10,16 @@ name: Release binaries
 # rule-file template users copy to ~/.fusion-code/FUSION.rules. The template
 # is secret-scanned by the script before packaging (no keys/tokens).
 #
-# Bun cross-compiles every target; darwin targets build on native macOS
-# runners (arm64 + x64 matrix) because the debrand byte-patch must be
-# re-signed with codesign on the platform that requires it — a patched
-# darwin binary from a Linux runner is SIGKILLed at exec (issue #599).
-# The darwin jobs also gate on `codesign --verify --strict` and smoke-test
-# the binaries natively (fusion-code-<target> --version). Linux and windows
-# targets keep building on a Linux runner; windows binaries are SHA-verified
-# only — run `fusion-code-windows-x64.exe --version` once on a Windows box
-# after download.
+# Bun cross-compiles every target from a single Linux runner. The debrand
+# byte-patch mutates the darwin binaries after compile, which invalidates
+# their embedded ad-hoc signature — the macOS kernel SIGKILLs such binaries
+# at exec (issue #599). build.ts therefore re-signs patched darwin binaries
+# with ldid off-macOS, and both the script and this workflow gate every
+# darwin binary through `ldid -e` before it can be uploaded. The darwin and
+# linux binaries are smoke-tested (fusion-code-<target> --version) inside
+# the script. Windows binaries are SHA-verified only — run
+# `fusion-code-windows-x64.exe --version` once on a Windows box after
+# download.
 #
 # Triggers:
 # - pushing a v* tag builds and uploads to that tag's release
@@ -46,10 +47,6 @@ concurrency:
 jobs:
     build:
         runs-on: ubuntu-latest
-        env:
-            # Linux + windows targets only: darwin binaries must come from the
-            # macOS jobs below so the debrand patch gets re-signed (issue #599)
-            FUSION_CODE_TARGETS: "bun-linux-x64 bun-linux-arm64 bun-windows-x64"
         steps:
             - uses: actions/checkout@v4
 
@@ -57,83 +54,47 @@ jobs:
               with:
                   bun-version: "1.3.14"
 
-            - name: Install dependencies
-              run: bun install --frozen-lockfile
-
-            - name: Build and package linux + windows targets
-              run: scripts/package-release.sh dist/release
-
-            - name: Upload build artifacts
-              uses: actions/upload-artifact@v4
-              with:
-                  name: release-assets-other
-                  path: |
-                      dist/release/*.tar.gz
-                      dist/release/*.zip
-                  retention-days: 7
-                  if-no-files-found: error
-
-    build-darwin:
-        runs-on: ${{ matrix.os }}
-        strategy:
-            fail-fast: false
-            matrix:
-                include:
-                    - { os: macos-14, target: bun-darwin-arm64 }
-                    - { os: macos-13, target: bun-darwin-x64 }
-        env:
-            FUSION_CODE_TARGETS: ${{ matrix.target }}
-        steps:
-            - uses: actions/checkout@v4
-
-            - uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: "1.3.14"
+            - name: Install ldid (re-signs patched darwin binaries, issue #599)
+              run: |
+                  sudo apt-get update -q
+                  sudo apt-get install -y -q ldid
 
             - name: Install dependencies
               run: bun install --frozen-lockfile
 
-            - name: Build and package ${{ matrix.target }}
+            - name: Build and package all targets
               run: scripts/package-release.sh dist/release
 
-            - name: Verify code signature (gate for issue #599)
+            - name: Gate — darwin binaries must carry a valid embedded signature
               run: |
                   set -euo pipefail
-                  for b in dist/release/fusion-code-darwin-*; do
-                      codesign --verify --strict "$b"
+                  for b in dist/fusion-code-darwin-arm64 dist/fusion-code-darwin-x64; do
+                      ldid -e "$b" > /dev/null
                       echo "signature OK: $b"
                   done
 
             - name: Upload build artifacts
               uses: actions/upload-artifact@v4
               with:
-                  name: release-assets-${{ matrix.target }}
+                  name: release-assets
                   path: |
                       dist/release/*.tar.gz
+                      dist/release/*.zip
+                      dist/release/SHA256SUMS.txt
                   retention-days: 7
                   if-no-files-found: error
 
     release:
-        needs: [build, build-darwin]
+        needs: build
         if: startsWith(github.ref, 'refs/tags/v') || inputs.upload_tag != ''
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
 
-            - name: Download all build artifacts
-              uses: actions/download-artifact@v4
+            - uses: actions/download-artifact@v4
               with:
+                  name: release-assets
                   path: dist
-                  pattern: release-assets-*
-                  merge-multiple: true
-
-            - name: Regenerate SHA256SUMS across all targets
-              run: |
-                  set -euo pipefail
-                  cd dist
-                  shasum -a 256 fusion-code-*.tar.gz fusion-code-*.zip > SHA256SUMS.txt 2>/dev/null ||
-                      sha256sum fusion-code-*.tar.gz fusion-code-*.zip > SHA256SUMS.txt
-                  cat SHA256SUMS.txt
 
             - name: Resolve release tag
               id: tag

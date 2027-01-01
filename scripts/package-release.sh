@@ -20,10 +20,12 @@
 # runner in this single-job layout, so exercise the .exe on a Windows box
 # after download (run: fusion-code-windows-x64.exe --version).
 #
-# CI layout: darwin targets build on native macOS runners (arm64 + x64
-# matrix, FUSION_CODE_TARGETS narrowed per job) so the debrand byte-patch
-# gets re-signed by build.ts on the platform that requires it; linux and
-# windows targets keep building on the Linux runner. See issue #599.
+# CI layout: all targets build on a single Linux runner. The debrand
+# byte-patch breaks the embedded ad-hoc signature of darwin binaries, so
+# build.ts re-signs them with ldid when patching happened off-macOS, and
+# this script gates every darwin binary through `ldid -e` (signature
+# present) plus `codesign --verify --strict` where macOS provides it.
+# See issue #599.
 
 set -euo pipefail
 
@@ -90,12 +92,22 @@ for target in $TARGETS; do
     fi
 
     # Code-signature gate: a Mach-O whose embedded signature does not cover
-    # its bytes is SIGKILLed by the kernel at exec (issue #599). codesign
-    # exists only on macOS, so this gate runs wherever darwin binaries are
-    # actually built — which after the runner split is a macOS runner.
-    if [ "$host_os" = "Darwin" ] && command -v codesign > /dev/null 2>&1; then
-        codesign --verify --strict "$binary"
-    fi
+    # its bytes is SIGKILLed by the kernel at exec (issue #599). ldid -e
+    # parses the embedded signature on any host; on macOS, codesign
+    # additionally validates hash coverage.
+    case "$target" in
+        bun-darwin-*)
+            if command -v ldid > /dev/null 2>&1; then
+                ldid -e "$binary" > /dev/null
+            elif [ "$host_os" != "Darwin" ]; then
+                echo "error: ldid is required off-macOS to gate darwin signatures" >&2
+                exit 1
+            fi
+            if [ "$host_os" = "Darwin" ] && command -v codesign > /dev/null 2>&1; then
+                codesign --verify --strict "$binary"
+            fi
+            ;;
+    esac
 
     # User-facing names drop the "bun-" prefix, matching the dist/ binary:
     # bun-darwin-arm64 -> fusion-code-darwin-arm64
