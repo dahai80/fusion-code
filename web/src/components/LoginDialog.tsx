@@ -178,7 +178,7 @@ export function LoginDialog({ onClose, login, register, allowRegistration = true
                                     { value: '', label: t('请选择组织', 'Select an organization') },
                                     ...tenants.map((option) => ({
                                         value: option.tenant_id,
-                                        label: option.display_name,
+                                        label: `${option.display_name} (${option.tenant_id})`,
                                     })),
                                 ]}
                             />

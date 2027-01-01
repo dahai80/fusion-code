@@ -7,8 +7,9 @@ export function ActionConfirmation({
     title,
     onConfirm,
     onCancel,
+    confirmNameLabel,
     ...props
-}: Omit<ConfirmDialogProps, 'open' | 'danger'>) {
+}: Omit<ConfirmDialogProps, 'open' | 'danger'> & { confirmNameLabel?: string }) {
     const ref = useRef<HTMLDialogElement>(null);
     const answered = useRef(false);
     useLayoutEffect(() => {
@@ -18,6 +19,12 @@ export function ActionConfirmation({
         modal.querySelector('button')?.focus();
         return () => modal.close();
     }, []);
+    useLayoutEffect(() => {
+        if (!confirmNameLabel) return;
+        const input = ref.current?.querySelector('input');
+        input?.setAttribute('aria-label', confirmNameLabel);
+        input?.setAttribute('placeholder', confirmNameLabel);
+    }, [confirmNameLabel]);
 
     const answer = (action: () => void) => {
         if (answered.current) return;

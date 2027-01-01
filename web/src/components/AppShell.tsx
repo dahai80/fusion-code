@@ -13,13 +13,14 @@ import {
     UserRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RepoRecord, UsageSummary, WebSession } from '../../shared/types';
 import { navigate } from '../App';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { LoginDialog } from './LoginDialog';
+import { ActionConfirmation } from './TabsPane';
 import { WorkspacePicker } from './WorkspacePicker';
 
 // macOS-style app shell: fixed left sidebar navigation + content pane.
@@ -139,6 +140,12 @@ function PersonalShell({
     signOutFailed: boolean;
 }) {
     const t = useT();
+    // Track edits conservatively: pages do not share a save/reset lifecycle.
+    const edited = useRef(false);
+    const [confirmModeSwitch, setConfirmModeSwitch] = useState(false);
+    const markEdited = () => {
+        edited.current = true;
+    };
     const [repos, setRepos] = useState<RepoRecord[]>([]);
     const [sessions, setSessions] = useState<WebSession[]>([]);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -377,7 +384,10 @@ function PersonalShell({
                     {openOrganization && (
                         <div className="mb-2">
                             <SubmitButton
-                                onAction={openOrganization}
+                                onAction={() => {
+                                    if (edited.current) setConfirmModeSwitch(true);
+                                    else openOrganization();
+                                }}
                                 disabled={signingOut}
                                 label={t('组织工作区', 'Organization workspaces')}
                             />
@@ -468,8 +478,27 @@ function PersonalShell({
                         {header}
                     </header>
                 )}
-                <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+                <main
+                    className="min-h-0 flex-1 overflow-y-auto"
+                    onChangeCapture={markEdited}
+                    onInputCapture={markEdited}
+                >
+                    {children}
+                </main>
             </div>
+            {confirmModeSwitch && openOrganization && (
+                <ActionConfirmation
+                    title={t('切换到组织工作区？', 'Switch to organization workspaces?')}
+                    description={t(
+                        '切换会丢弃个人工作台中未保存的编辑。留在个人工作台可继续编辑或保存。',
+                        'Switching discards unsaved edits in your personal workbench. Stay to keep editing or save your work.'
+                    )}
+                    cancelLabel={t('留在个人工作台', 'Stay in personal workbench')}
+                    confirmLabel={t('放弃编辑并切换', 'Discard edits and switch')}
+                    onCancel={() => setConfirmModeSwitch(false)}
+                    onConfirm={openOrganization}
+                />
+            )}
         </div>
     );
 }

@@ -67,7 +67,12 @@ export function ReposPage() {
     const remove = async () => {
         const target = removeTarget;
         setRemoveTarget(null);
-        if (removing || !target || !repos.some((repo) => repo.id === target.id && repo.path === target.path)) return;
+        if (
+            removing ||
+            !target?.name.trim() ||
+            !repos.some((repo) => repo.id === target.id && repo.path === target.path && repo.name === target.name)
+        )
+            return;
         setRemoving(true);
         setError('');
         try {
@@ -140,7 +145,12 @@ export function ReposPage() {
                         `移除仓库连接：${removeTarget.name}？`,
                         `Remove repository connection: ${removeTarget.name}?`
                     )}
-                    description={t('会话记录将保留。', 'Session history will be kept.')}
+                    description={t(
+                        '此操作将删除该仓库的所有会话。隔离工作树及其中未提交的改动也可能被删除。请输入上方显示的仓库名称以确认。',
+                        'This deletes all sessions for this repository. Isolated worktrees and their uncommitted changes may also be deleted. Type the repository name shown above to confirm.'
+                    )}
+                    confirmName={removeTarget.name}
+                    confirmNameLabel={t('输入仓库名称', 'Type the repository name')}
                     cancelLabel={t('取消', 'Cancel')}
                     confirmLabel={t('移除连接', 'Remove connection')}
                     onCancel={() => setRemoveTarget(null)}

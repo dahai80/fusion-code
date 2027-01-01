@@ -190,7 +190,9 @@ verification link is logged by the identity service instead of emailed.
 ### Organization workspace discovery
 
 In Desktop mode (`?desktop=1`), choose **Organization workspaces** and sign in.
-If Identity lists several organizations, select one and submit again. **Switch
+After editing a personal form or prompt, stay to keep your draft or explicitly
+discard it to switch. This warning can also appear after saving. If Identity
+lists several organizations, check the ID before submitting again. **Switch
 organization** signs out before reopening the dialog. **Personal workbench**
 returns to personal tools without signing out. Selecting a workspace only
 highlights a choice; it does not open a project or start a run.
@@ -200,6 +202,10 @@ about every ten seconds while visible. If access is lost or a check fails,
 the old list disappears. This refresh interval is not an authorization boundary.
 Keep the grants file outside all runner-writable paths. Do not share a trusted
 organization environment with an unrestricted personal runner.
+
+In personal mode, removing a repository connection requires typing its exact
+name. Removal deletes all its sessions and can delete isolated worktrees,
+including uncommitted changes.
 
 `GET /api/organization/workspaces` uses only the existing HttpOnly user
 session cookie. Every read checks `principal.v1` with a literal loopback
