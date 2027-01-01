@@ -102,6 +102,20 @@ bun test tests     # 单测 + 链路测试（mock 内核 + 真实 git 仓库）
 
 内核所需环境（模型端点、密钥）从服务进程继承 —— `bun run start` 前导出 `FUSION_BASE_URL` / `FUSION_CLIENT_KEY`（或 gateway 相关变量）。
 
+## 浏览器登录
+
+`POST /api/auth/login` 成功后只返回 `{"ok":true}` 和 `Cache-Control: no-store`。访问令牌仅保存在 HttpOnly Cookie 中，不会出现在登录响应体中。Identity 返回不可用的成功响应时，服务端拒绝登录且不设置新 Cookie；租户歧义等 Identity 拒绝响应（例如 `409`）保持原样。
+
+## 组织工作区发现
+
+在桌面模式（`?desktop=1`）打开「组织工作区」并登录。如果 Identity 返回多个组织，选择一个并再次提交。「切换组织」会先退出登录再打开登录框；「个人工作台」仅返回个人工具，不会退出登录。选中工作区不会打开项目或启动任务。
+
+页面隐藏时清空列表，重新获得焦点时复查，可见时约每十秒刷新一次。失去权限或检查失败后，旧列表会消失。刷新周期不能代替服务端授权。授权文件必须放在执行器无法写入的位置，受信组织环境不得与不受限的个人执行器共用。
+
+`GET /api/organization/workspaces` 仅使用现有 HttpOnly 用户会话 Cookie。每次请求都通过 `FUSION_IDENTITY_URL`（必须使用 `127.0.0.1` 或 `[::1]`）调用 Identity 的 `GET /api/v1/auth/principal`，验证 `principal.v1`、会话有效期、`viewer` 或 `operator` 角色和 `tasks:read` 权限；此接口不使用服务令牌。若配置了 `HTTP_PROXY`、`HTTPS_PROXY` 或 `ALL_PROXY`（含小写形式），接口会拒绝请求，避免用户令牌经过出站代理。
+
+`FUSION_CODE_WORKSPACE_GRANTS_FILE` 必须指向服务端受信的授权文件绝对路径。文件使用 `workspace-grants.v1`，`grants` 数组中的每条记录包含 `tenant_id`、`sub`、`role` 和 `workspace_id`。服务端逐次读取文件，精确匹配租户、主体和角色；没有匹配时返回 `403`，无效或缺失的配置不会回退。`no-store` 响应仅包含 `schema: workspaces.v1`、`organization_id` 和排序去重后的 `workspace_ids`。接口不提供项目访问或执行权限，不改变个人或访客模式。
+
 ## Gateway 注册
 
 设置 `FUSION_SHELL_GATEWAY_URL` + `FUSION_ADMIN_KEY` 后，服务启动时把 `manifest.json` POST 到 gateway（`POST /api/v1/shell/manifests`）并维持 15s 心跳；shell 侧栏出现 `⌨ Code` 菜单，`/shell/fusion-code/` 代理到本后端。

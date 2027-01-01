@@ -97,6 +97,7 @@ export function App() {
 
     return (
         <AppShell
+            desktop={desktop}
             route={routeToShell(route.name)}
             onNavigate={(r) => {
                 location.hash = r === 'sessions' ? '#/sessions' : `#/${r}`;
