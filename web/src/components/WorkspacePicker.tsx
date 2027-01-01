@@ -1,8 +1,13 @@
 import { ErrorState, FormField, SelectInput, SubmitButton } from '@fusion/web-ui';
 import { Building2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
-import { type WorkspaceDiscoveryState, workspaceDiscovery } from '../workspace';
+import {
+    type RepositoryDiscoveryState,
+    type WorkspaceDiscoveryState,
+    repositoryDiscovery,
+    workspaceDiscovery,
+} from '../workspace';
 
 export function WorkspacePicker({
     personal,
@@ -17,6 +22,18 @@ export function WorkspacePicker({
     const [state, setState] = useState<WorkspaceDiscoveryState>({ kind: 'checking' });
     const [selected, setSelected] = useState('');
     const discovery = useRef<ReturnType<typeof workspaceDiscovery> | null>(null);
+    const sessionRejected = useRef(false);
+    const retry = useCallback(() => void discovery.current?.refresh(false), []);
+    const onRejected = useCallback((kind: 'guest' | 'denied') => {
+        setSelected('');
+        if (kind === 'guest') {
+            sessionRejected.current = true;
+            discovery.current?.cancel();
+            setState({ kind: 'guest' });
+        } else {
+            void discovery.current?.refresh();
+        }
+    }, []);
     useEffect(() => {
         const reader = workspaceDiscovery((next) => {
             setState(next);
@@ -24,6 +41,7 @@ export function WorkspacePicker({
         });
         discovery.current = reader;
         const recheck = () => {
+            if (sessionRejected.current) return;
             if (document.visibilityState === 'visible') void reader.refresh();
             else reader.clear();
         };
@@ -31,7 +49,7 @@ export function WorkspacePicker({
         document.addEventListener('visibilitychange', recheck);
         window.addEventListener('focus', recheck);
         const timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible') void reader.refresh(false);
+            if (!sessionRejected.current && document.visibilityState === 'visible') void reader.refresh(false);
         }, 10000);
         return () => {
             reader.cancel();
@@ -104,8 +122,83 @@ export function WorkspacePicker({
                             ]}
                         />
                     </FormField>
+                    {selected && state.ids.includes(selected) && (
+                        <WorkspaceRepositories
+                            key={selected}
+                            workspace={selected}
+                            grant={state}
+                            onRetry={retry}
+                            onRejected={onRejected}
+                        />
+                    )}
                 </div>
             )}
+        </section>
+    );
+}
+
+function WorkspaceRepositories({
+    workspace,
+    grant,
+    onRetry,
+    onRejected,
+}: {
+    workspace: string;
+    grant: Extract<WorkspaceDiscoveryState, { kind: 'ready' }>;
+    onRetry: () => void;
+    onRejected: (kind: 'guest' | 'denied') => void;
+}) {
+    const t = useT();
+    const [state, setState] = useState<RepositoryDiscoveryState>({ kind: 'checking' });
+    const active = useRef<ReturnType<typeof repositoryDiscovery> | null>(null);
+    useLayoutEffect(() => {
+        if (document.visibilityState !== 'visible') return;
+        // Each successful workspace recheck supplies a fresh grant snapshot.
+        const reader = repositoryDiscovery((next) => {
+            if (next.kind === 'guest' || next.kind === 'denied') onRejected(next.kind);
+            else setState(next);
+        });
+        active.current = reader;
+        void reader.refresh(grant.organization, workspace);
+        return () => {
+            reader.cancel();
+            active.current = null;
+        };
+    }, [grant, workspace, onRejected]);
+
+    return (
+        <section className="space-y-2 border-t border-border pt-3" aria-labelledby="workspace-repositories">
+            <h3 id="workspace-repositories" className="text-base font-medium">
+                {t('仓库', 'Repositories')}
+            </h3>
+            {state.kind === 'checking' && (
+                <p role="status">{t('正在检查仓库访问权限…', 'Checking repository access…')}</p>
+            )}
+            {state.kind === 'unavailable' && (
+                <ErrorState
+                    message={t('暂时无法加载仓库。请重试。', 'Repositories are unavailable. Try again.')}
+                    retryLabel={t('重试', 'Retry')}
+                    onRetry={() => {
+                        active.current?.cancel();
+                        setState({ kind: 'checking' });
+                        onRetry();
+                    }}
+                />
+            )}
+            {state.kind === 'ready' &&
+                (state.ids.length > 0 ? (
+                    <ul className="divide-y divide-border rounded-lg border border-border">
+                        {state.ids.map((id) => (
+                            <li key={id} className="break-all p-3 text-sm">
+                                {id}
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p role="status" className="text-sm text-text-secondary">
+                        {t('此工作区没有可访问的仓库。', 'No repositories are available in this workspace.')}
+                    </p>
+                ))}
         </section>
     );
 }

@@ -5,7 +5,7 @@
 // an HttpOnly cookie; /api/auth/session verifies it server-side via the
 // identity verify endpoint (service-token gated).
 import { log, logWarn } from './config';
-import { handleOrganizationWorkspaces } from './organizationWorkspaces';
+import { handleOrganizationDiscovery } from './organizationWorkspaces';
 
 const AUTH_COOKIE = 'fusion_identity_at';
 
@@ -108,7 +108,10 @@ async function proxyToIdentity(req: Request, subPath: string, method: string): P
 // Returns a Response for auth and organization discovery, or null to fall through.
 export async function handleAuthRequest(req: Request, pathname: string): Promise<Response | null> {
     if (pathname === '/api/organization/workspaces') {
-        return handleOrganizationWorkspaces(req, AUTH_COOKIE, identityUrl());
+        return handleOrganizationDiscovery(req, AUTH_COOKIE, identityUrl(), 'workspaces');
+    }
+    if (pathname === '/api/organization/repositories') {
+        return handleOrganizationDiscovery(req, AUTH_COOKIE, identityUrl(), 'repositories');
     }
     if (!pathname.startsWith('/api/auth/')) return null;
     const method = req.method;

@@ -30,8 +30,8 @@ function sessionBearer(req: Request, name: string): string | null {
     return /^[-A-Za-z0-9._~+/]+=*$/.test(token) ? token : null;
 }
 
-function denied(error: string, status: number): Response {
-    logWarn(`organization workspaces: ${error}`);
+function denied(resource: 'workspaces' | 'repositories', error: string, status: number): Response {
+    logWarn(`organization ${resource}: ${error}`);
     const headers = new Headers({ 'Cache-Control': 'no-store' });
     if (status === 405) headers.set('Allow', 'GET');
     return Response.json({ error }, { status, headers });
@@ -92,25 +92,69 @@ async function readWorkspaceIds(tenant: string, sub: string, role: string): Prom
     return [...ids].sort();
 }
 
-export async function handleOrganizationWorkspaces(
+async function readRepositoryIds(tenant: string, sub: string, role: string, workspaceId: string): Promise<string[]> {
+    const path = process.env.FUSION_CODE_REPOSITORY_GRANTS_FILE;
+    if (!path || !isAbsolute(path)) throw new Error('missing_repository_policy');
+    const policy: unknown = JSON.parse(await readFile(path, 'utf8'));
+    if (
+        !exactFields(policy, ['schema', 'grants']) ||
+        policy.schema !== 'repository-grants.v1' ||
+        !Array.isArray(policy.grants)
+    ) {
+        throw new Error('invalid_repository_policy');
+    }
+    const ids = new Set<string>();
+    for (const grant of policy.grants as unknown[]) {
+        if (
+            !exactFields(grant, ['tenant_id', 'sub', 'role', 'workspace_id', 'repository_id']) ||
+            !identifier(grant.tenant_id) ||
+            !identifier(grant.sub) ||
+            !identifier(grant.workspace_id) ||
+            (grant.role !== 'viewer' && grant.role !== 'operator') ||
+            typeof grant.repository_id !== 'string' ||
+            !/^[A-Za-z0-9_-]{1,128}$/.test(grant.repository_id)
+        )
+            throw new Error('invalid_repository_grant');
+        if (
+            grant.tenant_id === tenant &&
+            grant.sub === sub &&
+            grant.role === role &&
+            grant.workspace_id === workspaceId
+        ) {
+            ids.add(grant.repository_id);
+        }
+    }
+    return [...ids].sort();
+}
+
+export async function handleOrganizationDiscovery(
     req: Request,
     cookieName: string,
-    identityBase: string
+    identityBase: string,
+    resource: 'workspaces' | 'repositories'
 ): Promise<Response> {
-    if (req.method !== 'GET') return denied('method_not_allowed', 405);
-    if (
-        new URL(req.url).search ||
-        [...req.headers.keys()].some(
-            (name) => name !== 'user-agent' && !gatewayIdentityHeaders.has(name) && selectorHeader.test(name)
-        )
-    ) {
-        return denied('unexpected_selector', 400);
+    const deny = (error: string, status: number) => denied(resource, error, status);
+    if (req.method !== 'GET') return deny('method_not_allowed', 405);
+    const url = new URL(req.url);
+    const workspaceId = resource === 'repositories' ? url.searchParams.get('workspace_id') : null;
+    const invalidQuery =
+        resource === 'repositories'
+            ? !identifier(workspaceId) || [...url.searchParams].length !== 1
+            : Boolean(url.search);
+    const hasSelectorHeader = [...req.headers.keys()].some((name) => {
+        if (name === 'user-agent' || gatewayIdentityHeaders.has(name)) return false;
+        if (resource === 'workspaces') return selectorHeader.test(name);
+        const normalized = name.replaceAll('_', '-');
+        return selectorHeader.test(normalized) || /(?:^|-)(?:repositor(?:y|ies)|repos?)(?:-|$)/.test(normalized);
+    });
+    if (invalidQuery || hasSelectorHeader) {
+        return deny('unexpected_selector', 400);
     }
     const token = sessionBearer(req, cookieName);
-    if (!token) return denied('session_required', 401);
+    if (!token) return deny('session_required', 401);
 
     if (Object.keys(process.env).some((key) => /^(?:https?|all)_proxy$/i.test(key) && process.env[key])) {
-        return denied('identity_proxy_not_allowed', 502);
+        return deny('identity_proxy_not_allowed', 502);
     }
 
     let principal: unknown;
@@ -122,12 +166,12 @@ export async function handleOrganizationWorkspaces(
             cache: 'no-store',
             signal: AbortSignal.timeout(2000),
         });
-        if (response.status === 401) return denied('session_rejected', 401);
-        if (response.status === 403) return denied('principal_forbidden', 403);
-        if (response.status !== 200) return denied('identity_unavailable', 502);
+        if (response.status === 401) return deny('session_rejected', 401);
+        if (response.status === 403) return deny('principal_forbidden', 403);
+        if (response.status !== 200) return deny('identity_unavailable', 502);
         principal = await response.json();
     } catch {
-        return denied('identity_unavailable', 502);
+        return deny('identity_unavailable', 502);
     }
 
     if (
@@ -141,20 +185,40 @@ export async function handleOrganizationWorkspaces(
         !Array.isArray(principal.scopes) ||
         !principal.scopes.every(identifier)
     )
-        return denied('invalid_principal', 502);
-    if (principal.exp * 1000 <= Date.now()) return denied('session_expired', 401);
+        return deny('invalid_principal', 502);
+    if (principal.exp * 1000 <= Date.now()) return deny('session_expired', 401);
     if ((principal.role !== 'viewer' && principal.role !== 'operator') || !principal.scopes.includes('tasks:read')) {
-        return denied('principal_forbidden', 403);
+        return deny('principal_forbidden', 403);
     }
 
     let ids: string[];
     try {
         ids = await readWorkspaceIds(principal.tenant_id, principal.sub, principal.role);
     } catch {
-        return denied('workspace_policy_unavailable', 503);
+        return deny('workspace_policy_unavailable', 503);
     }
-    if (principal.exp * 1000 <= Date.now()) return denied('session_expired', 401);
-    if (ids.length === 0) return denied('workspace_grant_required', 403);
+    if (principal.exp * 1000 <= Date.now()) return deny('session_expired', 401);
+    if (workspaceId !== null) {
+        if (!ids.includes(workspaceId)) return deny('workspace_grant_required', 403);
+        let repositoryIds: string[];
+        try {
+            repositoryIds = await readRepositoryIds(principal.tenant_id, principal.sub, principal.role, workspaceId);
+        } catch {
+            return deny('repository_policy_unavailable', 503);
+        }
+        if (principal.exp * 1000 <= Date.now()) return deny('session_expired', 401);
+        log('organization repositories: discovery authorized');
+        return Response.json(
+            {
+                schema: 'repositories.v1',
+                organization_id: principal.tenant_id,
+                workspace_id: workspaceId,
+                repository_ids: repositoryIds,
+            },
+            { headers: { 'Cache-Control': 'no-store' } }
+        );
+    }
+    if (ids.length === 0) return deny('workspace_grant_required', 403);
     log('organization workspaces: discovery authorized');
     return Response.json(
         { schema: 'workspaces.v1', organization_id: principal.tenant_id, workspace_ids: ids },

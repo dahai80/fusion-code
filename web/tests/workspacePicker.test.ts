@@ -1,6 +1,101 @@
 import { expect, test } from 'bun:test';
 import { requestLogin } from '../src/auth';
-import { workspaceDiscovery } from '../src/workspace';
+import { repositoryDiscovery, workspaceDiscovery } from '../src/workspace';
+
+const repositories = (overrides: Record<string, unknown> = {}) =>
+    Response.json({
+        schema: 'repositories.v1',
+        organization_id: 'alpha',
+        workspace_id: 'one',
+        repository_ids: ['repo_1'],
+        ...overrides,
+    });
+
+test('repository discovery sends exactly one encoded workspace selector', async () => {
+    const selected = 'team&workspace_id=other';
+    const states: unknown[] = [];
+    const reader = repositoryDiscovery(
+        (state) => states.push(state),
+        async (url, options) => {
+            expect(url).toBe('/api/organization/repositories?workspace_id=team%26workspace_id%3Dother');
+            expect(options.cache).toBe('no-store');
+            return repositories({ workspace_id: selected });
+        }
+    );
+    await reader.refresh('alpha', selected);
+    expect(states).toEqual([{ kind: 'ready', ids: ['repo_1'] }]);
+});
+
+test.each([
+    ['wrong schema', { schema: 'workspaces.v1' }],
+    ['different organization', { organization_id: 'beta' }],
+    ['different workspace', { workspace_id: 'two' }],
+    ['duplicate IDs', { repository_ids: ['repo_1', 'repo_1'] }],
+    ['path-like ID', { repository_ids: ['dir/repo'] }],
+    ['non-ASCII ID', { repository_ids: ['répo'] }],
+    ['empty ID', { repository_ids: [''] }],
+    ['oversized ID', { repository_ids: ['a'.repeat(129)] }],
+    ['unexpected field', { path: '/fixture/path' }],
+] as const)('rejects repository responses with %s', async (_label, patch) => {
+    const states: unknown[] = [];
+    const reader = repositoryDiscovery(
+        (state) => states.push(state),
+        async () => repositories(patch)
+    );
+    await reader.refresh('alpha', 'one');
+    expect(states).toEqual([{ kind: 'unavailable' }]);
+});
+
+test('distinguishes repository empty, expired, denied and unavailable after a refresh', async () => {
+    const states: unknown[] = [];
+    const responses = [
+        repositories(),
+        repositories({ repository_ids: [] }),
+        ...[401, 403, 503, 201].map((status) => new Response(null, { status })),
+    ];
+    const reader = repositoryDiscovery(
+        (state) => states.push(state),
+        async () => responses.shift()!
+    );
+    for (let count = responses.length; count > 0; count--) await reader.refresh('alpha', 'one');
+    expect(states).toEqual([
+        { kind: 'ready', ids: ['repo_1'] },
+        { kind: 'ready', ids: [] },
+        { kind: 'guest' },
+        { kind: 'denied' },
+        { kind: 'unavailable' },
+        { kind: 'unavailable' },
+    ]);
+});
+
+test('repository cancellation aborts old requests and ignores late results even if fetch resolves', async () => {
+    const states: unknown[] = [];
+    const pending: Array<{ signal: AbortSignal | null | undefined; resolve: (response: Response) => void }> = [];
+    const reader = repositoryDiscovery(
+        (state) => states.push(state),
+        (_url, options) => new Promise((resolve) => pending.push({ signal: options.signal, resolve }))
+    );
+    const old = reader.refresh('alpha', 'one');
+    const selected = reader.refresh('alpha', 'two');
+    expect(pending[0].signal?.aborted).toBe(true);
+    pending[1].resolve(repositories({ workspace_id: 'two', repository_ids: ['current-2'] }));
+    await selected;
+    pending[0].resolve(repositories());
+    await old;
+    const hidden = reader.refresh('alpha', 'two');
+    reader.cancel();
+    expect(pending[2].signal?.aborted).toBe(true);
+    pending[2].resolve(repositories({ workspace_id: 'two' }));
+    await hidden;
+    const delayed = reader.refresh('alpha', 'two');
+    const revoked = reader.refresh('alpha', 'two');
+    expect(pending[3].signal?.aborted).toBe(true);
+    pending[4].resolve(new Response(null, { status: 403 }));
+    await revoked;
+    pending[3].resolve(repositories({ workspace_id: 'two' }));
+    await delayed;
+    expect(states).toEqual([{ kind: 'ready', ids: ['current-2'] }, { kind: 'denied' }]);
+});
 
 const available = (organization_id = 'alpha') =>
     Response.json({ schema: 'workspaces.v1', organization_id, workspace_ids: ['one', 'two'] });
@@ -91,6 +186,23 @@ test('ignores out-of-order results and clears discovery on revocation or logout'
     pending[3](available());
     await loggingOut;
     expect(states).toEqual(['checking', 'checking', 'ready', 'denied', 'checking', 'checking']);
+});
+
+test('workspace refresh works without newer AbortSignal static methods', async () => {
+    const original = Object.getOwnPropertyDescriptor(AbortSignal, 'any');
+    Object.defineProperty(AbortSignal, 'any', { configurable: true, value: undefined });
+    try {
+        const states: string[] = [];
+        const reader = workspaceDiscovery(
+            (state) => states.push(state.kind),
+            async () => available()
+        );
+        await reader.refresh();
+        expect(states).toEqual(['checking', 'ready']);
+    } finally {
+        if (original) Object.defineProperty(AbortSignal, 'any', original);
+        else Reflect.deleteProperty(AbortSignal, 'any');
+    }
 });
 
 test('does not replace a discovered organization with a changed session', async () => {

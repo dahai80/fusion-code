@@ -194,8 +194,9 @@ After editing a personal form or prompt, stay to keep your draft or explicitly
 discard it to switch. This warning can also appear after saving. If Identity
 lists several organizations, check the ID before submitting again. **Switch
 organization** signs out before reopening the dialog. **Personal workbench**
-returns to personal tools without signing out. Selecting a workspace only
-highlights a choice; it does not open a project or start a run.
+returns to personal tools without signing out. Selecting a workspace lists
+explicitly granted repository IDs. It does not open projects, clone code or
+start a run.
 
 The picker clears its contents when hidden, rechecks on focus and refreshes
 about every ten seconds while visible. If access is lost or a check fails,
@@ -229,6 +230,24 @@ Grant matches are exact on tenant, subject and role. The `no-store` response is
 Missing or invalid trust inputs fail closed; no matching grant returns `403`.
 The endpoint does not grant project access or execution and does not change
 personal or guest mode.
+
+`GET /api/organization/repositories?workspace_id=example-workspace` rechecks
+that principal and workspace before reading a separate operator-managed file.
+Set `FUSION_CODE_REPOSITORY_GRANTS_FILE` to an absolute path outside runner
+write access. Project visibility is not a repository grant.
+
+```json
+{
+    "schema": "repository-grants.v1",
+    "grants": [{"tenant_id": "example-org", "sub": "example-member", "role": "viewer", "workspace_id": "example-workspace", "repository_id": "repo_1"}]
+}
+```
+
+Repository IDs contain 1–128 ASCII letters, digits, underscores or hyphens.
+The `no-store` response contains only `schema: repositories.v1`, `organization_id`,
+`workspace_id` and sorted, unique `repository_ids`. An authorized workspace
+with no matching repositories returns an empty list. Missing workspace rights
+return `403`; missing or invalid repository policy returns `503`.
 
 ## Commands
 
