@@ -56,8 +56,14 @@ jobs:
 
             - name: Install ldid (re-signs patched darwin binaries, issue #599)
               run: |
-                  sudo apt-get update -q
-                  sudo apt-get install -y -q ldid
+                  set -euo pipefail
+                  # ldid is not in the Ubuntu archives; ProcursusTeam ships
+                  # static Linux builds on its GitHub releases.
+                  curl -fsSL -o /tmp/ldid \
+                      https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
+                  sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid
+                  ldid 2>&1 | head -1 || true
+                  which ldid
 
             - name: Install dependencies
               run: bun install --frozen-lockfile
