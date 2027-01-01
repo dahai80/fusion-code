@@ -1,3 +1,20 @@
+---
+doc_id: fusion-code/guide
+product: fusion-code
+class: app
+entry: guided-ui
+doc_type: guide
+title: { zh: "内存优化：发现与方法", en: "Memory Optimization: Findings and Methodology" }
+audience: engineer
+status: draft
+version: 0.8.115
+updated: 2027-01-01
+owner: "@dahai"
+source_of_truth:
+    - src/utils/turnGC.ts
+    - scripts/memory-soak.sh
+---
+
 # Memory Optimization: Findings and Methodology
 
 Status: in progress. Goal — fusion-code REPL memory usage at or below
