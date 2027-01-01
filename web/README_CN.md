@@ -118,6 +118,10 @@ bun test tests     # 单测 + 链路测试（mock 内核 + 真实 git 仓库）
 
 `FUSION_CODE_WORKSPACE_GRANTS_FILE` 必须指向服务端受信的授权文件绝对路径。文件使用 `workspace-grants.v1`，`grants` 数组中的每条记录包含 `tenant_id`、`sub`、`role` 和 `workspace_id`。服务端逐次读取文件，精确匹配租户、主体和角色；没有匹配时返回 `403`，无效或缺失的配置不会回退。`no-store` 响应仅包含 `schema: workspaces.v1`、`organization_id` 和排序去重后的 `workspace_ids`。接口不提供项目访问或执行权限，不改变个人或访客模式。
 
+选择工作区后，`GET /api/organization/repositories?workspace_id=example-workspace` 会重新核验当前身份、工作区授权和仓库授权。`FUSION_CODE_REPOSITORY_GRANTS_FILE` 必须指向独立、受信且执行器不可写的绝对路径。文件使用 `repository-grants.v1`，每条 `grants` 记录在工作区授权的四个字段之外增加 `repository_id`（1–128 个 ASCII 字母、数字、下划线或连字符）。
+
+`no-store` 响应只包含 `schema: repositories.v1`、`organization_id`、`workspace_id` 和排序去重后的 `repository_ids`。工作区已授权但无匹配仓库时返回空列表；工作区未授权返回 `403`，仓库策略缺失或无效返回 `503`。项目权限不能代替仓库授权，列表不提供克隆或执行功能。
+
 ## Gateway 注册
 
 设置 `FUSION_SHELL_GATEWAY_URL` + `FUSION_ADMIN_KEY` 后，服务启动时把 `manifest.json` POST 到 gateway（`POST /api/v1/shell/manifests`）并维持 15s 心跳；shell 侧栏出现 `⌨ Code` 菜单，`/shell/fusion-code/` 代理到本后端。
