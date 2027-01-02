@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fusion Code</title>
+<style>
+    :root {
+        color-scheme: light dark;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fafafa;
+        color: #18181b;
+    }
+    @media (prefers-color-scheme: dark) {
+        body { background: #0f0f11; color: #e4e4e7; }
+    }
+    .card {
+        text-align: center;
+        padding: 40px 48px;
+        border-radius: 16px;
+    }
+    .logo {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 20px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        opacity: 0.9;
+    }
+    h1 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+    p { font-size: 13px; margin: 0; opacity: 0.6; line-height: 1.6; }
+    .status { margin-top: 16px; font-size: 12px; opacity: 0.45; font-variant-numeric: tabular-nums; }
+    .dot { display: inline-block; animation: pulse 1.2s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+    .err {
+        display: none;
+        margin-top: 16px;
+        font-size: 12px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: rgba(239, 68, 68, 0.08);
+        color: #ef4444;
+    }
+    .err code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+    body.down .err { display: block; }
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="logo"></div>
+    <h1>Connecting to Fusion Code</h1>
+    <p>Waiting for the local web server on 127.0.0.1:11482</p>
+    <div class="status">checking <span class="dot">·</span><span class="dot">·</span><span class="dot">·</span></div>
+    <div class="err">If this persists, start it with:<br /><code>bash web/start.sh start</code> or <code>fusion-sv up fusion-code-web</code></div>
+</div>
+<script>
+    // Tauri shell fallback: the window starts here instead of pointing
+    // straight at the web server, so a stopped / not-yet-started backend
+    // shows this status page instead of a blank white webview. As soon as
+    // the server answers, jump to the real app (issue: white-screen fix).
+    var HEALTH = "http://127.0.0.1:11482/api/health";
+    var APP_URL = "http://127.0.0.1:11482/?desktop=1#/sessions";
+    var POLL_MS = 1500;
+
+    function probe() {
+        // no-cors: the server sends no CORS headers, so an opaque response is
+        // all we can get from the tauri:// origin — and all we need. Fetch
+        // resolves when anything answers on the port; it rejects only when
+        // nothing is listening (connection refused), which is the signal.
+        fetch(HEALTH, { mode: "no-cors", cache: "no-store" })
+            .then(function () {
+                location.replace(APP_URL);
+            })
+            .catch(function (e) {
+                showDown(String(e && e.message ? e.message : e));
+            });
+    }
+
+    function showDown(detail) {
+        document.body.classList.add("down");
+        var err = document.querySelector(".err");
+        if (err && detail) err.setAttribute("title", detail);
+    }
+
+    probe();
+    setInterval(probe, POLL_MS);
+</script>
+</body>
+</html>

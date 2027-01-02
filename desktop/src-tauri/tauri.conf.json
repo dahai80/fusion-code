@@ -4,7 +4,7 @@
     "version": "0.8.112",
     "identifier": "dev.fusion.fusion-code-desktop",
     "build": {
-        "frontendDist": "../../web/dist"
+        "frontendDist": "./shell"
     },
     "app": {
         "windows": [
@@ -20,7 +20,7 @@
                     "x": 16,
                     "y": 16
                 },
-                "url": "http://127.0.0.1:11482/?desktop=1#/sessions"
+                "url": "fallback.html"
             }
         ],
         "security": {

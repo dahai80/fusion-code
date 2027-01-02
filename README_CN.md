@@ -43,6 +43,7 @@ source_of_truth:
 | 🛡️ **智能权限** | Auto 模式自动批准安全操作，仅对危险命令提示确认。Skill 级 `disallowed-tools` 精细控制。无需 LLM 分类器。 |
 | 🧠 **上下文管理** | 自动压缩、硬压缩（确定性、零 token 开销）、MLX 内存安全 — 支持 32K 窗口。压缩保留敏感指令。 |
 | 🌐 **Web GUI** | 会话中心 Web 工作台（`web/`，端口 11482）：仓库 + 会话 + 逐步命令 + 实时文件改动 + 检查点（验证/回滚）+ diff 查看器 + PR 流程 + 用量统计，浏览器断开不影响运行。注册进 fusion gateway 侧栏（`⌨ Code`）。见 `web/README_CN.md`。 |
+| 🪟 **桌面壳** | 原生 macOS 封装（`desktop/`，Tauri）加载实时 Web GUI。启动时先进入内置状态页探测本地服务，就绪即自动跳入应用；服务未启动时显示重试状态页，不再白屏。服务生命周期由 `fusion-supervisor` 托管（`fusion-sv up fusion-code-web`）。 |
 
 ---
 
