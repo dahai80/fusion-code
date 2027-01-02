@@ -1,3 +1,4 @@
+import { SubmitButton } from '@fusion/web-ui';
 import {
     BarChart3,
     ChevronDown,
@@ -12,13 +13,15 @@ import {
     UserRound,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RepoRecord, UsageSummary, WebSession } from '../../shared/types';
 import { navigate } from '../App';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { LoginDialog } from './LoginDialog';
+import { ActionConfirmation } from './TabsPane';
+import { WorkspacePicker } from './WorkspacePicker';
 
 // macOS-style app shell: fixed left sidebar navigation + content pane.
 // Active in the desktop build (html.macos) and degrades gracefully in the
@@ -32,6 +35,7 @@ export type ShellRoute = 'sessions' | 'repos' | 'reviews' | 'batches' | 'usage' 
 
 interface AppShellProps {
     route: ShellRoute;
+    desktop: boolean;
     onNavigate: (route: ShellRoute) => void;
     /** Right-side header content (session name, page title, actions). */
     header?: ReactNode;
@@ -44,10 +48,104 @@ function statusDotClass(status: string): string {
     return 'bg-text-muted/40';
 }
 
-export function AppShell({ route, onNavigate, header, children }: AppShellProps) {
+export function AppShell(props: AppShellProps) {
     const t = useT();
     const auth = useAuth();
+    const [organization, setOrganization] = useState(false);
     const [loginOpen, setLoginOpen] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
+    const [signOutFailed, setSignOutFailed] = useState(false);
+
+    const signOut = async (reauthenticate = false) => {
+        if (signingOut) return;
+        setSigningOut(true);
+        setSignOutFailed(false);
+        const ok = await auth.logout();
+        setSignOutFailed(!ok);
+        if (ok && reauthenticate) setLoginOpen(true);
+        setSigningOut(false);
+    };
+
+    return (
+        <>
+            {organization ? (
+                <div className="flex h-screen flex-col bg-bg text-text-primary">
+                    <header className="macos-titlebar traffic-light-inset flex h-12 shrink-0 items-center border-b border-border px-4 text-sm font-semibold">
+                        Fusion Code
+                    </header>
+                    <main className="mx-auto w-full max-w-2xl overflow-y-auto p-6">
+                        {signingOut && <p role="status">{t('正在退出…', 'Signing out…')}</p>}
+                        {signOutFailed && (
+                            <SubmitButton
+                                label={t('退出失败，重试退出', 'Sign-out failed. Retry.')}
+                                onAction={() => signOut()}
+                            />
+                        )}
+                        {!signingOut && !signOutFailed && !loginOpen && (
+                            <WorkspacePicker
+                                personal={() => setOrganization(false)}
+                                signOut={() => signOut()}
+                                switchOrganization={() => signOut(true)}
+                            />
+                        )}
+                    </main>
+                </div>
+            ) : (
+                <PersonalShell
+                    {...props}
+                    auth={auth}
+                    openLogin={() => setLoginOpen(true)}
+                    openOrganization={
+                        props.desktop
+                            ? () => {
+                                  setSignOutFailed(false);
+                                  setOrganization(true);
+                              }
+                            : undefined
+                    }
+                    signOut={() => void signOut()}
+                    signingOut={signingOut}
+                    signOutFailed={signOutFailed}
+                />
+            )}
+            {loginOpen && (
+                <LoginDialog
+                    onClose={() => setLoginOpen(false)}
+                    login={auth.login}
+                    register={auth.register}
+                    allowRegistration={!organization}
+                />
+            )}
+        </>
+    );
+}
+
+function PersonalShell({
+    route,
+    onNavigate,
+    header,
+    children,
+    auth,
+    openLogin,
+    openOrganization,
+    signOut,
+    signingOut,
+    signOutFailed,
+}: AppShellProps & {
+    auth: ReturnType<typeof useAuth>;
+    openLogin: () => void;
+    openOrganization?: () => void;
+    signOut: () => void;
+    signingOut: boolean;
+    signOutFailed: boolean;
+}) {
+    const t = useT();
+    // Track edits conservatively: pages do not share a save/reset lifecycle.
+    const edited = useRef(false);
+    const [confirmModeSwitch, setConfirmModeSwitch] = useState(false);
+    const markEdited = () => {
+        edited.current = true;
+    };
     const [repos, setRepos] = useState<RepoRecord[]>([]);
     const [sessions, setSessions] = useState<WebSession[]>([]);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -283,6 +381,23 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                             </button>
                         </div>
                     )}
+                    {openOrganization && (
+                        <div className="mb-2">
+                            <SubmitButton
+                                onAction={() => {
+                                    if (edited.current) setConfirmModeSwitch(true);
+                                    else openOrganization();
+                                }}
+                                disabled={signingOut}
+                                label={t('组织工作区', 'Organization workspaces')}
+                            />
+                        </div>
+                    )}
+                    {signOutFailed && (
+                        <p role="alert" className="mb-2 text-xs text-error">
+                            {t('退出失败，请重试。', 'Sign-out failed. Try again.')}
+                        </p>
+                    )}
                     {auth.authenticated && auth.identity ? (
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
@@ -315,7 +430,8 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => void auth.logout()}
+                                    onClick={signOut}
+                                    disabled={signingOut}
                                     title={t('退出登录', 'Sign out')}
                                     aria-label={t('退出登录', 'Sign out')}
                                     className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-muted hover:text-text-primary"
@@ -328,7 +444,8 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                         <div className="flex items-center gap-1.5">
                             <button
                                 type="button"
-                                onClick={() => setLoginOpen(true)}
+                                onClick={openLogin}
+                                disabled={signingOut}
                                 className="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border bg-bg text-xs font-medium text-text-secondary transition-colors hover:border-brand/40 hover:text-brand"
                             >
                                 <UserRound size={13} />
@@ -355,22 +472,33 @@ export function AppShell({ route, onNavigate, header, children }: AppShellProps)
                     <div className="mt-2 px-1 text-[10px] text-text-muted">Fusion Code Workbench</div>
                 </div>
             </aside>
-            {loginOpen ? (
-                <LoginDialog
-                    onClose={() => setLoginOpen(false)}
-                    onLoggedIn={() => void auth.refresh()}
-                    login={auth.login}
-                    register={auth.register}
-                />
-            ) : null}
             <div className="flex min-w-0 flex-1 flex-col">
                 {header !== undefined && (
                     <header className="macos-titlebar flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
                         {header}
                     </header>
                 )}
-                <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+                <main
+                    className="min-h-0 flex-1 overflow-y-auto"
+                    onChangeCapture={markEdited}
+                    onInputCapture={markEdited}
+                >
+                    {children}
+                </main>
             </div>
+            {confirmModeSwitch && openOrganization && (
+                <ActionConfirmation
+                    title={t('切换到组织工作区？', 'Switch to organization workspaces?')}
+                    description={t(
+                        '切换会丢弃个人工作台中未保存的编辑。留在个人工作台可继续编辑或保存。',
+                        'Switching discards unsaved edits in your personal workbench. Stay to keep editing or save your work.'
+                    )}
+                    cancelLabel={t('留在个人工作台', 'Stay in personal workbench')}
+                    confirmLabel={t('放弃编辑并切换', 'Discard edits and switch')}
+                    onCancel={() => setConfirmModeSwitch(false)}
+                    onConfirm={openOrganization}
+                />
+            )}
         </div>
     );
 }

@@ -27,6 +27,7 @@ const store = await import('../server/store');
 function seedRunningSession(): string {
     const repo = store.addRepo({ name: 'r1', path: '/tmp/r1' });
     const session = store.createSession({
+        title: 'Running fixture',
         repoId: repo.id,
         branch: 'main',
         environment: 'default',
@@ -82,6 +83,7 @@ describe('reconcileAfterRestart — stale session recovery', () => {
     test('leaves idle and error sessions untouched', () => {
         const repo = store.addRepo({ name: 'r2', path: '/tmp/r2' });
         const idle = store.createSession({
+            title: 'Idle fixture',
             repoId: repo.id,
             branch: 'main',
             environment: 'default',

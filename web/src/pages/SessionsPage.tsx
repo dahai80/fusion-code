@@ -99,7 +99,7 @@ export function SessionsPage() {
                 </div>
             )}
 
-            {/* Hero prompt (Codex empty-state): "我们应该在 X 中做些什么?" */}
+            {/* Codex-style welcome message for an empty session list. */}
             {scoped.length === 0 && (
                 <div className="flex flex-col items-center gap-4 pt-10 pb-4 text-center">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-muted text-text-muted">

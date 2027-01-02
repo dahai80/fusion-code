@@ -1,20 +1,22 @@
-import { KeyRound, Mail, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { FormField, SelectInput, SubmitButton } from '@fusion/web-ui';
+import { Mail, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { TenantChoice, requestLogin } from '../auth';
 import { useT } from '../i18n';
 
 type Mode = 'login' | 'register';
 
 interface LoginDialogProps {
     onClose: () => void;
-    onLoggedIn: () => void;
-    login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+    login: (username: string, password: string, tenantId?: string) => ReturnType<typeof requestLogin>;
+    allowRegistration?: boolean;
     register: (username: string, password: string, email: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 // Guest-first auth dialog: login/register against fusion-identity via the
 // server proxy. Failure to reach identity never blocks the workbench —
 // the dialog just reports the error and the user can close it.
-export function LoginDialog({ onClose, onLoggedIn, login, register }: LoginDialogProps) {
+export function LoginDialog({ onClose, login, register, allowRegistration = true }: LoginDialogProps) {
     const t = useT();
     const [mode, setMode] = useState<Mode>('login');
     const [username, setUsername] = useState('');
@@ -24,49 +26,73 @@ export function LoginDialog({ onClose, onLoggedIn, login, register }: LoginDialo
     const [error, setError] = useState<string | null>(null);
     const [registered, setRegistered] = useState(false);
 
+    const [tenants, setTenants] = useState<TenantChoice[]>([]);
+    const [tenant, setTenant] = useState('');
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        // StrictMode double-invokes effects in dev; showModal on an already
+        // open dialog throws InvalidStateError and crashes the app.
+        if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    }, []);
+    useEffect(() => {
+        if (tenants.length) dialogRef.current?.querySelector('select')?.focus();
+    }, [tenants]);
+
     const emailOk = mode === 'login' || /.+@.+\..+/.test(email.trim());
+    const invalid = !username.trim() || !password || !emailOk || (tenants.length > 0 && !tenant);
 
     const submit = async () => {
-        if (busy || !username.trim() || !password || !emailOk) return;
+        if (busy || invalid) return;
         setBusy(true);
         setError(null);
-        const res =
-            mode === 'login'
-                ? await login(username.trim(), password)
-                : await register(username.trim(), password, email.trim());
-        setBusy(false);
-        if (res.ok) {
+        try {
             if (mode === 'register') {
-                setRegistered(true);
-                setMode('login');
-                return;
+                const result = await register(username.trim(), password, email.trim());
+                if (result.ok) {
+                    setRegistered(true);
+                    setMode('login');
+                    setPassword('');
+                    return;
+                }
+            } else {
+                const result = await login(username.trim(), password, tenant || undefined);
+                if (result.ok) {
+                    onClose();
+                    return;
+                }
+                if (result.tenants) {
+                    setTenant('');
+                    setTenants(result.tenants);
+                    return;
+                }
             }
-            onLoggedIn();
-            onClose();
-        } else {
-            setError(res.error ?? t('操作失败', 'Request failed'));
+            setError(t('请求失败。请检查登录信息后重试。', 'Request failed. Check your details and try again.'));
+        } catch {
+            console.warn('Account request unavailable');
+            setError(t('账号服务暂不可用，请重试。', 'Account service unavailable. Try again.'));
+        } finally {
+            setBusy(false);
         }
     };
 
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-            onClick={() => !busy && onClose()}
-            onKeyDown={(e) => {
-                if (e.key === 'Escape' && !busy) onClose();
+        <dialog
+            ref={dialogRef}
+            aria-labelledby="auth-title"
+            className="m-auto w-full max-w-sm rounded-2xl border border-border bg-bg-elevated p-6 text-text-primary shadow-overlay backdrop:bg-black/50"
+            onCancel={(event) => {
+                event.preventDefault();
+                if (!busy) onClose();
             }}
         >
-            <div
-                role="dialog"
-                aria-modal="true"
-                className="w-full max-w-sm rounded-[12px] border border-border bg-bg-elevated p-5 shadow-overlay"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void submit();
+                }}
             >
                 <div className="flex items-center justify-between">
-                    <h2 className="flex items-center gap-2 text-base font-semibold">
+                    <h2 id="auth-title" className="flex items-center gap-2 text-base font-semibold">
                         <ShieldCheck size={17} className="text-brand" />
                         {mode === 'login'
                             ? t('登录 Fusion 账号', 'Sign in to Fusion')
@@ -91,7 +117,7 @@ export function LoginDialog({ onClose, onLoggedIn, login, register }: LoginDialo
                     </p>
                 ) : null}
 
-                <div className="mt-4 space-y-3">
+                <fieldset disabled={busy} className="mt-4 space-y-3">
                     <div>
                         <label className="mb-1 block text-xs font-medium text-text-muted" htmlFor="auth-username">
                             {t('用户名', 'Username')}
@@ -99,7 +125,11 @@ export function LoginDialog({ onClose, onLoggedIn, login, register }: LoginDialo
                         <input
                             id="auth-username"
                             value={username}
-                            onChange={(e) => setUsername(e.target.value)}
+                            onChange={(e) => {
+                                setUsername(e.target.value);
+                                setTenants([]);
+                                setTenant('');
+                            }}
                             autoComplete="username"
                             className="h-9 w-full rounded-md border border-border bg-bg px-3 text-sm outline-none focus:border-brand"
                             placeholder="3–64 位字母/数字/._-"
@@ -138,40 +168,65 @@ export function LoginDialog({ onClose, onLoggedIn, login, register }: LoginDialo
                             placeholder={mode === 'register' ? t('至少 10 位', 'At least 10 characters') : ''}
                         />
                     </div>
-                </div>
+                    {tenants.length > 0 && (
+                        <FormField htmlFor="auth-organization" label={t('选择登录组织', 'Choose an organization')}>
+                            <SelectInput
+                                id="auth-organization"
+                                value={tenant}
+                                onChange={(id) =>
+                                    setTenant(tenants.some((option) => option.tenant_id === id) ? id : '')
+                                }
+                                options={[
+                                    { value: '', label: t('请选择组织', 'Select an organization') },
+                                    ...tenants.map((option) => ({
+                                        value: option.tenant_id,
+                                        label: `${option.display_name} (${option.tenant_id})`,
+                                    })),
+                                ]}
+                            />
+                        </FormField>
+                    )}
+                </fieldset>
 
                 {error ? (
-                    <p className="mt-3 rounded-lg border border-error/25 bg-error/10 px-3 py-2 text-xs text-error">
+                    <p
+                        role="alert"
+                        className="mt-3 rounded-lg border border-error/25 bg-error/10 px-3 py-2 text-xs text-error"
+                    >
                         {error}
                     </p>
                 ) : null}
 
-                <button
-                    type="button"
-                    onClick={() => void submit()}
-                    disabled={busy || !username.trim() || !password || !emailOk}
-                    className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-md bg-brand text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                    {mode === 'login' ? <KeyRound size={14} /> : <UserPlus size={14} />}
-                    {busy ? t('处理中…', 'Working…') : mode === 'login' ? t('登录', 'Sign in') : t('注册', 'Register')}
-                </button>
+                <div className="mt-4">
+                    <SubmitButton
+                        onAction={submit}
+                        disabled={busy || invalid}
+                        busyLabel={t('处理中…', 'Working…')}
+                        label={mode === 'login' ? t('登录', 'Sign in') : t('注册', 'Register')}
+                    />
+                </div>
 
-                <button
-                    type="button"
-                    onClick={() => {
-                        setMode(mode === 'login' ? 'register' : 'login');
-                        setError(null);
-                        setRegistered(false);
-                        if (mode === 'login') setEmail('');
-                    }}
-                    className="mt-3 flex w-full items-center justify-center gap-1 text-xs text-text-muted transition-colors hover:text-brand"
-                >
-                    <Mail size={12} />
-                    {mode === 'login'
-                        ? t('没有账号？注册一个', 'No account? Create one')
-                        : t('已有账号？去登录', 'Have an account? Sign in')}
-                </button>
-            </div>
-        </div>
+                {allowRegistration && (
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                            setTenants([]);
+                            setTenant('');
+                            setMode(mode === 'login' ? 'register' : 'login');
+                            setError(null);
+                            setRegistered(false);
+                            if (mode === 'login') setEmail('');
+                        }}
+                        className="mt-3 flex w-full items-center justify-center gap-1 text-xs text-text-muted transition-colors hover:text-brand"
+                    >
+                        <Mail size={12} />
+                        {mode === 'login'
+                            ? t('没有账号？注册一个', 'No account? Create one')
+                            : t('已有账号？去登录', 'Have an account? Sign in')}
+                    </button>
+                )}
+            </form>
+        </dialog>
     );
 }

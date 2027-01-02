@@ -5,6 +5,7 @@
 // an HttpOnly cookie; /api/auth/session verifies it server-side via the
 // identity verify endpoint (service-token gated).
 import { log, logWarn } from './config';
+import { handleOrganizationWorkspaces } from './organizationWorkspaces';
 
 const AUTH_COOKIE = 'fusion_identity_at';
 
@@ -72,23 +73,31 @@ async function proxyToIdentity(req: Request, subPath: string, method: string): P
     try {
         res = await fetch(`${identityUrl()}/api/v1/auth${subPath}`, { method, headers, body });
     } catch (err) {
+        if (subPath === '/login') {
+            logWarn('auth: identity login unreachable');
+            return json({ error: 'identity_unreachable' }, 502, new Headers({ 'Cache-Control': 'no-store' }));
+        }
         logWarn(`auth: identity unreachable at ${identityUrl()}: ${err instanceof Error ? err.message : String(err)}`);
         return json({ error: 'identity_unreachable' }, 502);
     }
     if (subPath === '/login' && res.ok) {
-        const data = (await res
-            .clone()
-            .json()
-            .catch(() => ({}))) as Record<string, unknown>;
-        const access = typeof data.access_token === 'string' ? data.access_token : null;
-        if (access) {
-            const maxAge = typeof data.expires_in === 'number' ? Math.floor(data.expires_in) : 3600;
-            res.headers.append(
-                'Set-Cookie',
-                `${AUTH_COOKIE}=${access}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`
-            );
-            log('auth: login ok, session cookie set');
+        const data = (await res.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown } | null;
+        const access = data?.access_token;
+        const expiry = data?.expires_in;
+        const maxAge = expiry === undefined ? 3600 : typeof expiry === 'number' ? Math.floor(expiry) : 0;
+        const replyHeaders = new Headers({ 'Cache-Control': 'no-store' });
+        if (
+            typeof access !== 'string' ||
+            !/^[-A-Za-z0-9._~+/]+=*$/.test(access) ||
+            !Number.isSafeInteger(maxAge) ||
+            maxAge <= 0
+        ) {
+            logWarn('auth: invalid identity login response');
+            return json({ error: 'invalid_identity_login' }, 502, replyHeaders);
         }
+        replyHeaders.set('Set-Cookie', `${AUTH_COOKIE}=${access}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`);
+        log('auth: login ok, session cookie set');
+        return json({ ok: true }, res.status, replyHeaders);
     }
     if (subPath === '/logout') {
         res.headers.append('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
@@ -96,8 +105,11 @@ async function proxyToIdentity(req: Request, subPath: string, method: string): P
     return new Response(res.body, res);
 }
 
-// Returns a Response for /api/auth/* paths, or null to fall through.
+// Returns a Response for auth and organization discovery, or null to fall through.
 export async function handleAuthRequest(req: Request, pathname: string): Promise<Response | null> {
+    if (pathname === '/api/organization/workspaces') {
+        return handleOrganizationWorkspaces(req, AUTH_COOKIE, identityUrl());
+    }
     if (!pathname.startsWith('/api/auth/')) return null;
     const method = req.method;
 

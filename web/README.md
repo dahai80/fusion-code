@@ -172,15 +172,63 @@ is present in the env file, the sidebar shows a login/register entry backed by
 [fusion-identity](https://github.com/fusion-mlxs/fusion-identity); after login
 it shows a tenant/role chip with logout. The web server proxies
 `/api/auth/{login,register,refresh,logout}` to identity `:11470` and keeps the
-access token in an HttpOnly cookie; `GET /api/auth/session` verifies it
-server-side and exposes only `tid`/`role`/`tenant_status`. Registration
+access token in an HttpOnly cookie. Successful browser login returns only
+`{"ok":true}` with `Cache-Control: no-store`; tokens never appear in the login
+body. An unusable Identity success fails without setting a new cookie, and
+Identity rejection responses such as ambiguous tenant (`409`) are preserved.
+`GET /api/auth/session` verifies the cookie server-side and exposes only
+`tid`/`role`/`tenant_status`. Registration
 requires an email (identity enforces email verification); in development the
 verification link is logged by the identity service instead of emailed.
 
 | Variable | Purpose |
 |---|---|
 | `FUSION_IDENTITY_URL` | identity base URL (default `http://127.0.0.1:11470`) |
-| `FUSION_IDENTITY_SERVICE_TOKEN` | service token for server-side token verification; absent = login UI hidden |
+| `FUSION_IDENTITY_SERVICE_TOKEN` | verifies the personal session chip; absent = personal sidebar login hidden |
+| `FUSION_CODE_WORKSPACE_GRANTS_FILE` | absolute path to a trusted server-side workspace grants JSON file |
+
+### Organization workspace discovery
+
+In Desktop mode (`?desktop=1`), choose **Organization workspaces** and sign in.
+After editing a personal form or prompt, stay to keep your draft or explicitly
+discard it to switch. This warning can also appear after saving. If Identity
+lists several organizations, check the ID before submitting again. **Switch
+organization** signs out before reopening the dialog. **Personal workbench**
+returns to personal tools without signing out. Selecting a workspace only
+highlights a choice; it does not open a project or start a run.
+
+The picker clears its contents when hidden, rechecks on focus and refreshes
+about every ten seconds while visible. If access is lost or a check fails,
+the old list disappears. This refresh interval is not an authorization boundary.
+Keep the grants file outside all runner-writable paths. Do not share a trusted
+organization environment with an unrestricted personal runner.
+
+In personal mode, removing a repository connection requires typing its exact
+name. Removal deletes all its sessions and can delete isolated worktrees,
+including uncommitted changes.
+
+`GET /api/organization/workspaces` uses only the existing HttpOnly user
+session cookie. Every read checks `principal.v1` with a literal loopback
+`FUSION_IDENTITY_URL` (`127.0.0.1` or `[::1]`) and requires a current `viewer`
+or `operator` principal with `tasks:read`. The user bearer is sent only to
+Identity's `GET /api/v1/auth/principal`; no service token is used for this route.
+The route fails closed if `HTTP_PROXY`, `HTTPS_PROXY`, or `ALL_PROXY` is set
+(in either case), to keep the session bearer off outbound proxies.
+
+The server rereads the operator-managed grants file for each authorized lookup:
+
+```json
+{
+    "schema": "workspace-grants.v1",
+    "grants": [{"tenant_id": "example-org", "sub": "example-member", "role": "viewer", "workspace_id": "example-workspace"}]
+}
+```
+
+Grant matches are exact on tenant, subject and role. The `no-store` response is
+`workspaces.v1` with `organization_id` and sorted, unique `workspace_ids` only.
+Missing or invalid trust inputs fail closed; no matching grant returns `403`.
+The endpoint does not grant project access or execution and does not change
+personal or guest mode.
 
 ## Commands
 

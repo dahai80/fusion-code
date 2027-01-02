@@ -1,6 +1,57 @@
+import { ConfirmDialog, type ConfirmDialogProps } from '@fusion/web-ui';
 import { FileDiff, FileText, MessageSquare, Plus, Search, SquareTerminal, X } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
+
+export function ActionConfirmation({
+    title,
+    onConfirm,
+    onCancel,
+    confirmNameLabel,
+    ...props
+}: Omit<ConfirmDialogProps, 'open' | 'danger'> & { confirmNameLabel?: string }) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const answered = useRef(false);
+    useLayoutEffect(() => {
+        const modal = ref.current;
+        if (!modal) return;
+        modal.showModal();
+        modal.querySelector('button')?.focus();
+        return () => modal.close();
+    }, []);
+    useLayoutEffect(() => {
+        if (!confirmNameLabel) return;
+        const input = ref.current?.querySelector('input');
+        input?.setAttribute('aria-label', confirmNameLabel);
+        input?.setAttribute('placeholder', confirmNameLabel);
+    }, [confirmNameLabel]);
+
+    const answer = (action: () => void) => {
+        if (answered.current) return;
+        answered.current = true;
+        action();
+    };
+    return (
+        <dialog
+            ref={ref}
+            aria-label={title}
+            className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-text-primary"
+            onCancel={(event) => {
+                event.preventDefault();
+                answer(onCancel);
+            }}
+        >
+            <ConfirmDialog
+                {...props}
+                open
+                danger
+                title={title}
+                onCancel={() => answer(onCancel)}
+                onConfirm={() => answer(onConfirm)}
+            />
+        </dialog>
+    );
+}
 
 export type WorkTab = {
     id: string;
@@ -181,7 +232,7 @@ export function TabsPane({
                             <span className="text-[13px] text-text-muted">{t('打开', 'Open')}</span>
                             <span className="text-text-muted">···</span>
                         </div>
-                        <div className="grid grid-cols-4 gap-[7px]">
+                        <div className="grid grid-cols-4 gap-2">
                             {TILE_KEYS.map((key) => {
                                 const Icon = STATUS_ICON[key];
                                 const enabled = key === 'file';

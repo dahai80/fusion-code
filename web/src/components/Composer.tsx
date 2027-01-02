@@ -5,11 +5,11 @@ import { useT } from '../i18n';
 // FCS-1 five-zone session composer (fusion-composer-standard-1101 §1-§5):
 // ① context chips row (caller-provided) ② attachment chips (absent on the
 // Code face) ③ auto-grow textarea (1→8 lines, then inner scroll) ④ tool row —
-// left 📎→＠ reference entry, right [⚙ params popup][⬆ send] with the three
+// left reference entry, right parameter popup and send control with the three
 // send states (disabled / enabled / stop-while-running) — ⑤ persistent hint
 // row. Shortcuts per §3: Enter send · Shift+Enter newline · Esc stop or close
 // popup · ⌘K palette · '/' at line start palette. The send button never
-// changes label — only form (icon swap ⬆→⏹).
+// changes its label; only the send and stop icons swap.
 
 export function Composer(props: {
     value: string;

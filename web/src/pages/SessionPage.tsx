@@ -42,7 +42,7 @@ import { API_BASE, api, connectSessionWs } from '../api';
 import { CommandPalette } from '../components/CommandPalette';
 import { Composer } from '../components/Composer';
 import { SummaryPane } from '../components/SummaryPane';
-import { TabsPane, type WorkTab } from '../components/TabsPane';
+import { ActionConfirmation, TabsPane, type WorkTab } from '../components/TabsPane';
 import { useT } from '../i18n';
 
 // Spec §21 workspace-layer state: summary and tabs are INDEPENDENT booleans
@@ -174,6 +174,22 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     const [commentText, setCommentText] = useState('');
     const [commentBusy, setCommentBusy] = useState(false);
     const [cpBusy, setCpBusy] = useState<string | null>(null);
+    const [rollbackTarget, setRollbackTarget] = useState<{
+        sessionId: string;
+        messageUuid: string;
+        label: string;
+        hash: string;
+    } | null>(null);
+    const canRollback =
+        rollbackTarget !== null &&
+        rollbackTarget.sessionId === sessionId &&
+        session?.id === sessionId &&
+        !running &&
+        cpBusy === null &&
+        session.checkpoints?.some((cp) => cp.messageUuid === rollbackTarget.messageUuid);
+    useEffect(() => {
+        if (rollbackTarget && !canRollback) setRollbackTarget(null);
+    }, [rollbackTarget, canRollback]);
     const [prOpen, setPrOpen] = useState(false);
     const [prTitle, setPrTitle] = useState('');
     const [prBody, setPrBody] = useState('');
@@ -477,25 +493,21 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     };
 
     // #229: checkpoint rollback — kernel --rewind-files restore.
-    const rollbackCheckpoint = async (messageUuid: string) => {
-        if (
-            !window.confirm(
-                t(
-                    '回滚到该检查点？当前工作区改动会被还原。',
-                    'Roll back to this checkpoint? Current worktree changes will be restored.'
-                )
-            )
-        )
-            return;
-        setCpBusy(messageUuid);
+    const rollbackCheckpoint = async () => {
+        const target = rollbackTarget;
+        setRollbackTarget(null);
+        if (!canRollback || !target || target.hash !== location.hash) return;
+        setCpBusy(target.messageUuid);
         setError('');
         try {
-            await api.rollbackCheckpoint(sessionId, messageUuid);
-            const detail = await api.getSession(sessionId);
-            setSession(detail.session);
-            setChanges(detail.changes);
+            await api.rollbackCheckpoint(target.sessionId, target.messageUuid);
+            const detail = await api.getSession(target.sessionId);
+            if (location.hash === target.hash) {
+                setSession(detail.session);
+                setChanges(detail.changes);
+            }
         } catch (err) {
-            setError(String(err));
+            if (location.hash === target.hash) setError(String(err));
         } finally {
             setCpBusy(null);
         }
@@ -524,6 +536,23 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3">
+            {canRollback && rollbackTarget && (
+                <ActionConfirmation
+                    key={`${rollbackTarget.sessionId}:${rollbackTarget.messageUuid}`}
+                    title={t(
+                        `回滚到检查点：${rollbackTarget.label}？`,
+                        `Roll back to checkpoint: ${rollbackTarget.label}?`
+                    )}
+                    description={t(
+                        '当前工作树将恢复到该检查点，之后的文件改动可能丢失。',
+                        'The worktree will return to this checkpoint. Later file changes may be lost.'
+                    )}
+                    cancelLabel={t('取消', 'Cancel')}
+                    confirmLabel={t('回滚', 'Roll back')}
+                    onCancel={() => setRollbackTarget(null)}
+                    onConfirm={() => void rollbackCheckpoint()}
+                />
+            )}
             <div className="flex shrink-0 items-center gap-3">
                 <button
                     type="button"
@@ -838,7 +867,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                         above the composer, ∞ + 处理中 + mm:ss in tabular
                         numerals, 7px gap to the composer surface. */}
                         {running && runStartedAt !== null && (
-                            <div className="mb-[7px] flex items-center justify-center">
+                            <div className="mb-2 flex items-center justify-center">
                                 <div className="flex h-[34px] items-center gap-2 rounded-[17px] border border-border bg-bg-elevated px-3 text-[13px] text-text-secondary">
                                     <span className="text-brand">∞</span>
                                     <span className="font-medium">{t('处理中', 'Working')}</span>
@@ -1153,7 +1182,14 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => void rollbackCheckpoint(cp.messageUuid)}
+                                                        onClick={() =>
+                                                            setRollbackTarget({
+                                                                sessionId,
+                                                                messageUuid: cp.messageUuid,
+                                                                label: cp.label,
+                                                                hash: location.hash,
+                                                            })
+                                                        }
                                                         disabled={cpBusy !== null || running}
                                                         className="flex items-center gap-1 rounded-lg bg-bg px-2 py-1 text-[11px] text-text-secondary transition-colors hover:text-error disabled:opacity-40"
                                                     >

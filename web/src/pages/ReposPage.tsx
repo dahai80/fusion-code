@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { RepoRecord } from '../../shared/types';
 import { navigate } from '../App';
 import { type Branch, api } from '../api';
+import { ActionConfirmation } from '../components/TabsPane';
 import { useT } from '../i18n';
 
 // /repos — connect a repo (local path or git URL) + per-repo branch view.
@@ -15,6 +16,8 @@ export function ReposPage() {
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [removeTarget, setRemoveTarget] = useState<RepoRecord | null>(null);
+    const [removing, setRemoving] = useState(false);
 
     const refresh = useCallback(async () => {
         try {
@@ -61,14 +64,26 @@ export function ReposPage() {
         }
     };
 
-    const remove = async (id: string) => {
-        if (!window.confirm(t('删除该仓库连接？会话记录保留。', 'Remove this repo connection? Sessions are kept.')))
+    const remove = async () => {
+        const target = removeTarget;
+        setRemoveTarget(null);
+        if (
+            removing ||
+            !target?.name.trim() ||
+            !repos.some((repo) => repo.id === target.id && repo.path === target.path && repo.name === target.name)
+        )
             return;
+        setRemoving(true);
+        setError('');
         try {
-            await api.removeRepo(id);
+            await api.removeRepo(target.id);
+            // Remove the entry even if reloading the list fails.
+            setRepos((previous) => previous.filter((repo) => repo.id !== target.id));
             await refresh();
         } catch (err) {
             setError(String(err));
+        } finally {
+            setRemoving(false);
         }
     };
 
@@ -123,6 +138,25 @@ export function ReposPage() {
 
     return (
         <div className="space-y-6">
+            {removeTarget && (
+                <ActionConfirmation
+                    key={removeTarget.id}
+                    title={t(
+                        `移除仓库连接：${removeTarget.name}？`,
+                        `Remove repository connection: ${removeTarget.name}?`
+                    )}
+                    description={t(
+                        '此操作将删除该仓库的所有会话。隔离工作树及其中未提交的改动也可能被删除。请输入上方显示的仓库名称以确认。',
+                        'This deletes all sessions for this repository. Isolated worktrees and their uncommitted changes may also be deleted. Type the repository name shown above to confirm.'
+                    )}
+                    confirmName={removeTarget.name}
+                    confirmNameLabel={t('输入仓库名称', 'Type the repository name')}
+                    cancelLabel={t('取消', 'Cancel')}
+                    confirmLabel={t('移除连接', 'Remove connection')}
+                    onCancel={() => setRemoveTarget(null)}
+                    onConfirm={() => void remove()}
+                />
+            )}
             <div>
                 <h1 className="text-xl font-semibold">{t('仓库连接', 'Repositories')}</h1>
                 <p className="mt-1 text-sm text-text-secondary">
@@ -188,9 +222,10 @@ export function ReposPage() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => void remove(repo.id)}
-                                className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error"
-                                title={t('删除', 'Remove')}
+                                onClick={() => setRemoveTarget(repo)}
+                                disabled={removing}
+                                className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-error/10 hover:text-error disabled:opacity-50"
+                                aria-label={t(`移除连接：${repo.name}`, `Remove connection: ${repo.name}`)}
                             >
                                 <Trash2 size={15} />
                             </button>
