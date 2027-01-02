@@ -1,6 +1,6 @@
 {
     "name": "@fusion-mlx/fusion-code",
-    "version": "0.8.116",
+    "version": "0.8.117",
     "private": true,
     "license": "Apache-2.0",
     "description": "Fusion-Code - AI coding assistant in the terminal.",
