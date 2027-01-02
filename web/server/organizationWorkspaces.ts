@@ -1,6 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { log, logWarn } from './config';
+
+// Workspace selectors and grant workspace IDs share the repository_id cap:
+// 128 characters is the longest identifier any trusted input may carry.
+const MAX_ID_LENGTH = 128;
 
 const selectorHeader =
     /(?:^|-)(?:auth|authorization|identity|principal|tenant|organization|org|workspace|subject|roles?|scopes?|user)(?:-|$)/;
@@ -66,10 +70,21 @@ function principalUrl(base: string): URL {
     return new URL('/api/v1/auth/principal', url);
 }
 
+// Grants are operator-managed trust inputs: reject symlinks (the target can
+// be swapped after approval) and world-writable files (any local user could
+// rewrite them). Group-writable stays allowed so shared admin setups work.
+async function readTrustedPolicy(path: string): Promise<unknown> {
+    const stats = await lstat(path);
+    if (stats.isSymbolicLink() || (process.platform !== 'win32' && (stats.mode & 0o002) !== 0)) {
+        throw new Error('untrusted_grants_file');
+    }
+    return JSON.parse(await readFile(path, 'utf8'));
+}
+
 async function readWorkspaceIds(tenant: string, sub: string, role: string): Promise<string[]> {
     const path = process.env.FUSION_CODE_WORKSPACE_GRANTS_FILE;
     if (!path || !isAbsolute(path)) throw new Error('missing_workspace_policy');
-    const policy: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const policy: unknown = await readTrustedPolicy(path);
     if (
         !exactFields(policy, ['schema', 'grants']) ||
         policy.schema !== 'workspace-grants.v1' ||
@@ -84,6 +99,7 @@ async function readWorkspaceIds(tenant: string, sub: string, role: string): Prom
             !identifier(grant.tenant_id) ||
             !identifier(grant.sub) ||
             !identifier(grant.workspace_id) ||
+            grant.workspace_id.length > MAX_ID_LENGTH ||
             (grant.role !== 'viewer' && grant.role !== 'operator')
         )
             throw new Error('invalid_workspace_grant');
@@ -95,7 +111,7 @@ async function readWorkspaceIds(tenant: string, sub: string, role: string): Prom
 async function readRepositoryIds(tenant: string, sub: string, role: string, workspaceId: string): Promise<string[]> {
     const path = process.env.FUSION_CODE_REPOSITORY_GRANTS_FILE;
     if (!path || !isAbsolute(path)) throw new Error('missing_repository_policy');
-    const policy: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const policy: unknown = await readTrustedPolicy(path);
     if (
         !exactFields(policy, ['schema', 'grants']) ||
         policy.schema !== 'repository-grants.v1' ||
@@ -139,7 +155,7 @@ export async function handleOrganizationDiscovery(
     const workspaceId = resource === 'repositories' ? url.searchParams.get('workspace_id') : null;
     const invalidQuery =
         resource === 'repositories'
-            ? !identifier(workspaceId) || [...url.searchParams].length !== 1
+            ? !identifier(workspaceId) || workspaceId!.length > MAX_ID_LENGTH || [...url.searchParams].length !== 1
             : Boolean(url.search);
     const hasSelectorHeader = [...req.headers.keys()].some((name) => {
         if (name === 'user-agent' || gatewayIdentityHeaders.has(name)) return false;
