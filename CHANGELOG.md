@@ -7,8 +7,8 @@ doc_type: changelog
 title: { zh: "变更日志", en: "Changelog" }
 audience: engineer
 status: draft
-version: 0.8.109
-updated: 2026-12-26
+version: 0.8.117
+updated: 2027-01-02
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
@@ -19,6 +19,84 @@ source_of_truth:
 All notable changes to fusion-code are documented here.
 
 ## Unreleased
+
+## 0.8.117 - 2027-01-02
+
+### Fixed
+
+- Organization workspace discovery hardening (PR #615): workspace identifiers share the repository_id 128-character cap — oversized query selectors return 400 and oversized grant entries fail the whole policy closed (503)
+- Grants files are trust inputs: symlinked or world-writable files fail closed (503), so a swapped or rewritten file can never silently widen authorization (PR #615)
+- Login success is always answered with a literal 200; Identity's other 2xx statuses made valid logins look like failures (PR #615)
+- Repository discovery resolves through `API_BASE` like the workspaces route — the absolute `/api` path 404s behind the gateway shell embed (PR #615)
+- Workspace picker polling stops in guest/denied states instead of re-requesting every ten seconds; live lists keep refreshing and transient outages keep retrying (PR #615)
+
+## 0.8.116 - 2027-01-02
+
+### Added
+
+- Server-side read-only organization workspace discovery authorization (FP-012, PR #610) and workspace repository discovery in the Desktop picker (FP-008, PR #613): identity always derives from the session bearer, gateway-stamped identity headers are exempted from selector-header denials, stale in-flight requests are invalidated
+
+### Fixed
+
+- TB2 adapter classifies `error_tool_error_loop` as a bounded terminal outcome, records process evidence when the outer timeout cancels the agent, and raises the verifier timeout multiplier 2→4 (PR #614)
+
+## 0.8.115 - 2027-01-01
+
+Version bump only (PR #606).
+
+## 0.8.114 - 2026-12-31
+
+### Added
+
+- Ink render probe for idle-CPU diagnostics (PR #600)
+
+### Fixed
+
+- SSE usage translation preserves cache token fields (PR #601)
+- React production-mode fix landed on main (PR #603)
+
+## 0.8.113 - 2026-12-30
+
+### Added
+
+- Web GUI aligned to the Codex desktop spec: project tree sidebar, hero home, Rose Pine light theme, spec-exact composer/tick rail geometry, permission + usage popovers (§08/§19)
+
+### Fixed
+
+- Memory: full GC at the turn boundary collapses the RSS ratchet ~10x; memory-soak works with GNU time on Linux
+- API: Bun raw fetch connection errors are retried instead of fatally aborting
+
+## 0.8.112 - 2026-12-29
+
+### Added
+
+- fusion-code-desktop macOS shell (Tauri) with full macOS UI redesign (PR #598)
+
+## 0.8.111 - 2026-12-29
+
+### Fixed
+
+- Recover prompt-too-long turns and raise 529 patience, extended to loopback endpoints; compact preemptively on a blocking limit (PRs #595, #596)
+- Fail fast on quota-exhausted 429s instead of mislabeling them as repeated 529s (PR #597)
+
+## 0.8.110 - 2026-12-29
+
+### Added
+
+- CODE-01 unattended-run kernel: plan gate, fingerprints, durable ledger, scope + secrets gates (PR #587)
+- PreToolUse hook fail-closed crash policy and arch-gate reference hook (PR #591)
+- `xhigh` effort level plus the ability to open `/effort` during a running query (PR #592)
+
+### Fixed
+
+- API-error terminal turns are classified as `error_during_execution` (PR #588)
+- Batch-order test pollution in query suites; lazy MLX gateway URL (PR #589)
+- MultiEdit error renderer no longer crashes the TUI on a bare string (PR #593)
+- Compact drops the input head instead of crushing the output budget to 2048 (PR #594)
+
+### Changed
+
+- Relicensed to Apache 2.0 and removed all claude-brand strings from source and binary (PRs #584, #586); README intro gained a search-keyword summary line (PR #585)
 
 ## 0.8.109 - 2026-12-26
 
