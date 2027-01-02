@@ -61,3 +61,16 @@ test('preserves the Identity rejection status and body for ambiguous tenant logi
     expect(await response?.json()).toEqual(body);
     expect(response?.headers.has('set-cookie')).toBe(false);
 });
+
+test('normalizes a non-200 upstream login success to the client contract status', async () => {
+    const response = await login(
+        new Response('{"access_token":"synthetic.access","expires_in":60}', {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+        })
+    );
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('set-cookie')).toBe(
+        'fusion_identity_at=synthetic.access; Path=/; HttpOnly; SameSite=Lax; Max-Age=60'
+    );
+});

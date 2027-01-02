@@ -97,7 +97,9 @@ async function proxyToIdentity(req: Request, subPath: string, method: string): P
         }
         replyHeaders.set('Set-Cookie', `${AUTH_COOKIE}=${access}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`);
         log('auth: login ok, session cookie set');
-        return json({ ok: true }, res.status, replyHeaders);
+        // The web client only treats a literal 200 as login success; never
+        // forward other 2xx statuses from Identity.
+        return json({ ok: true }, 200, replyHeaders);
     }
     if (subPath === '/logout') {
         res.headers.append('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
