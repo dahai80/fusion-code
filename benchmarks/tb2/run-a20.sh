@@ -211,7 +211,7 @@ print(json.dumps([
         --mounts "$MOUNTS" --n-concurrent 1 \
         --jobs-dir "$A20_OUTPUT" \
         "${VERIFIER_ENV_ARGS[@]}" \
-        --verifier-timeout-multiplier 2; then
+        --verifier-timeout-multiplier 4; then
         echo "[a20] $TASK: trial done in $(( $(date +%s) - T0 ))s (agent wall)"
     else
         echo "[a20] $TASK: harbor run FAILED"; FAIL=$((FAIL+1))

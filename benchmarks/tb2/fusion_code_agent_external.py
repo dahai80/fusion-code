@@ -332,129 +332,153 @@ class FusionCodeExternal(BaseAgent):
             log_path,
         )
         stderr_path = self.logs_dir / "fusion-code-stderr.log"
-        with open(log_path, "w") as log_file, open(stderr_path, "w") as stderr_file:
-            proc = await asyncio.create_subprocess_exec(
-                binary,
-                "--verbose",
-                "--output-format=stream-json",
-                # TB2 tasks are throwaway containers with no network egress
-                # from the agent; same rationale as harness-gain run.ts:451.
-                "--dangerously-skip-permissions",
-                "--max-turns",
-                os.environ.get("FUSION_CODE_TB2_MAX_TURNS", "12"),
-                "--max-duration",
-                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869"),
-                "-p",
-                cwd=str(mirror),
-                env=env,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=log_file,
-                stderr=stderr_file,
-            )
-            # Own timeout must leave time for CLI startup and for an in-flight
-            # tool to close after --max-duration fires. Harbor's task cap is
-            # 900s, so the default watchdog stays below it at 899s. An explicit
-            # timeout is a lower bound here: the configured generation deadline
-            # still gets time to deliver its terminal result.
-            max_duration = float(
-                os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869")
-            )
-            own_timeout = max(
-                float(os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "899")),
-                max_duration + 30,
-            )
-            # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
-            # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
-            # stoploss_eval.py). Without the weights file it is log-only
-            # (scores are logged, nothing is killed). A kill marks
-            # aborted_early in context.metadata so collect_results.py can
-            # report reclaimed GPU-seconds AND false-abort cost separately.
-            stoploss = self._stoploss_config(own_timeout)
-            logger.info(
-                "waiting for host process exit: pid=%s own_timeout_s=%s",
-                proc.pid, own_timeout,
-            )
-            wait_task = asyncio.create_task(proc.wait())
-            comm_task = asyncio.create_task(
-                proc.communicate(preamble.encode() + instruction.encode())
-            )
-            aborted_early = False
-            timed_out = False
-            elapsed = 0.0
-            poll_s = float(os.environ.get("BENCH_STOPLOSS_POLL_S", "30"))
-            wait_started = time.monotonic()
-            while not wait_task.done():
-                remaining_s = own_timeout - elapsed
-                sleep_s = min(poll_s, max(remaining_s, 0.1))
-                sleep_task = asyncio.create_task(asyncio.sleep(sleep_s))
-                done, _ = await asyncio.wait(
-                    (wait_task, sleep_task),
-                    timeout=sleep_s + 0.1,
-                    return_when=asyncio.FIRST_COMPLETED,
+        proc = None
+        try:
+            with open(log_path, "w") as log_file, open(stderr_path, "w") as stderr_file:
+                proc = await asyncio.create_subprocess_exec(
+                    binary,
+                    "--verbose",
+                    "--output-format=stream-json",
+                    # TB2 tasks are throwaway containers with no network egress
+                    # from the agent; same rationale as harness-gain run.ts:451.
+                    "--dangerously-skip-permissions",
+                    "--max-turns",
+                    os.environ.get("FUSION_CODE_TB2_MAX_TURNS", "12"),
+                    "--max-duration",
+                    os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869"),
+                    "-p",
+                    cwd=str(mirror),
+                    env=env,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=log_file,
+                    stderr=stderr_file,
                 )
-                if sleep_task not in done:
-                    sleep_task.cancel()
-                    await asyncio.gather(sleep_task, return_exceptions=True)
-                elapsed = time.monotonic() - wait_started
-                if stoploss is not None:
-                    self._stoploss_poll(stoploss, log_path, elapsed, proc)
-                    if stoploss["aborted"]:
-                        aborted_early = True
+                # Own timeout must leave time for CLI startup and for an in-flight
+                # tool to close after --max-duration fires. Harbor's task cap is
+                # 900s, so the default watchdog stays below it at 899s. An explicit
+                # timeout is a lower bound here: the configured generation deadline
+                # still gets time to deliver its terminal result.
+                max_duration = float(
+                    os.environ.get("FUSION_CODE_TB2_MAX_DURATION_S", "869")
+                )
+                own_timeout = max(
+                    float(os.environ.get("FUSION_CODE_TB2_AGENT_TIMEOUT_S", "899")),
+                    max_duration + 30,
+                )
+                # StopLoss early-abort watcher (#449). Default OFF. Needs BOTH
+                # BENCH_STOPLOSS=1 and BENCH_STOPLOSS_MODEL (weights json from
+                # stoploss_eval.py). Without the weights file it is log-only
+                # (scores are logged, nothing is killed). A kill marks
+                # aborted_early in context.metadata so collect_results.py can
+                # report reclaimed GPU-seconds AND false-abort cost separately.
+                stoploss = self._stoploss_config(own_timeout)
+                logger.info(
+                    "waiting for host process exit: pid=%s own_timeout_s=%s",
+                    proc.pid, own_timeout,
+                )
+                wait_task = asyncio.create_task(proc.wait())
+                comm_task = asyncio.create_task(
+                    proc.communicate(preamble.encode() + instruction.encode())
+                )
+                aborted_early = False
+                timed_out = False
+                elapsed = 0.0
+                poll_s = float(os.environ.get("BENCH_STOPLOSS_POLL_S", "30"))
+                wait_started = time.monotonic()
+                while not wait_task.done():
+                    remaining_s = own_timeout - elapsed
+                    sleep_s = min(poll_s, max(remaining_s, 0.1))
+                    sleep_task = asyncio.create_task(asyncio.sleep(sleep_s))
+                    done, _ = await asyncio.wait(
+                        (wait_task, sleep_task),
+                        timeout=sleep_s + 0.1,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if sleep_task not in done:
+                        sleep_task.cancel()
+                        await asyncio.gather(sleep_task, return_exceptions=True)
+                    elapsed = time.monotonic() - wait_started
+                    if stoploss is not None:
+                        self._stoploss_poll(stoploss, log_path, elapsed, proc)
+                        if stoploss["aborted"]:
+                            aborted_early = True
+                            break
+                    if wait_task.done():
                         break
-                if wait_task.done():
-                    break
-                if elapsed >= own_timeout:
-                    timed_out = True
-                    logger.error(
-                        "host process timeout elapsed: pid=%s adapter_elapsed_s=%.3f "
-                        "poll_elapsed_s=%.3f returncode=%s",
-                        proc.pid, time.monotonic() - wait_started, elapsed,
-                        proc.returncode,
-                    )
-                    logger.error(
-                        "fusion-code exceeded own timeout of %ss; killing",
-                        own_timeout,
-                    )
-                    break
-            if not wait_task.done() or aborted_early:
-                logger.warning(
-                    "host process kill requested: pid=%s adapter_elapsed_s=%.3f",
-                    proc.pid, time.monotonic() - wait_started,
-                )
-                if proc.returncode is None:
-                    proc.kill()
-                try:
-                    await asyncio.wait_for(wait_task, timeout=10)
-                except Exception as error:
+                    if elapsed >= own_timeout:
+                        timed_out = True
+                        logger.error(
+                            "host process timeout elapsed: pid=%s adapter_elapsed_s=%.3f "
+                            "poll_elapsed_s=%.3f returncode=%s",
+                            proc.pid, time.monotonic() - wait_started, elapsed,
+                            proc.returncode,
+                        )
+                        logger.error(
+                            "fusion-code exceeded own timeout of %ss; killing",
+                            own_timeout,
+                        )
+                        break
+                if not wait_task.done() or aborted_early:
                     logger.warning(
-                        "host process kill wait incomplete: pid=%s returncode=%s error=%s",
-                        proc.pid, proc.returncode, error,
+                        "host process kill requested: pid=%s adapter_elapsed_s=%.3f",
+                        proc.pid, time.monotonic() - wait_started,
                     )
-            if not comm_task.done():
-                if proc.stdin is not None:
-                    proc.stdin.close()
-                comm_task.cancel()
-            await asyncio.gather(comm_task, return_exceptions=True)
-        logger.info(
-            "host process wait completed: pid=%s returncode=%s adapter_elapsed_s=%.3f",
-            proc.pid, proc.returncode, time.monotonic() - wait_started,
-        )
-        if proc.returncode != 0 or aborted_early:
-            logger.error(
-                "fusion-code exited with code %s; see %s", proc.returncode, log_path
+                    if proc.returncode is None:
+                        proc.kill()
+                    try:
+                        await asyncio.wait_for(wait_task, timeout=10)
+                    except Exception as error:
+                        logger.warning(
+                            "host process kill wait incomplete: pid=%s returncode=%s error=%s",
+                            proc.pid, proc.returncode, error,
+                        )
+                if not comm_task.done():
+                    if proc.stdin is not None:
+                        proc.stdin.close()
+                    comm_task.cancel()
+                await asyncio.gather(comm_task, return_exceptions=True)
+            logger.info(
+                "host process wait completed: pid=%s returncode=%s adapter_elapsed_s=%.3f",
+                proc.pid, proc.returncode, time.monotonic() - wait_started,
             )
-            await self._cleanup_exec_processes(cid, shell_dir)
-        context.metadata = {
-            **(context.metadata or {}),
-            "timed_out": timed_out,
-            "process_exit_code": proc.returncode,
-        }
-        if aborted_early:
+            if proc.returncode != 0 or aborted_early:
+                logger.error(
+                    "fusion-code exited with code %s; see %s", proc.returncode, log_path
+                )
+                await self._cleanup_exec_processes(cid, shell_dir)
             context.metadata = {
                 **(context.metadata or {}),
-                "aborted_early": True,
-                "abort_time_s": round(elapsed, 1),
+                "timed_out": timed_out,
+                "process_exit_code": proc.returncode,
             }
+            if aborted_early:
+                context.metadata = {
+                    **(context.metadata or {}),
+                    "aborted_early": True,
+                    "abort_time_s": round(elapsed, 1),
+                }
+        except (asyncio.CancelledError, TimeoutError):
+            logger.error(
+                "outer timeout or cancellation during process wait; recording process evidence"
+            )
+            if proc is not None:
+                if proc.returncode is None:
+                    proc.kill()
+                    try:
+                        await asyncio.wait_for(proc.wait(), timeout=5)
+                    except Exception:
+                        logger.warning("post-kill process wait incomplete: pid=%s", proc.pid)
+                exit_code = proc.returncode if isinstance(proc.returncode, int) else -9
+                context.metadata = {
+                    **(context.metadata or {}),
+                    "timed_out": True,
+                    "process_exit_code": exit_code,
+                }
+                if exit_code == -9:
+                    logger.error(
+                        "process exit code unverified after kill; recorded -9 (SIGKILL assumed)"
+                    )
+            raise
         self._copy_l2_manifest(mirror)
         self._populate_usage(context, log_path)
 
