@@ -1,3 +1,19 @@
+---
+doc_id: fusion-code/guide
+product: fusion-code
+class: app
+entry: guided-ui
+doc_type: guide
+title: { zh: "内存优化：发现与方法", en: "Memory optimization: findings and methodology" }
+audience: engineer
+status: draft
+version: 0.8.115
+updated: 2026-12-30
+owner: "@dahai"
+source_of_truth:
+  - docs/memory-optimization.md
+---
+
 # Memory Optimization: Findings and Methodology
 
 Status: in progress. Goal — fusion-code REPL memory usage at or below
