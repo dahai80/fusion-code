@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { requestLogin } from '../src/auth';
 import { repositoryDiscovery, workspaceDiscovery } from '../src/workspace';
 
@@ -216,4 +216,20 @@ test('does not replace a discovered organization with a changed session', async 
     organization = 'beta';
     await discovery.refresh(false);
     expect(states).toEqual(['checking', 'ready', 'denied']);
+});
+
+test('repository discovery resolves the request through API_BASE', async () => {
+    mock.module('../src/api', () => ({ API_BASE: '/shell/fusion-code' }));
+    const mod = await import('../src/workspace');
+    const urls: string[] = [];
+    const reader = mod.repositoryDiscovery(
+        () => {},
+        async (url: string) => {
+            urls.push(url);
+            return new Response(null, { status: 503 });
+        }
+    );
+    await reader.refresh('alpha', 'one');
+    mock.restore();
+    expect(urls[0]).toBe('/shell/fusion-code/api/organization/repositories?workspace_id=one');
 });

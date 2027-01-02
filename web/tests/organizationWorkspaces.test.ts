@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { handleAuthRequest } from '../server/authProxy';
@@ -170,6 +170,24 @@ test('fails closed on absent or malformed policy even with an authorized princip
     rmSync(policy);
     expect((await discover())?.status).toBe(503);
     delete process.env.FUSION_CODE_WORKSPACE_GRANTS_FILE;
+    expect((await discover())?.status).toBe(503);
+});
+
+test('rejects oversized workspace selectors and oversized workspace grants', async () => {
+    const oversized = 'w'.repeat(129);
+    expect((await repositories(`?workspace_id=${oversized}`))?.status).toBe(400);
+    expect(identity).not.toHaveBeenCalled();
+    writeGrants({ ...grant, workspace_id: oversized });
+    expect((await discover())?.status).toBe(503);
+});
+
+test('fails closed when the grants file is a symlink or world-writable', async () => {
+    chmodSync(policy, 0o666);
+    expect((await discover())?.status).toBe(503);
+    chmodSync(policy, 0o644);
+    const link = join(temp, 'grants-link.json');
+    symlinkSync(policy, link);
+    process.env.FUSION_CODE_WORKSPACE_GRANTS_FILE = link;
     expect((await discover())?.status).toBe(503);
 });
 

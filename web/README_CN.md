@@ -110,13 +110,13 @@ bun test tests     # 单测 + 链路测试（mock 内核 + 真实 git 仓库）
 
 在桌面模式（`?desktop=1`）打开「组织工作区」并登录。编辑个人表单或提示词后，留在个人工作台可保留草稿，明确放弃才会切换；保存后也可能出现提示。如果 Identity 返回多个组织，核对组织 ID 后再次提交。「切换组织」会先退出登录再打开登录框；「个人工作台」仅返回个人工具，不会退出登录。选中工作区不会打开项目或启动任务。
 
-页面隐藏时清空列表，重新获得焦点时复查，可见时约每十秒刷新一次。失去权限或检查失败后，旧列表会消失。刷新周期不能代替服务端授权。授权文件必须放在执行器无法写入的位置，受信组织环境不得与不受限的个人执行器共用。
+页面隐藏时清空列表，重新获得焦点时复查，可见时约每十秒刷新一次。已加载的工作区列表持续刷新，暂时性故障会持续重试；guest 与 denied 状态停止轮询，直到重新登录（组件重挂载）、重新聚焦或手动重试。失去权限或检查失败后，旧列表会消失。刷新周期不能代替服务端授权。授权文件必须放在执行器无法写入的位置，受信组织环境不得与不受限的个人执行器共用。
 
 在个人模式移除仓库连接时，必须准确输入仓库名称（区分大小写）。移除会删除该仓库的所有会话，也可能删除隔离工作树及其中未提交的改动。
 
 `GET /api/organization/workspaces` 仅使用现有 HttpOnly 用户会话 Cookie。每次请求都通过 `FUSION_IDENTITY_URL`（必须使用 `127.0.0.1` 或 `[::1]`）调用 Identity 的 `GET /api/v1/auth/principal`，验证 `principal.v1`、会话有效期、`viewer` 或 `operator` 角色和 `tasks:read` 权限；此接口不使用服务令牌。若配置了 `HTTP_PROXY`、`HTTPS_PROXY` 或 `ALL_PROXY`（含小写形式），接口会拒绝请求，避免用户令牌经过出站代理。
 
-`FUSION_CODE_WORKSPACE_GRANTS_FILE` 必须指向服务端受信的授权文件绝对路径。文件使用 `workspace-grants.v1`，`grants` 数组中的每条记录包含 `tenant_id`、`sub`、`role` 和 `workspace_id`。服务端逐次读取文件，精确匹配租户、主体和角色；没有匹配时返回 `403`，无效或缺失的配置不会回退。`no-store` 响应仅包含 `schema: workspaces.v1`、`organization_id` 和排序去重后的 `workspace_ids`。接口不提供项目访问或执行权限，不改变个人或访客模式。
+`FUSION_CODE_WORKSPACE_GRANTS_FILE` 必须指向服务端受信的授权文件绝对路径。文件使用 `workspace-grants.v1`，`grants` 数组中的每条记录包含 `tenant_id`、`sub`、`role` 和 `workspace_id`。服务端逐次读取文件，精确匹配租户、主体和角色；`workspace_id` 与 repository_id 一样限定 1–128 个字符。授权文件是受信输入：符号链接或全局可写的文件会直接失败关闭（503），被调换或改写的文件不可能悄悄扩大授权范围。没有匹配时返回 `403`，无效或缺失的配置不会回退。`no-store` 响应仅包含 `schema: workspaces.v1`、`organization_id` 和排序去重后的 `workspace_ids`。接口不提供项目访问或执行权限，不改变个人或访客模式。
 
 选择工作区后，`GET /api/organization/repositories?workspace_id=example-workspace` 会重新核验当前身份、工作区授权和仓库授权。`FUSION_CODE_REPOSITORY_GRANTS_FILE` 必须指向独立、受信且执行器不可写的绝对路径。文件使用 `repository-grants.v1`，每条 `grants` 记录在工作区授权的四个字段之外增加 `repository_id`（1–128 个 ASCII 字母、数字、下划线或连字符）。
 

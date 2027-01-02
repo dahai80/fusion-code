@@ -199,8 +199,11 @@ explicitly granted repository IDs. It does not open projects, clone code or
 start a run.
 
 The picker clears its contents when hidden, rechecks on focus and refreshes
-about every ten seconds while visible. If access is lost or a check fails,
-the old list disappears. This refresh interval is not an authorization boundary.
+about every ten seconds while visible. A loaded workspace list keeps
+refreshing and a transient outage keeps retrying; guest and denied states
+stop polling until you sign in (remount), refocus or retry. If access is
+lost or a check fails, the old list disappears. This refresh interval is not
+an authorization boundary.
 Keep the grants file outside all runner-writable paths. Do not share a trusted
 organization environment with an unrestricted personal runner.
 
@@ -225,7 +228,10 @@ The server rereads the operator-managed grants file for each authorized lookup:
 }
 ```
 
-Grant matches are exact on tenant, subject and role. The `no-store` response is
+Grant matches are exact on tenant, subject and role. Workspace IDs follow the
+same 1–128 character cap as repository IDs. The grants files are trust inputs:
+a symlinked or world-writable file fails closed (503), so swap-in or rewrite
+by another local user can never widen authorization. The `no-store` response is
 `workspaces.v1` with `organization_id` and sorted, unique `workspace_ids` only.
 Missing or invalid trust inputs fail closed; no matching grant returns `403`.
 The endpoint does not grant project access or execution and does not change

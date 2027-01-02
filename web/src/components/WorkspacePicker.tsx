@@ -35,7 +35,9 @@ export function WorkspacePicker({
         }
     }, []);
     useEffect(() => {
+        let latest: WorkspaceDiscoveryState = { kind: 'checking' };
         const reader = workspaceDiscovery((next) => {
+            latest = next;
             setState(next);
             setSelected((id) => (next.kind === 'ready' && next.ids.includes(id) ? id : ''));
         });
@@ -49,7 +51,15 @@ export function WorkspacePicker({
         document.addEventListener('visibilitychange', recheck);
         window.addEventListener('focus', recheck);
         const timer = window.setInterval(() => {
-            if (!sessionRejected.current && document.visibilityState === 'visible') void reader.refresh(false);
+            // Poll a live workspace list and transient outages; guest/denied
+            // need a user action, so polling stops until remount or focus.
+            if (
+                !sessionRejected.current &&
+                (latest.kind === 'ready' || latest.kind === 'unavailable') &&
+                document.visibilityState === 'visible'
+            ) {
+                void reader.refresh(false);
+            }
         }, 10000);
         return () => {
             reader.cancel();
