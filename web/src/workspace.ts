@@ -100,7 +100,7 @@ export function repositoryDiscovery(
             const timeout = setTimeout(() => run.abort(), 5000);
             try {
                 const response = await request(
-                    `/api/organization/repositories?workspace_id=${encodeURIComponent(workspace)}`,
+                    `${API_BASE}/api/organization/repositories?workspace_id=${encodeURIComponent(workspace)}`,
                     {
                         cache: 'no-store',
                         signal: run.signal,
