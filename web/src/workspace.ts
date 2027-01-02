@@ -1,3 +1,5 @@
+import { API_BASE } from './api';
+
 type Discovery =
     | { kind: 'checking' | 'guest' | 'denied' | 'unavailable' }
     | { kind: 'ready'; organization: string; ids: string[] };
@@ -31,7 +33,7 @@ export function workspaceDiscovery(
             if (clear) publish({ kind: 'checking' });
             let state: Discovery = { kind: 'unavailable' };
             try {
-                const response = await request('/api/organization/workspaces', {
+                const response = await request(`${API_BASE}/api/organization/workspaces`, {
                     cache: 'no-store',
                     signal: AbortSignal.any([run.signal, AbortSignal.timeout(5000)]),
                 });

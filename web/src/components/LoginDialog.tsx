@@ -30,7 +30,9 @@ export function LoginDialog({ onClose, login, register, allowRegistration = true
     const [tenant, setTenant] = useState('');
     const dialogRef = useRef<HTMLDialogElement>(null);
     useEffect(() => {
-        dialogRef.current?.showModal();
+        // StrictMode double-invokes effects in dev; showModal on an already
+        // open dialog throws InvalidStateError and crashes the app.
+        if (!dialogRef.current?.open) dialogRef.current?.showModal();
     }, []);
     useEffect(() => {
         if (tenants.length) dialogRef.current?.querySelector('select')?.focus();

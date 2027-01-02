@@ -5,6 +5,19 @@ import { log, logWarn } from './config';
 const selectorHeader =
     /(?:^|-)(?:auth|authorization|identity|principal|tenant|organization|org|workspace|subject|roles?|scopes?|user)(?:-|$)/;
 
+// fusion-gateway stamps these on every authenticated proxied request
+// (verified tenant context, see gateway internal/adapter/provider.go and
+// internal/shell/proxy.go). They are identity context, not a selector
+// injection attempt; this route never forwards request headers to Identity
+// (it sends only the session bearer), so a direct client spoofing them
+// gains nothing — they are ignored below.
+const gatewayIdentityHeaders = new Set([
+    'x-tenant-id',
+    'x-fusion-tenant-id',
+    'x-fusion-tenant',
+    'x-fusion-shell-user',
+]);
+
 function sessionBearer(req: Request, name: string): string | null {
     const header = req.headers.get('cookie');
     if (!header || header.includes(',')) return null;
@@ -87,7 +100,9 @@ export async function handleOrganizationWorkspaces(
     if (req.method !== 'GET') return denied('method_not_allowed', 405);
     if (
         new URL(req.url).search ||
-        [...req.headers.keys()].some((name) => name !== 'user-agent' && selectorHeader.test(name))
+        [...req.headers.keys()].some(
+            (name) => name !== 'user-agent' && !gatewayIdentityHeaders.has(name) && selectorHeader.test(name)
+        )
     ) {
         return denied('unexpected_selector', 400);
     }

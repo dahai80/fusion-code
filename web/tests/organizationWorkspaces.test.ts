@@ -99,7 +99,6 @@ test.each([
     [{ cookie: `${cookie}; ${cookie}` }, '', 'GET', 401],
     [{ cookie: `${cookie}, ${cookie}` }, '', 'GET', 401],
     [{ cookie, authorization: 'Bearer ignored' }, '', 'GET', 400],
-    [{ cookie, 'x-tenant-id': 'tenant-b' }, '', 'GET', 400],
     [{ cookie, 'x-workspace-id': 'workspace-b' }, '', 'GET', 400],
     [{ cookie, 'x-forwarded-user': 'member-b' }, '', 'GET', 400],
     [{ cookie, 'x-user': 'member-b' }, '', 'GET', 400],
@@ -110,6 +109,25 @@ test.each([
     expect(response?.status).toBe(status);
     expect(response?.headers.get('cache-control')).toBe('no-store');
     expect(identity).not.toHaveBeenCalled();
+});
+
+test('accepts the identity headers fusion-gateway stamps on proxied requests', async () => {
+    // Gateway-injected identity context is not a selector injection attempt;
+    // the spoofed values must be ignored — the response derives from the
+    // session's Identity principal, not from any request header.
+    const response = await discover({
+        cookie,
+        'x-tenant-id': 'spoofed-tenant',
+        'x-fusion-tenant-id': 'spoofed-tenant',
+        'x-fusion-tenant': 'spoofed-tenant',
+        'x-fusion-shell-user': 'spoofed-user',
+    });
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({
+        schema: 'workspaces.v1',
+        organization_id: 'tenant-a',
+        workspace_ids: ['workspace-z'],
+    });
 });
 
 test.each([
