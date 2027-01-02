@@ -19,6 +19,7 @@ const principal = () => ({
 const proxies = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'];
 const envKeys = [
     'FUSION_CODE_WORKSPACE_GRANTS_FILE',
+    'FUSION_CODE_REPOSITORY_GRANTS_FILE',
     'FUSION_IDENTITY_URL',
     'FUSION_IDENTITY_SERVICE_TOKEN',
     ...proxies,
@@ -26,6 +27,7 @@ const envKeys = [
 let savedEnv: (string | undefined)[];
 let temp: string;
 let policy: string;
+let repoPolicy: string;
 let identity: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 
 function identityReply(response: () => Response): typeof fetch {
@@ -50,6 +52,8 @@ beforeEach(() => {
     temp = mkdtempSync(join(tmpdir(), 'workspace-grants-'));
     policy = join(temp, 'grants.json');
     process.env.FUSION_CODE_WORKSPACE_GRANTS_FILE = policy;
+    repoPolicy = join(temp, 'repositories.json');
+    process.env.FUSION_CODE_REPOSITORY_GRANTS_FILE = repoPolicy;
     process.env.FUSION_IDENTITY_URL = loopback;
     process.env.FUSION_IDENTITY_SERVICE_TOKEN = 'unused-synthetic-service-value';
     writeGrants(grant);
@@ -190,4 +194,91 @@ test('never sends a session bearer to a non-loopback Identity URL', async () => 
     process.env.FUSION_IDENTITY_URL = 'https://127.0.0.1.example.test';
     expect((await discover())?.status).toBe(502);
     expect(identity).not.toHaveBeenCalled();
+});
+
+function repositories(query = '?workspace_id=workspace-z', headers: HeadersInit = { cookie }, method = 'GET') {
+    const route = '/api/organization/repositories';
+    return handleAuthRequest(new Request(`http://code.test${route}${query}`, { headers, method }), route);
+}
+
+const repoGrant = { ...grant, repository_id: 'repo-Z_0' };
+
+function writeRepoGrants(...grants: unknown[]): void {
+    writeFileSync(repoPolicy, JSON.stringify({ schema: 'repository-grants.v1', grants }));
+}
+
+test('returns only sorted unique IDs granted to the exact principal and workspace', async () => {
+    writeRepoGrants(
+        repoGrant,
+        { ...repoGrant, repository_id: 'a'.repeat(128) },
+        repoGrant,
+        { ...repoGrant, workspace_id: 'workspace-other', repository_id: 'foreign-workspace' },
+        { ...repoGrant, tenant_id: 'tenant-b', repository_id: 'foreign-tenant' },
+        { ...repoGrant, sub: 'member-b', repository_id: 'foreign-member' },
+        { ...repoGrant, role: 'operator', repository_id: 'foreign-role' }
+    );
+    const response = await repositories();
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('cache-control')).toBe('no-store');
+    expect(await response?.json()).toEqual({
+        schema: 'repositories.v1',
+        organization_id: 'tenant-a',
+        workspace_id: 'workspace-z',
+        repository_ids: ['a'.repeat(128), 'repo-Z_0'],
+    });
+});
+
+test.each([
+    ['', { cookie }, 'GET', 400],
+    ['?workspace_id=', { cookie }, 'GET', 400],
+    ['?workspace_id=%20', { cookie }, 'GET', 400],
+    ['?workspace_id=workspace-z&workspace_id=workspace-z', { cookie }, 'GET', 400],
+    ['?workspace_id=workspace-z&repository_id=foreign', { cookie }, 'GET', 400],
+    ['?workspace_id=workspace-z', { cookie, 'x-repository-id': 'foreign' }, 'GET', 400],
+    ['?workspace_id=workspace-z', { cookie, x_tenant_id: 'foreign' }, 'GET', 400],
+    ['?workspace_id=workspace-z', { cookie, 'x-workspace-id': 'foreign' }, 'GET', 400],
+    ['?workspace_id=workspace-z', { cookie: `${cookie}; ${cookie}` }, 'GET', 401],
+    ['?workspace_id=workspace-z', {}, 'GET', 401],
+    ['?workspace_id=workspace-z', { cookie }, 'POST', 405],
+] as const)(
+    'rejects repository requests with unsupported inputs before Identity (%#)',
+    async (query, headers, method, status) => {
+        const response = await repositories(query, headers, method);
+        expect(response?.status).toBe(status);
+        expect(response?.headers.get('cache-control')).toBe('no-store');
+        expect(identity).not.toHaveBeenCalled();
+    }
+);
+
+test('reauthorizes workspace grants, repository grants and the principal on each read', async () => {
+    writeRepoGrants(repoGrant);
+    expect((await repositories('?workspace_id=workspace-other'))?.status).toBe(403);
+    expect((await repositories())?.status).toBe(200);
+    writeRepoGrants();
+    const empty = await repositories();
+    expect(empty?.status).toBe(200);
+    expect((await empty?.json()).repository_ids).toEqual([]);
+    writeRepoGrants(repoGrant);
+    writeGrants();
+    expect((await repositories())?.status).toBe(403);
+    writeGrants(grant);
+    identity.mockImplementation(identityReply(() => Response.json({ ...principal(), exp: 0 })));
+    expect((await repositories())?.status).toBe(401);
+    expect(identity).toHaveBeenCalledTimes(5);
+});
+
+test('unavailable or malformed repository policy never returns an empty or partial grant list', async () => {
+    expect((await repositories())?.status).toBe(503);
+    writeRepoGrants(repoGrant);
+    process.env.FUSION_CODE_REPOSITORY_GRANTS_FILE = 'repositories.json';
+    expect((await repositories())?.status).toBe(503);
+    process.env.FUSION_CODE_REPOSITORY_GRANTS_FILE = repoPolicy;
+    for (const repository_id of ['', 'a'.repeat(129), '../repo', 'a/b', 'https://example.test', 'repoé', 'repo\n']) {
+        writeRepoGrants(repoGrant, { ...repoGrant, repository_id });
+        expect((await repositories())?.status).toBe(503);
+    }
+    writeRepoGrants(repoGrant, { ...repoGrant, path: '/tmp/not-a-repository-grant' });
+    expect((await repositories())?.status).toBe(503);
+    writeFileSync(repoPolicy, JSON.stringify({ schema: 'repository-grants.v2', grants: [repoGrant] }));
+    expect((await repositories())?.status).toBe(503);
 });
